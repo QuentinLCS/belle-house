@@ -1,40 +1,20 @@
-# Belle House creative production
+# Belle House creative studio
 
-A read-only schedule intake and human-reviewed image/video workflow. **Pilot cap: $30/month. No paid generation or Drive delivery is enabled yet.**
+Local review website, read-only schedule intake, and a human-reviewed image/video workflow. Pilot cap **$30/month**; paid generation and Drive upload integration are not enabled.
 
-Start with [the workflow](docs/workflow.md), [the first perfume brief](docs/pilot-brief.md), and [reference catalogue](references/catalogue.md). Live client source data stays local and out of Git by default.
-
-## Current local tools
-
-Read the downloaded XLSM snapshot, without executing macros or writing to the source:
+Open http://127.0.0.1:8767/ . The previous review-page URL also opens the interactive studio.
 
 ```sh
-python3 scripts/read_schedule.py data/source/schedule-2026-09-27.xlsm --as-of 2026-09-27
+python3 -m pip install -r requirements.txt
+python3 scripts/dashboard.py serve --port 8767
 ```
 
-Requires Python with `openpyxl` and `Pillow` from requirements.txt. On this machine the bundled interpreter is `/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3` and already has the dependency.
+Use the bundled Python runtime on this machine if needed: `/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3`. `ffprobe` validates final video duration and dimensions.
 
-Outputs `data/queue.json` and `data/review-queue.md`. Repeated runs report added/changed/removed source briefs. This is a source queue, not an approval ledger; generation and upload integrations remain to be built. Do not edit source data to record progress.
+The website saves direction choices, selected perfumes, references, answers and separate image/video feedback in a local SQLite database. Preparation requests are consumed by the daily 09:00 Vietnam preflight. Final approval binds files and destination and is unavailable until the required set is ready. See [dashboard documentation](docs/dashboard.md).
 
-## Decisions needed for the pilot
+Each perfume set: 3:4 hero, two 1:1 supporting cards, optional fourth Pinterest image, and required 9:16 story video under five seconds. Pinterest first, generation for gaps. Vague names allow a persistent choice among matching variants. Automatic spreadsheet comments and reply polling are cancelled.
 
-1. Confirm the sourced official 200 mL bottle matches store packaging at review. The logo is already sourced.
-2. Direction and deliverable count (formats follow docs/export-specs.md).
-3. Verified provider/account pricing within the $30 ceiling.
-The year/month/week/day hierarchy is approved, including the year in month names. Final upload approval remains required.
+Read [workflow](docs/workflow.md), [pilot brief](docs/pilot-brief.md), [sources](docs/product-sources.md) and [export sizes](docs/export-specs.md). Project-only image and video memory lives in `memory/`. Raw workbook, local evidence, review database and generated assets stay ignored.
 
-Daily planning can run before these decisions; paid production cannot. Repository: https://github.com/QuentinLCS/belle-house (private personal account). Creative memory lives in memory/images and memory/videos. See docs/product-clarifications.md for authorized comments and the current connector permission blocker.
-
-The daily check runs at 09:00 Vietnam time. Normal Friday planning targets the Monday ten days later; the first week (28 September–4 October) has an explicit one-time buffer exception. See config/workflow.json. `--normal-week` plans the buffered week alongside that exception; `--start` is inspection only and never grants a production exception.
-
-One consolidated clarification comment per week, with wording composed once and cached. Personal connector identity/folder writes are verified; comment create/readback now also works, but its test is an unanchored file comment visible in Drive preview. Real problematic-cell attachment and reply roundtrip remain unverified; Quentin has since authorized native browser comments and daily reply checks; grouping and browser write persistence remain to verify. The manual comment access test is disabled by default and must never be scheduled.
-
-## Source comparison review
-
-Official bottle images, the website screenshot and the original Belle House Facebook logo are saved locally. See [automatic sourcing](docs/product-sources.md). Build the side-by-side review with:
-
-```sh
-python3 scripts/build_review.py data/state/bois-dargent-review.json --output outputs/reviews/bois-dargent-source-review.html
-```
-
-The review displays an empty candidate until generation, then the exact candidate hash. It does not grant approval.
+The private personal repository is https://github.com/QuentinLCS/belle-house. Legacy Drive folders and the source workbook remain unchanged.

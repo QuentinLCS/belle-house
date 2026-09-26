@@ -20,9 +20,9 @@ class CommentPolicyTests(unittest.TestCase):
         self.assertIn('Gucci Flora (D34, D62)',m.batch_text(items))
         self.assertIsNone(m.batch_text([]))
     def test_wrong_account_duplicate_or_invisible_comments_block(self):
-        args=['personal','personal',set(),'week',True,True,True]
+        args=['personal','personal',set(),'week',True,True,True,True]
         self.assertTrue(m.can_send(*args))
-        for index,value in [(0,'business'),(2,{'week'}),(4,False),(5,False),(6,False)]:
+        for index,value in [(0,'business'),(2,{'week'}),(4,False),(5,False),(6,False),(7,False)]:
             changed=args.copy();changed[index]=value
             self.assertFalse(m.can_send(*changed))
     def test_free_wording_is_stable_without_another_model(self):
@@ -30,3 +30,6 @@ class CommentPolicyTests(unittest.TestCase):
         opening='A quick name or bottle photo for this one would help, thanks!'
         self.assertEqual(m.batch_text(items,opening),m.batch_text(items,opening))
         self.assertTrue(m.batch_text(items,opening).startswith(opening))
+
+    def test_cancelled_comments_are_disabled_by_default(self):
+        self.assertFalse(m.can_send('personal','personal',set(),'week',True,True,True))

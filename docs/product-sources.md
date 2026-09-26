@@ -1,3 +1,5 @@
+> Current selection rule: Quentin allows random selection among researched variants matching imprecise names. Persist that editorial choice; no source comments. Pinterest first for creative media, official pages for selected product identity and scent facts. Follow docs/workflow.md if older clarification wording below conflicts.
+
 # Automatic source acquisition and fidelity review
 
 Confirmed by Quentin on 27 September 2026. Source assets autonomously; do not ask him to perform routine brand/packshot research. Keep evidence in ignored local assets/data directories; commit only code, methodology and source links that are appropriate for the private project.

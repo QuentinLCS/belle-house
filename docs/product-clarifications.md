@@ -1,3 +1,5 @@
+> ARCHIVED WORKFLOW: Quentin cancelled automatic comments, tests and reply monitoring on 27 September 2026. Preserve history only. Do not execute the earlier procedures below. Use the local dashboard instead.
+
 > Current transport update — 27 September 2026: Quentin authorized browser use for native cell comments and daily reply checks. This supersedes earlier no-browser restrictions below for that narrow scope only. See the browser procedure at the end. API limitations remain unchanged.
 
 # Product clarification comments

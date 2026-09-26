@@ -1,3 +1,5 @@
+> ARCHIVED WORKFLOW: Quentin cancelled automatic comments, tests and reply monitoring on 27 September 2026. Preserve history only. Do not execute the earlier procedures below. Use the local dashboard instead.
+
 # Native cell comments: API feasibility, 27 September 2026
 
 ## Correction to the earlier investigation

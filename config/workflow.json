@@ -16,22 +16,20 @@
   "folder_routes": {},
   "product_mappings": {},
   "source_comments": {
-    "enabled": true,
+    "enabled": false,
     "scope": "product clarification only",
     "connector_write_status": "blocked_native_cell_anchor_unavailable",
     "deduplicate_by": "one top-level thread per source file + production week; also suppress existing product questions",
     "read_existing_threads_before_create": true,
     "expected_account": "quentin.lechasles@gmail.com",
-    "browser_fallback": true,
+    "browser_fallback": false,
     "style": "Compose one brief friendly opening in the existing weekly planning pass; cache exact text; no extra model call or phrase bank.",
     "human_approval_before_routine_question": false,
-    "check_hours_local": [
-      9
-    ],
+    "check_hours_local": [],
     "on_clear_reply": "update_local_product_record_and_prepare_brief",
     "on_unclear_reply": "ask_Quentin",
     "write_access_verified": true,
-    "maximum_new_threads_per_week": 1,
+    "maximum_new_threads_per_week": 0,
     "comments_read_verified": false,
     "live_access_test_requires_fresh_explicit_permission": true,
     "live_access_test_automatic": false,
@@ -49,16 +47,17 @@
       "readback_supported_by_current_connector": false,
       "investigation": "docs/cell-comments-feasibility.md"
     },
-    "preferred_transport": "browser_native_cell_comments",
+    "preferred_transport": null,
     "browser_authorized_on": "2026-09-27",
     "browser_scope": "product clarification cell comments and once-daily reply checks only",
     "browser_status": "authorized_verification_in_progress",
-    "grouping_decision": "pending_user_choice_for_disjoint_cells"
+    "grouping_decision": "cancelled",
+    "disabled_reason": "Quentin cancelled automatic comments; select plausible variants locally and review on website"
   },
   "formats": {
     "feed": {
       "width": 1440,
-      "height": 1800,
+      "height": 1920,
       "extension": "png"
     },
     "story": {
@@ -70,12 +69,18 @@
       "width": 1440,
       "height": 2560,
       "extension": "mp4",
-      "seconds": 5,
+      "seconds": 4,
       "codec": "h264",
-      "native_resolution_required": false
+      "native_resolution_required": false,
+      "max_seconds_exclusive": 5
+    },
+    "square": {
+      "width": 1440,
+      "height": 1440,
+      "extension": "png"
     }
   },
-  "format_policy": "Meta placement specifications; never use legacy Drive examples as dimensions; record native and export resolution separately",
+  "format_policy": "User-specified 3:4 hero and 1:1 support images override previous 4:5 feed default; story/video stay 9:16",
   "folder_policy": {
     "status": "approved_2026-09-27",
     "hierarchy": [
@@ -108,12 +113,7 @@
     "status": "selected_pending_account_api_and_cost_validation",
     "ordinary_editing_allowed": true
   },
-  "product_questions": {
-    "Gentleman Givenchy": "Which exact version and concentration (EDT, EDP, Bois\u00e9e, R\u00e9serve Priv\u00e9e or another)?",
-    "Valentino Green": "Which full product name and variant, including Uomo or Donna?",
-    "Gucci Flora": "Which exact Flora fragrance/version?",
-    "Prada Milano DAL 1913": "What is the actual fragrance name? This label wording is not enough to identify it."
-  },
+  "product_questions": {},
   "planning": {
     "minimum_lead_days": 7,
     "target_rule": "first_monday_on_or_after_local_today_plus_7_days",
@@ -147,5 +147,63 @@
     "cache_unchanged_sources": true,
     "stock_packaging_confirmation": "human review",
     "browser_allowed_for_public_reference_research": true
+  },
+  "product_selection": {
+    "ambiguous_names": "random_choice_from_researched_name_matching_candidates",
+    "persist_choice": true,
+    "reselect_only_on_user_request_or_new_evidence": true,
+    "label": "creative selection, not verified shop inventory",
+    "external_clarifications": false
+  },
+  "post_set": {
+    "required": [
+      {
+        "role": "hero",
+        "ratio": "3:4",
+        "description": "Themed studio or outdoor photography"
+      },
+      {
+        "role": "notes",
+        "ratio": "1:1",
+        "description": "Scent notes for selected exact variant"
+      },
+      {
+        "role": "detail",
+        "ratio": "1:1",
+        "description": "Close-up with colored background or flatlay"
+      }
+    ],
+    "optional": {
+      "role": "extra",
+      "ratio": "1:1",
+      "description": "Additional Pinterest image only if a strong visual match"
+    },
+    "story": {
+      "role": "video",
+      "required": true,
+      "ratio": "9:16",
+      "target_seconds": 4,
+      "max_seconds_exclusive": 5,
+      "description": "Very short motion matching the main theme image"
+    }
+  },
+  "sourcing": {
+    "order": [
+      "pinterest",
+      "original_source",
+      "generation_for_remaining_gaps"
+    ],
+    "applies_to": [
+      "images",
+      "videos"
+    ],
+    "reuse_accepted_existing_media": true,
+    "check_origin_and_reuse_permission": true
+  },
+  "review_interface": {
+    "type": "local_website",
+    "url": "http://127.0.0.1:8767",
+    "database": "data/state/dashboard.sqlite3",
+    "answers_are_local": true
   }
 }

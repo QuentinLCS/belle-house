@@ -1,3 +1,5 @@
+Current output contract: every perfume set includes a 9:16 story video strictly under 5 seconds, target 4 seconds, matching the hero image theme. Pinterest first, then generation for gaps. This overrides the earlier 5–8 second suggestion below.
+
 # Video style — v0.1 / exploration
 
 Seedance is the selected provider. No motion style or provider tier has been approved yet.

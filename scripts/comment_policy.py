@@ -52,7 +52,7 @@ def batch_text(items, opening='Could you share the exact names or bottle photos 
 
 
 def can_send(connected_email, expected_email, known_keys, key, write_verified,
-             comments_read_verified=False, cell_anchor_verified=False):
-    return bool(write_verified and comments_read_verified and cell_anchor_verified
+             comments_read_verified=False, cell_anchor_verified=False, enabled=False):
+    return bool(enabled and write_verified and comments_read_verified and cell_anchor_verified
                 and normalize(connected_email) == normalize(expected_email)
                 and key not in known_keys)

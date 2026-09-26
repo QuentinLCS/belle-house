@@ -1,3 +1,11 @@
+# Current requested exports — 27 September 2026
+
+Quentin's updated set overrides the previous Feed master below. Hero: **3:4, 1440 × 1920**. Scent notes and close-up/flatlay: **1:1, 1440 × 1440**. Fourth image optional, only when a strong Pinterest match exists; default square. Every set also has a **9:16 story video, target 4 seconds and strictly under 5 seconds**, 1440 × 2560 target export. Preserve actual native size separately. These are user-requested masters, not a claim that every Facebook ad placement accepts a mixed-aspect carousel unchanged; derive placement-specific variants if needed.
+
+The historical guidance below is retained for platform context; it does not override these user instructions.
+
+---
+
 # Facebook delivery specifications
 
 Checked in Meta's authenticated browser Ads Guide on 27 September 2026. Adopt these placement-ready masters because the schedule includes boosted posts. They are design recommendations, not claims that Facebook rejects all smaller uploads. Legacy Drive files do not define export dimensions.

@@ -1,3 +1,5 @@
+Current output contract: 3:4 hero, 1:1 scent-notes card, 1:1 close-up/flatlay, optional fourth only if a strong Pinterest match exists. Pinterest before generation. This specifies layout, not an approved visual aesthetic.
+
 # Image style — v0.1 / exploration
 
 No creative direction has been approved yet. The purpose of week one is to find and document it.
