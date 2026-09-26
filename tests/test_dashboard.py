@@ -125,3 +125,18 @@ class DashboardTests(unittest.TestCase):
         self.finals();self.act('approve_delivery')
         self.refact('review_reference','videos',choice='like')
         self.assertTrue(self.j()['approval_current'])
+    def test_assessment_is_pending_or_bound_to_exact_variant(self):
+        self.assertEqual(self.j()['assessment']['status'],'pending')
+        p=self.root/'data/state/reviews/2026-09-28-morning.json'
+        product={'product_name':'Perfume','concentration':'EDP','size':'100 ml','official_url':'https://example.com/edp'}
+        ev={**product,'scent_assessment':{'product':product.copy(),'revision':'1','notes':[{'name':'Iris'}]}}
+        p.write_text(json.dumps(ev));self.assertEqual(self.j()['assessment']['status'],'available')
+        ev['concentration']='Extrait';p.write_text(json.dumps(ev))
+        self.assertEqual(self.j()['assessment']['status'],'stale')
+        self.assertNotIn('notes',self.j()['assessment'])
+    def test_assessment_revision_invalidates_draft_pick_and_stale_review(self):
+        self.drafts();self.act('review_draft',{'asset_id':'0','choice':'pick'});j=self.j()
+        p=self.root/'data/state/reviews/2026-09-28-morning.json';ev=json.loads(p.read_text())
+        ev['scent_assessment']={'revision':'2','notes':[{'name':'Corrected note'}]};p.write_text(json.dumps(ev))
+        self.assertIsNone(self.j()['assets'][0]['review'])
+        with self.assertRaises(Conflict):self.store.act(self.job['id'],'review_draft',{'asset_id':'0','choice':'pick'},j['decision']['version'],j['review_signature'])

@@ -54,3 +54,7 @@ The agent prepares ignored `data/state/recommendations.json`: stable `id`, `medi
 Before each new brief, read this current feedback alongside the medium's project memory. Extract patterns only from actual choices/comments; retain uncertainty and distinguish explicit user reasons from inferred preferences. Add a small number of varied recommendations as needed, instead of repeated broad research or model calls per click. This guides future prompting; it is not model fine-tuning.
 
 Previews load directly from a narrow allowlist of original hosts (currently company.paris, claudialegge.com and images.squarespace-cdn.com), with source links and a fallback message. Remote previews require network access. No source media is copied into Git.
+
+## Scent & concept
+
+Each job has a read-only assessment tab covering disclosed scent notes and sources, separate ingredient/INCI status, unknowns, justified visual choices, plans for all deliverables and critique of existing drafts. The Bois d’Argent pilot is populated; other jobs show pending until their exact variant is researched. See docs/scent-assessments.md. No new user input or approval control is required.

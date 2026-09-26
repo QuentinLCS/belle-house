@@ -280,5 +280,20 @@
     "avoid": "unsupported_notes_or_misleading_overall_scent_impression",
     "consistency": "branding_product_fidelity_art_direction_quality_and_coherent_sets",
     "sales_claims": "unproven_until_measured"
+  },
+  "scent_assessment_policy": {
+    "prepare_before_brief": true,
+    "applies_to": [
+      "images",
+      "videos"
+    ],
+    "guide": "docs/scent-assessments.md",
+    "source": "review manifest scent_assessment",
+    "ui": "read_only_per_perfume",
+    "research_scope": "all_disclosed_notes_in_checked_sources_not_complete_formula",
+    "ingredients_separate": true,
+    "interpretation_labeled": true,
+    "unresearched": "pending",
+    "new_user_approval_gate": false
   }
 }

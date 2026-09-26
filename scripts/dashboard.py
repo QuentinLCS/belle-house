@@ -83,7 +83,15 @@ class Store:
         # Candidate additions do not invalidate an unchanged pick; source/product changes do.
         return digest({'brief':job['brief_revision'], 'product':{k:evidence.get(k) for k in
                       ['product_name','concentration','size','official_url','reference_path']},
-                      'reference':self.asset(evidence.get('reference_path'))})
+                      'reference':self.asset(evidence.get('reference_path')),
+                      'scent_assessment':evidence.get('scent_assessment')})
+    def assessment(self, evidence):
+        a=evidence.get('scent_assessment')
+        if not a: return {'status':'pending'}
+        keys=['product_name','concentration','size','official_url']
+        if not a.get('product') or any(a['product'].get(k)!=evidence.get(k) for k in keys):
+            return {'status':'stale','reason':'The selected product changed. Its scent assessment needs a new source check.'}
+        return {**a,'status':'available'}
     def draft_binding(self, a, context):
         return {'asset_id':a.get('id') or a.get('path'), 'path':a.get('path'),
                 'sha256':a['file']['sha256'], 'context':context,
@@ -104,7 +112,7 @@ class Store:
         ready=all(len(items)==1 and items[0].get('reuse_cleared') is True and self.valid_format(role,items[0]['file']) for role,items in finals.items())
         w=c.execute('SELECT body FROM worker WHERE job=?',(j['id'],)).fetchone()
         pending=c.execute('SELECT COUNT(*) FROM events WHERE job=? AND handled IS NULL',(j['id'],)).fetchone()[0]
-        return {**j,'decision':d,'evidence':ev,'assets':assets,'route':route,'required_roles':required,'review_signature':sig,
+        return {**j,'decision':d,'evidence':ev,'assessment':self.assessment(ev),'assets':assets,'route':route,'required_roles':required,'review_signature':sig,
                 'approval_current':d.get('approved_signature')==sig,'can_approve':bool(ready and route),'pending_events':pending,
                 'worker':json.loads(w[0]) if w else {},'reference':self.asset(ev.get('reference_path')),
                 'screenshot':self.asset(ev.get('screenshot_path'))}

@@ -15,3 +15,5 @@ Leave [logo-zone] clear; add exact branding deterministically. For a scent-notes
 Change only: [requested-variation]. Avoid: [approved-rejection-patterns].
 
 Save the resolved prompt and all references/settings with the output. If no approved style exists, explicitly label the result a direction experiment.
+
+Assessment: [current scent_assessment revision + source checks]. Carry the approved/selected concept across this set, using only supported scent cues; record the assessment revision with the asset.
