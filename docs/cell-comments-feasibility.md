@@ -32,3 +32,7 @@ The API path to evaluate would require an explicitly authorized native-Sheet wor
 The existing editor UI can create a native cell comment (D27 precedent), but recurring browser automation is expressly forbidden and remains disabled. Any narrow exception would require Quentin's explicit change to that rule; daily native-thread reply access would still need verification.
 
 Keep preparing cached clarification drafts and product assets independently. Do not ask for another live test while the technical prerequisites are unresolved.
+
+## Subsequent decision
+
+Quentin accepted the narrow browser exception on 27 September 2026. Use docs/product-clarifications.md for native cell comments and daily reply checks. The API-only route remains unverified; browser authorization does not imply successful comment persistence or a completed human reply roundtrip.

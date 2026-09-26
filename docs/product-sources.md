@@ -8,7 +8,7 @@ Confirmed by Quentin on 27 September 2026. Source assets autonomously; do not as
 2. Prefer the manufacturer's product page. Select the intended size, and verify visible product title, concentration and bottle. Do not confuse a linked flanker, newer edition or similarly named Esprit/Extrait with the scheduled product.
 3. Save the official URL, captured date, selected size, genuine browser screenshot and highest-resolution original bottle image exposed on that page. Record original image URL, local hash/dimensions and allowed use. A screenshot is evidence, not a reconstruction. A manufacturer's listing does not by itself establish image reuse rights or the store's exact stock packaging.
 4. Obtain the clearest authentic Belle House logo from its own Facebook/Drive assets. Preserve the original pixels; no generated logo redraw. A raster source can support small overlays but is not a vector master.
-5. Cache by product identity, URL and asset hash. Reuse unchanged evidence; refresh when a variant, packaging discrepancy or source change requires it. Public page research can use a browser; all recurring Google work remains connector/API-only.
+5. Cache by product identity, URL and asset hash. Reuse unchanged evidence; refresh when a variant, packaging discrepancy or source change requires it. Public page research can use a browser; recurring Google source acquisition remains connector/API-only; the separately authorized browser exception covers comments/replies only.
 
 ## Review evidence
 

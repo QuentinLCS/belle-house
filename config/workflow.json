@@ -22,7 +22,7 @@
     "deduplicate_by": "one top-level thread per source file + production week; also suppress existing product questions",
     "read_existing_threads_before_create": true,
     "expected_account": "quentin.lechasles@gmail.com",
-    "browser_fallback": false,
+    "browser_fallback": true,
     "style": "Compose one brief friendly opening in the existing weekly planning pass; cache exact text; no extra model call or phrase bank.",
     "human_approval_before_routine_question": false,
     "check_hours_local": [
@@ -48,7 +48,12 @@
       "preview_access_verified": false,
       "readback_supported_by_current_connector": false,
       "investigation": "docs/cell-comments-feasibility.md"
-    }
+    },
+    "preferred_transport": "browser_native_cell_comments",
+    "browser_authorized_on": "2026-09-27",
+    "browser_scope": "product clarification cell comments and once-daily reply checks only",
+    "browser_status": "authorized_verification_in_progress",
+    "grouping_decision": "pending_user_choice_for_disjoint_cells"
   },
   "formats": {
     "feed": {

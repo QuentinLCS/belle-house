@@ -27,7 +27,7 @@ Daily planning can run before these decisions; paid production cannot. Repositor
 
 The daily check runs at 09:00 Vietnam time. Normal Friday planning targets the Monday ten days later; the first week (28 September–4 October) has an explicit one-time buffer exception. See config/workflow.json. `--normal-week` plans the buffered week alongside that exception; `--start` is inspection only and never grants a production exception.
 
-One consolidated clarification comment per week, with wording composed once and cached. Personal connector identity/folder writes are verified; comment create/readback now also works, but its test is an unanchored file comment visible in Drive preview. Real problematic-cell attachment and reply roundtrip remain unverified; automatic questions stay blocked. The manual comment access test is disabled by default and must never be scheduled.
+One consolidated clarification comment per week, with wording composed once and cached. Personal connector identity/folder writes are verified; comment create/readback now also works, but its test is an unanchored file comment visible in Drive preview. Real problematic-cell attachment and reply roundtrip remain unverified; Quentin has since authorized native browser comments and daily reply checks; grouping and browser write persistence remain to verify. The manual comment access test is disabled by default and must never be scheduled.
 
 ## Source comparison review
 

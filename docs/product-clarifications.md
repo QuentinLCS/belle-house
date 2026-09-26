@@ -1,3 +1,5 @@
+> Current transport update — 27 September 2026: Quentin authorized browser use for native cell comments and daily reply checks. This supersedes earlier no-browser restrictions below for that narrow scope only. See the browser procedure at the end. API limitations remain unchanged.
+
 # Product clarification comments
 
 Quentin authorized product clarification comments on 27 September 2026. Workbook cells, formatting, structure and file type remain read-only forever. This exception does not authorize emails, tags, marketing actions or unrelated messages.
@@ -53,3 +55,17 @@ Google documents [Office-file comments in Drive preview](https://support.google.
 ## New API route found
 
 Google now documents native cell comments in the Sheets API developer preview. This corrects the earlier incomplete API investigation; the original XLSM and preview-access/readback requirements still block use here. See [the feasibility findings](cell-comments-feasibility.md) before researching or proposing another test. No live write test is warranted until those prerequisites change.
+
+## Authorized browser procedure
+
+Use the user's existing signed-in editor session for the exact source workbook and only Posting Schedule. Verify the visible Google account is quentin.lechasles@gmail.com before posting. Use the name box to select the exact problematic cell and verify its source text before opening the native Insert comment control. Never type into the grid, formula bar or workbook title. Never convert the workbook or modify its content, formatting or structure.
+
+Read the native comments panel and local known-thread ledger before creating anything. A previously recorded comment that is currently absent remains a deduplication hold, not permission to repost it. If browser control is interrupted by the user, re-observe and avoid interfering with their work. Do not change accounts, permissions or notification preferences to make it work.
+
+Routine product clarification questions are authorized; diagnostic/test comments still need fresh explicit permission. Cache exact text and pending-send state before a send. After a single send, verify text/author, cell attachment and saved state; reload once and verify persistence. Capture a screenshot and store a visible thread link if available, otherwise a local fingerprint of source file/tab/cell/author/text/time. No blind retry after timeout or missing readback.
+
+Read replies once daily at 09:00 Vietnam, including all unfinished batches, regardless of workbook modifiedTime. Save author/time/content hashes and thread reference locally. A reply field proves only that the UI offers replies; do not call a human reply roundtrip verified until an actual collaborator reply has been read. Clear product replies may update local mappings and briefs but never approve spend or upload.
+
+The choice between one weekly summary on a single cell and separate comments attached to D33, D34 and D40 is pending Quentin's answer. Until resolved, do not multiply comments or silently weaken anchoring.
+
+Current browser check: the personal account was visible, D27 selected and the native All Comments panel inspected after refresh. No existing threads were shown. The prior D27 record is retained; do not assert it was deleted or never existed. No new comment was posted in this check.

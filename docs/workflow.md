@@ -25,7 +25,7 @@ Approved hierarchy: year → month including year → full Monday–Sunday week 
 
 Load memory/shared.md and the relevant memory/images or memory/videos records before every creative brief. Capture feedback, approved rules, exemplars, prompt versions and rejected attempts separately by medium. No visual style is approved yet. Keep all this memory in the private project repository, never in account/global memory.
 
-Product clarification comments are now explicitly allowed under docs/product-clarifications.md. All workbook contents remain read-only. The personal connector account is now verified and folder writes work. The retained comment is visible in Drive preview but is unanchored; real cell attachment and reply roundtrip remain unverified, so routine sends are blocked; the existing D27 question must not be duplicated. Three pending questions are consolidated into one weekly draft. Browser fallback is disabled. See docs/product-clarifications.md for connector repair and simplified wording.
+Product clarification comments are now explicitly allowed under docs/product-clarifications.md. All workbook contents remain read-only. The personal connector account is now verified and folder writes work. The retained comment is visible in Drive preview but is unanchored; real cell attachment and reply roundtrip remain unverified, so routine sends are blocked; the existing D27 question must not be duplicated. Three pending questions are consolidated into one weekly draft. Quentin authorized native browser commenting and daily reply checks on 27 September; other Google work stays on connectors. See docs/product-clarifications.md for connector repair and simplified wording.
 
 ## Production stages
 
@@ -77,7 +77,7 @@ Future exceptions require an explicit user instruction naming the week (resolve 
 
 One consolidated clarification thread per production week; no question-by-question notifications. Compose its short opening during the planning pass and persist it, without another model call. Reply polling stays daily even during an exception unless Quentin explicitly changes it.
 
-The heartbeat prepares and monitors; it is not a guaranteed always-on server. Paid generation and delivery remain disabled until provider accounting, product/brand assets and the pilot direction are ready. Comment writes remain held until actual problematic-cell attachment, write/readback and reply visibility are verified. Never run an access test from a heartbeat; each test requires fresh user permission. See docs/product-clarifications.md.
+The heartbeat prepares and monitors; it is not a guaranteed always-on server. Paid generation and delivery remain disabled until provider accounting, product/brand assets and the pilot direction are ready. Use the browser comment procedure and its verification gates; retain the pending grouping decision. Never run an access test from a heartbeat; each test requires fresh user permission. See docs/product-clarifications.md.
 
 After each reviewed set, record the selected reference, prompt version, model/settings, accepted asset hash, rejected reasons, number of attempts and total cost per approved output. Convert repeated feedback into a versioned style guide. Do not change the global style automatically based on one rejection. After three accepted sets, assess whether routine direction reviews can be batched weekly; preserve the user's final upload review.
 

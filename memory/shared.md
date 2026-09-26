@@ -36,3 +36,5 @@ Confirmed follow-up, 27 September 2026:
 - Dior Bois d'Argent 200 mL Eau de Parfum official reference and Belle House's 1254 px Facebook logo were acquired locally. These are source candidates, not approved creative style or finished assets.
 
 - Quentin identified Downloads/logo.JPG as the good-quality brand logo. Copied unchanged to assets/brand/belle-house-logo-master.jpg (1254 × 1254 JPEG); use this user-supplied source for both images and videos. It supersedes the Facebook download as the preferred logo source, without approving any logo placement or creative direction.
+
+- Quentin explicitly authorized the proposed narrow browser exception on 27 September 2026: create/read native product clarification cell comments and check replies once daily. This supersedes the earlier blanket API-only comment rule; other Google operations stay on connectors. Workbook contents remain read-only, tests need fresh permission, and weekly grouping versus separate cell anchors still needs resolution.
