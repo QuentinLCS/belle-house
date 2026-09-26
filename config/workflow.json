@@ -219,9 +219,9 @@
     "mode": "staggered_daily",
     "production_and_review_may_finish_early": true,
     "batch_by": "posting_date",
-    "release_lead_days": 1,
+    "release_lead_days": 7,
     "timezone": "Asia/Ho_Chi_Minh",
-    "timing_basis": "daily_randomization_user_confirmed_window_assistant_default_2026-09-27",
+    "timing_basis": "minimum_7_days_and_daily_randomization_user_confirmed_window_assistant_default_2026-09-27",
     "hold_future_days": true,
     "approval_does_not_trigger_immediate_upload": true,
     "revalidate_approval_and_destination_at_release": true,
@@ -236,6 +236,10 @@
     },
     "randomization_unit": "posting_date_batch",
     "persist_chosen_release_time": true,
-    "reroll_on_restart": false
+    "reroll_on_restart": false,
+    "minimum_lead_hours": 168,
+    "release_deadline": "earliest_posting_timestamp_minus_168_hours",
+    "unknown_posting_time": "use_start_of_posting_day_as_conservative_cutoff",
+    "window_after_deadline": "move_window_to_previous_day_never_reduce_buffer"
   }
 }
