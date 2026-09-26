@@ -1,6 +1,6 @@
 # Bois d’Argent creative review — 27 September 2026
 
-Status: assistant proposal for review, not an approved house style. Examined hero-v2-draft.png and the official Dior 200 mL image. No new image/video generation performed.
+Status: assistant proposal for review, not an approved house style. Examined hero-v2-draft.png and the official Dior 200 mL image. At review time no new generation had been performed; see the execution update below.
 
 ## Actual user feedback
 
@@ -40,3 +40,7 @@ Compare only one next hero candidate against the existing draft before producing
 ## Scent cues across the set
 
 User suggested incorporating perfume-related elements into the main image. Recommended distinction: hero evokes one verified note through a restrained botanical/material cue; scent-notes card explains verified notes clearly; detail explores texture; story animates the same scene. Do not infer literal formula ingredients from a marketed note. Dior’s official EDP page confirms a wood accord, iris and frankincense: https://www.dior.com/en_int/beauty/products/bois-dargent-Y0959160.html . For the next hero, an iris stem can act as a visual symbol of the iris note, not a claim about the precise extraction material. All proposed colours, styling and motion remain unapproved.
+
+## Execution update
+
+Quentin authorized one next hero draft with “do”. Generated Iris and silver light through one built-in image_gen call, then applied the supplied logo at about 28% smaller scale than v2. Local v3 scene, resolved prompt, composition script and review PNG are in outputs/2026-09-28-morning/. Native and review resolution: 1086 × 1448 (3:4). Both v2 and v3 remain draft candidates in the website. No BytePlus request, supporting-image generation or Drive upload occurred. Actual built-in monetary cost was not reported. Human review remains pending; authorization to test is not approval of a house style.
