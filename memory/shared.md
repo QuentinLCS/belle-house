@@ -1,5 +1,6 @@
 # Current overriding decisions — 27 September 2026
 
+- Delivery pacing: Quentin requests day-by-day Drive delivery even when the whole week is generated/reviewed early. Hold future-day files locally. Quentin also requests randomized release times. Operational default chosen by the assistant: one saved random time per posting day between 09:00 and 11:00 Vietnam time the previous day (Monday files on Sunday, Tuesday on Monday); no reroll on restart. Unchanged approvals can wait without daily reapproval; changed files/context/destination invalidate them. Missed releases are flagged rather than bulk uploaded; explicit exceptions may release early. Uploader remains unimplemented/disabled.
 - Video pilot: use the purchased Seedance 2.0 pack; 2.5 is a possible later upgrade, never automatic. API credentials and read-only authentication verified; model activation and budget enforcement still pending.
 - Automatic comments and reply checks cancelled; previous browser exception/grouping question obsolete. Leave remote comments alone.
 - For vague names, choose randomly from researched name-matching perfume variants and persist the choice. Describe it as a creative selection, not confirmed inventory. No external clarification; user can flag a mismatch in draft comments.
