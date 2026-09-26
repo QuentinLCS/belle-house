@@ -271,5 +271,14 @@
       "verified_scent_note_labels"
     ],
     "overrides_schedule_question_card_requests": true
+  },
+  "creative_direction_policy": {
+    "reference_role": "inspiration_not_strict_template",
+    "setting": "choose_for_exact_fragrance",
+    "scene_density": "flexible_no_fixed_prop_limit",
+    "scent_cues": "verified_for_exact_variant_and_weighted_to_character",
+    "avoid": "unsupported_notes_or_misleading_overall_scent_impression",
+    "consistency": "branding_product_fidelity_art_direction_quality_and_coherent_sets",
+    "sales_claims": "unproven_until_measured"
   }
 }

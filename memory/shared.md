@@ -1,3 +1,13 @@
+## Confirmed creative scope — scent-led scenes, 27 September 2026
+
+Quentin explicitly allows broad creative freedom: studio, nature, lived-in interiors including bathrooms, feminine styling, fruit arrangements, gardens and abundant botanical scenes when appropriate to the perfume. References inspire rather than prescribe. Neither minimalism, an abstract studio, one prop nor a fixed palette is a house rule. The previous sculptural-studio suggestion remains an experiment, not a restriction.
+
+The image must evoke the verified scent honestly and make its character recognizable. Ground scent-signifying flowers, fruits, woods and other materials in reliable descriptions of the exact variant. Avoid decorative ingredients that imply unsupported notes. Distinguish an olfactory note/accord from literal formula ingredients; use botanical symbols thoughtfully. Settings, baskets and atmosphere may be storytelling devices, but their combined impression must not misrepresent the fragrance. A faint supporting note should not automatically dominate the scene.
+
+Aim for commercial appeal with a clear product focal point and truthful scent character. Richness is allowed; more props are not automatically better. Choose the scene's density to serve the idea, keep the bottle/label recognizable, and maintain coherence within the image/story set. Consistency comes from considered art direction, faithful products, branding and execution quality, not identical settings. No visual approach has proven sales performance here; distinguish taste votes from conversion evidence. Compare actual performance when data becomes available rather than promising that a style sells.
+
+This confirms creative latitude, not a new generation request, final draft approval, blanket feminine positioning, budget override or upload authorization.
+
 # Current overriding decisions — 27 September 2026
 
 - Delivery pacing: Quentin requests day-by-day Drive delivery even when the whole week is generated/reviewed early. Hold future-day files locally. Quentin also requests randomized release times. Quentin corrected the lead time: Drive delivery must be at least seven days before posting, not one day. Use one saved random time per posting day in the default 09:00–11:00 Vietnam window seven days ahead; move the window a day earlier if needed to preserve a full 168-hour buffer before the earliest post. If exact posting time is unknown, use start of posting day conservatively. Do not reroll on restart. Unchanged approvals can wait without daily reapproval; changed files/context/destination invalidate them. Missed releases are flagged rather than bulk uploaded; explicit exceptions may release early. Uploader remains unimplemented/disabled.

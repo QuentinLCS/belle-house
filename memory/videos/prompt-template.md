@@ -6,6 +6,7 @@ Duration [seconds], aspect [ratio], native output [resolution], model/tier [veri
 One action: [camera path and speed OR subject movement].
 Keep stable: [bottle silhouette, label, cap, logo excluded for later composition].
 Atmosphere: [approved material/light movement] with amplitude [limit].
+Match the chosen fragrance scene: restrained or abundant as appropriate, with verified scent cues and no added misleading flowers/fruits/ingredients.
 Start [opening composition]; end [closing composition].
 Loop rule [natural cycle / deliberate non-loop ending]. Audio [off / cleared sound plan].
 No added cuts, invented packaging, label deformation or extra products.

@@ -10,6 +10,16 @@ Automatic source comments and reply polling are cancelled. Draft picks, passes a
 
 For an imprecise product name, research plausible candidates matching the given brand/name and randomly choose one, as requested by Quentin. Persist the candidate list, chosen variant, source URLs and selection reason locally; do not randomly switch on every run. Use a prior matching selection when possible. Do not label the chosen SKU as verified shop stock. The user can flag a mismatch in a draft comment. Once selected, preserve that variant's real bottle, concentration, label and cap, and verify its scent notes from authoritative sources. Do not invent facts from a random choice.
 
+## Confirmed creative scope — scent-led scenes, 27 September 2026
+
+Quentin explicitly allows broad creative freedom: studio, nature, lived-in interiors including bathrooms, feminine styling, fruit arrangements, gardens and abundant botanical scenes when appropriate to the perfume. References inspire rather than prescribe. Neither minimalism, an abstract studio, one prop nor a fixed palette is a house rule. The previous sculptural-studio suggestion remains an experiment, not a restriction.
+
+The image must evoke the verified scent honestly and make its character recognizable. Ground scent-signifying flowers, fruits, woods and other materials in reliable descriptions of the exact variant. Avoid decorative ingredients that imply unsupported notes. Distinguish an olfactory note/accord from literal formula ingredients; use botanical symbols thoughtfully. Settings, baskets and atmosphere may be storytelling devices, but their combined impression must not misrepresent the fragrance. A faint supporting note should not automatically dominate the scene.
+
+Aim for commercial appeal with a clear product focal point and truthful scent character. Richness is allowed; more props are not automatically better. Choose the scene's density to serve the idea, keep the bottle/label recognizable, and maintain coherence within the image/story set. Consistency comes from considered art direction, faithful products, branding and execution quality, not identical settings. No visual approach has proven sales performance here; distinguish taste votes from conversion evidence. Compare actual performance when data becomes available rather than promising that a style sells.
+
+This confirms creative latitude, not a new generation request, final draft approval, blanket feminine positioning, budget override or upload authorization.
+
 ## Each perfume set
 
 | Deliverable | Required | Shape | Direction |

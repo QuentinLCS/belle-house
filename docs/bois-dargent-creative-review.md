@@ -44,3 +44,7 @@ User suggested incorporating perfume-related elements into the main image. Recom
 ## Execution update
 
 Quentin authorized one next hero draft with “do”. Generated Iris and silver light through one built-in image_gen call, then applied the supplied logo at about 28% smaller scale than v2. Local v3 scene, resolved prompt, composition script and review PNG are in outputs/2026-09-28-morning/. Native and review resolution: 1086 × 1448 (3:4). Both v2 and v3 remain draft candidates in the website. No BytePlus request, supporting-image generation or Drive upload occurred. Actual built-in monetary cost was not reported. Human review remains pending; authorization to test is not approval of a house style.
+
+## Later clarification from Quentin
+
+The proposed abstract studio, single iris and restrained prop count are not binding. Quentin permits nature, interiors and abundant fragrance-relevant scenes, while requiring an honest recognizable scent impression. Reassess future compositions using this confirmed creative scope in memory/shared.md; neither questioning the iris/room nor this clarification constitutes a rejection or approval of v3.

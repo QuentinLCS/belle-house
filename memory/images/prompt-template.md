@@ -6,7 +6,9 @@ Create [content-purpose] for [exact-product-and-variant], using [verified-bottle
 Apply Belle House image style [approved-style-version] and approved exemplar [asset-id/hash].
 Composition: [bottle-scale, angle, placement, negative-space].
 Lighting/materials: [approved-lighting] / [palette] / [surface].
-Supporting props: [permitted-props, maximum-count, scent-fact-source if relevant].
+Scene: [setting and density selected for this fragrance, not fixed by a reference].
+Supporting elements: [verified scent cues, relative prominence, source for each implied note; distinguish accord from literal ingredient].
+Ensure the overall scene evokes the fragrance honestly and keeps the product recognizable; no arbitrary one-prop or minimalism restriction.
 Placement/crop: [feed/story/card], [ratio], [safe-zone-mask].
 Keep the bottle silhouette, cap, label and liquid appearance faithful to its reference.
 Leave [logo-zone] clear; add exact branding deterministically. For a scent-notes card only, reserve space for verified factual labels. No engagement questions, conversation prompts or caption calls to action in the image.

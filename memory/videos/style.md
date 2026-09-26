@@ -1,3 +1,13 @@
+## Confirmed creative scope — scent-led scenes, 27 September 2026
+
+Quentin explicitly allows broad creative freedom: studio, nature, lived-in interiors including bathrooms, feminine styling, fruit arrangements, gardens and abundant botanical scenes when appropriate to the perfume. References inspire rather than prescribe. Neither minimalism, an abstract studio, one prop nor a fixed palette is a house rule. The previous sculptural-studio suggestion remains an experiment, not a restriction.
+
+The image must evoke the verified scent honestly and make its character recognizable. Ground scent-signifying flowers, fruits, woods and other materials in reliable descriptions of the exact variant. Avoid decorative ingredients that imply unsupported notes. Distinguish an olfactory note/accord from literal formula ingredients; use botanical symbols thoughtfully. Settings, baskets and atmosphere may be storytelling devices, but their combined impression must not misrepresent the fragrance. A faint supporting note should not automatically dominate the scene.
+
+Aim for commercial appeal with a clear product focal point and truthful scent character. Richness is allowed; more props are not automatically better. Choose the scene's density to serve the idea, keep the bottle/label recognizable, and maintain coherence within the image/story set. Consistency comes from considered art direction, faithful products, branding and execution quality, not identical settings. No visual approach has proven sales performance here; distinguish taste votes from conversion evidence. Compare actual performance when data becomes available rather than promising that a style sells.
+
+This confirms creative latitude, not a new generation request, final draft approval, blanket feminine positioning, budget override or upload authorization.
+
 Latest review policy (27 September 2026): infer direction from project-local picked/passed drafts and their comments; do not ask the user to define it through UI controls. Save exact exemplar hashes and distinguish explicit comments from inferred patterns. Keep this medium's learning separate; propose a tentative pilot baseline until real review evidence exists.
 
 Current output contract: every perfume set includes a 9:16 story video strictly under 5 seconds, target 4 seconds, matching the hero image theme. Original campaign films and creator motion portfolios first, then generation for gaps; skip blocked sites and cache references (docs/reference-sources.md). This overrides the earlier 5–8 second suggestion below.
