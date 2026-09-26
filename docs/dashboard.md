@@ -12,7 +12,7 @@ On this machine: `/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dep
 
 ## User actions
 
-- The Inspiration tab displays photography and playable motion recommendations with Like, Not for me, Undo and optional comments. Multiple likes are allowed. Feedback is shared across posting slots, separated by medium, and persists locally in SQLite. A like is taste evidence, never delivery or reuse approval.
+- The compact Your taste tile and its expanded library display photography and playable motion recommendations with Like, Not for me, Undo and optional comments. Multiple likes are allowed. Feedback is shared across posting slots, separated by medium, and persists locally in SQLite. A like is taste evidence, never delivery or reuse approval.
 - Navigate weeks and scheduled perfumes; inspect the official bottle and source screenshot.
 - Pick or pass actual draft images/videos, undo a choice, and optionally comment on each draft. One current pick per deliverable role. No product/direction editing, setup questions, reference-entry or work-request forms.
 - Choices and comments bind to the exact file hash, role, medium and product/source context. Changed bytes or source context invalidate current choices, while prior events remain in the history. Adding another candidate does not invalidate an unchanged pick. Picks are creative evidence, not final upload approval or blanket style rules.
@@ -57,4 +57,10 @@ Previews load directly from a narrow allowlist of original hosts (currently comp
 
 ## Scent & concept
 
-Each job has a read-only assessment tab covering disclosed scent notes and sources, separate ingredient/INCI status, unknowns, justified visual choices, plans for all deliverables and critique of existing drafts. The Bois d’Argent pilot is populated; other jobs show pending until their exact variant is researched. See docs/scent-assessments.md. No new user input or approval control is required.
+Each job has read-only Scent profile and Visual direction tiles, with on-demand details covering disclosed scent notes and sources, separate ingredient/INCI status, unknowns, justified visual choices, plans for all deliverables and critique of existing drafts. The Bois d’Argent pilot is populated; other jobs show pending until their exact variant is researched. See docs/scent-assessments.md. No new user input or approval control is required.
+
+## Compact overview
+
+Quentin requested one organized screen on 27 September 2026. The main page has five tiles: current draft with original-bottle thumbnail and quick feedback, sourced scent keywords, proposed visual direction/palette, inspiration thumbnails with votes, and deliverable progress. Week and perfume dropdowns replace the sidebar; there are no content tabs. Latest draft opens first. Detailed sources, comparisons, explanations, comments and final delivery review open in a closable dialog. Existing feedback and approval semantics remain unchanged.
+
+The main overview fits the normal desktop/in-app viewport without scrolling. On narrow phones or short windows, allow scrolling to keep content accessible instead of clipping it. Progress is the percentage of the four required roles having an actual final file, not approval, QA completeness, generation activity, scent intensity, or budget remaining. Unmeasured values stay explicit; never invent note percentages or spend figures.

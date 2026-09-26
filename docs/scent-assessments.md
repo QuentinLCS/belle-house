@@ -20,6 +20,7 @@ Before preparing a new perfume brief, build its read-only Scent & concept view i
 - `notes`: stable `id`, `name`, `kind`, `description`, `evidence`, `source_id`, and explicitly interpreted `visual`.
 - `ingredients`: `status`, `items`, `distinction`; `unknowns` as an array of strings.
 - `choices`: `category`, `status`, `element`, `reason`, `basis`, `caution`.
+- `quick_view`: concise, machine-prepared display synopsis; `elements` (icon, label, reason, choice_index pointing into choices), `palette` (hex color, label), and `watchout`. These are creative proposals, not additional verified scent facts. Keep the short synopsis consistent with the full assessment.
 - `deliverables`: `role` and `plan`; `continuity`; `draft_assessments`: `asset_id`, `title`, `assessment`.
 
 This is a machine-prepared explanation, not an editable direction form or another approval step. Users continue giving feedback on drafts. The server shows pending if no assessment exists, and stale if its product binding no longer matches. It does not display the old notes as belonging to a new variant. Assessments are not transferred between unrelated jobs automatically.
