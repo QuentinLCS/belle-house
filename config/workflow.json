@@ -41,7 +41,14 @@
     "user_visible_surface": "Drive Office preview only",
     "cell_anchor_required": true,
     "cell_anchor_verified": false,
-    "anchor_scope": "actual problematic cell(s); weekly grouping cannot weaken this requirement"
+    "anchor_scope": "actual problematic cell(s); weekly grouping cannot weaken this requirement",
+    "native_api_research": {
+      "candidate": "Google Sheets developer-preview insertComment",
+      "status": "not_usable_on_current_xlsm_via_connector",
+      "preview_access_verified": false,
+      "readback_supported_by_current_connector": false,
+      "investigation": "docs/cell-comments-feasibility.md"
+    }
   },
   "formats": {
     "feed": {

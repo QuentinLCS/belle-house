@@ -49,3 +49,7 @@ Always ask Quentin for fresh permission before any live test. The script additio
 Google documents [comment creation](https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/create) and [comment deletion](https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/delete) as separate operations. For `appNotAuthorizedToFile`, see [the per-file authorization guidance](https://developers.google.com/workspace/drive/api/guides/handle-errors#appnotauthorizedtofile). Stop on that error and report once; never repeatedly retry, convert the workbook or change permissions silently.
 
 Google documents [Office-file comments in Drive preview](https://support.google.com/docs/answer/9406611?hl=en) separately from editing the Office file. This preview visibility was verified for the retained test, but is not a cell-anchoring fix. [Drive API guidance](https://developers.google.com/workspace/drive/api/guides/manage-comments) also distinguishes unanchored comments. No recurring browser automation, source conversion or duplicate tests are authorized to work around this limitation.
+
+## New API route found
+
+Google now documents native cell comments in the Sheets API developer preview. This corrects the earlier incomplete API investigation; the original XLSM and preview-access/readback requirements still block use here. See [the feasibility findings](cell-comments-feasibility.md) before researching or proposing another test. No live write test is warranted until those prerequisites change.
