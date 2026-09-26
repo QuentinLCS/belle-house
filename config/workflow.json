@@ -111,7 +111,7 @@
   "video_provider_strategy": {
     "primary": "BytePlus ModelArk Seedance 2.0",
     "second_generative_provider": null,
-    "status": "selected_pack_verified_pending_activation_key_and_budget_enforcement",
+    "status": "api_authentication_verified_pending_model_activation_and_budget_enforcement",
     "ordinary_editing_allowed": true,
     "model": "dreamina-seedance-2-0-260128",
     "automatic_model_upgrade": false,

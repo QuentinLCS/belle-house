@@ -6,7 +6,7 @@ Current output contract: every perfume set includes a 9:16 story video strictly 
 
 Seedance is the selected provider. Seedance 2.0 is selected for the pilot; no motion style is approved yet.
 
-Confirmed provider strategy: one generative provider, Seedance, with ordinary editing/compositing for crops, logo, colour and audio. Do not add a second cheaper generator before evidence shows a useful cost/quality improvement. Published pricing and the purchased 2.0 pack are verified; API authentication, model activation and budget enforcement remain pending. See docs/video-provider.md.
+Confirmed provider strategy: one generative provider, Seedance, with ordinary editing/compositing for crops, logo, colour and audio. Do not add a second cheaper generator before evidence shows a useful cost/quality improvement. Published pricing and the purchased 2.0 pack are verified; API authentication is verified; model activation and budget enforcement remain pending. See docs/video-provider.md.
 
 Candidate baseline: under 5 seconds (target 4), one restrained movement, approved still as first-frame/product reference, legible stable bottle/label, no unnecessary scene cuts. Loop only if motion returns naturally without a visible seam. These are proposals awaiting pilot review.
 
