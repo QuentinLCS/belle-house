@@ -109,10 +109,16 @@
     "direction_policy": "infer_from_project_review_history_separately_by_medium"
   },
   "video_provider_strategy": {
-    "primary": "Seedance",
+    "primary": "BytePlus ModelArk Seedance 2.0",
     "second_generative_provider": null,
-    "status": "selected_pending_account_api_and_cost_validation",
-    "ordinary_editing_allowed": true
+    "status": "selected_pack_verified_pending_activation_key_and_budget_enforcement",
+    "ordinary_editing_allowed": true,
+    "model": "dreamina-seedance-2-0-260128",
+    "automatic_model_upgrade": false,
+    "target_seconds": 4,
+    "draft_resolution": "480p",
+    "production_resolution": "720p",
+    "native_draft_mode": false
   },
   "product_questions": {},
   "planning": {
