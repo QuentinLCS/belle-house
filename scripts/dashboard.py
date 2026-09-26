@@ -214,7 +214,7 @@ def serve(store, port):
         def reply(self,status,raw,kind='application/json'):
             self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(raw)))
             self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
-            self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://company.paris https://claudialegge.com; media-src 'self' https://claudialegge.com; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+            self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://company.paris https://claudialegge.com https://images.squarespace-cdn.com; media-src 'self' https://claudialegge.com; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
             self.end_headers();self.wfile.write(raw)
         def json(self,status,value): self.reply(status,json.dumps(value,ensure_ascii=False).encode())
         def valid_host(self): return self.headers.get('Host') in {f'127.0.0.1:{port}',f'localhost:{port}'}

@@ -53,4 +53,4 @@ The agent prepares ignored `data/state/recommendations.json`: stable `id`, `medi
 
 Before each new brief, read this current feedback alongside the medium's project memory. Extract patterns only from actual choices/comments; retain uncertainty and distinguish explicit user reasons from inferred preferences. Add a small number of varied recommendations as needed, instead of repeated broad research or model calls per click. This guides future prompting; it is not model fine-tuning.
 
-Previews load directly from a narrow allowlist of original hosts (currently company.paris and claudialegge.com), with source links and a fallback message. Remote previews require network access. No source media is copied into Git.
+Previews load directly from a narrow allowlist of original hosts (currently company.paris, claudialegge.com and images.squarespace-cdn.com), with source links and a fallback message. Remote previews require network access. No source media is copied into Git.
