@@ -1,0 +1,11 @@
+# Video style — v0.1 / exploration
+
+No motion style or provider tier has been approved yet.
+
+Proposed production approach: one generative provider, Seedance, with ordinary editing/compositing for crops, logo, colour and audio. Do not add a second cheaper generator before evidence shows a useful cost/quality improvement. Account pricing/access remain unverified.
+
+Candidate baseline: 5–8 seconds, one restrained movement, approved still as first-frame/product reference, legible stable bottle/label, no unnecessary scene cuts. Loop only if motion returns naturally without a visible seam. These are proposals awaiting pilot review.
+
+To settle independently from stills: camera path and speed; motion amplitude; moving versus locked bottle; material/particle movement; opening/closing frames; loop treatment; duration; cut/transition rules; colour grade; audio policy. Shared palette and branding can inherit from shared.md once approved; image approval is not motion approval.
+
+Record temporal defects, label drift, flicker, motion coherence and seam quality for rejected tests, with timestamps where useful.

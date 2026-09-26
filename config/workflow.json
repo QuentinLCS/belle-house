@@ -12,12 +12,78 @@
   "max_simultaneous_perfumes": 1,
   "max_draft_candidates_per_direction": 2,
   "max_automatic_paid_retries": 0,
-  "proposed_formats": {
-    "feed": {"width": 1080, "height": 1350, "extension": "png"},
-    "story": {"width": 1080, "height": 1920, "extension": "png"},
-    "video": {"width": 1080, "height": 1920, "extension": "mp4", "seconds": 5}
-  },
-  "formats_approved": false,
+  "formats_approved": true,
   "folder_routes": {},
-  "product_mappings": {}
+  "product_mappings": {},
+  "source_comments": {
+    "enabled": true,
+    "scope": "product clarification only",
+    "connector_write_status": "blocked_account_mismatch_and_file_authorization",
+    "deduplicate_by": "source file + product + missing field",
+    "read_existing_threads_before_create": true,
+    "post_only_within_next_days": 7,
+    "maximum_new_threads_per_run": 4,
+    "expected_account": "quentin.lechasles@gmail.com",
+    "browser_fallback": false,
+    "style": "One short friendly question. No preamble or workflow explanation."
+  },
+  "formats": {
+    "feed": {
+      "width": 1440,
+      "height": 1800,
+      "extension": "png"
+    },
+    "story": {
+      "width": 1440,
+      "height": 2560,
+      "extension": "png"
+    },
+    "video": {
+      "width": 1440,
+      "height": 2560,
+      "extension": "mp4",
+      "seconds": 5,
+      "codec": "h264",
+      "native_resolution_required": false
+    }
+  },
+  "format_policy": "Meta placement specifications; never use legacy Drive examples as dimensions; record native and export resolution separately",
+  "folder_policy": {
+    "status": "recommended_pending_user_choice",
+    "hierarchy": [
+      "year",
+      "month",
+      "week",
+      "day"
+    ],
+    "week_starts": "Monday",
+    "owner_month": "week_start_month",
+    "owner_year": "week_start_year",
+    "date_format": "DD-MM-YYYY",
+    "example": [
+      "2026",
+      "09 - September",
+      "28-09-2026 to 04-10-2026",
+      "Monday 28-09-2026"
+    ]
+  },
+  "style_memory": {
+    "scope": "project_only",
+    "images": "memory/images",
+    "videos": "memory/videos",
+    "shared": "memory/shared.md",
+    "load_before_every_brief": true
+  },
+  "video_provider_strategy": {
+    "primary": "Seedance",
+    "second_generative_provider": null,
+    "status": "recommended_pending_account_and_cost_validation",
+    "ordinary_editing_allowed": true
+  },
+  "product_questions": {
+    "Gentleman Givenchy": "Which exact version and concentration (EDT, EDP, Boisée, Réserve Privée or another)?",
+    "Valentino Green": "Which full product name and variant, including Uomo or Donna?",
+    "Gucci Flora": "Which exact Flora fragrance/version?",
+    "Prada Milano DAL 1913": "What is the actual fragrance name? This label wording is not enough to identify it."
+  }
 }

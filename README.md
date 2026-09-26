@@ -19,8 +19,8 @@ Outputs `data/queue.json` and `data/review-queue.md`. Repeated runs report added
 ## Decisions needed for the pilot
 
 1. Verified product bottle/variant and original Belle House logo.
-2. Direction and deliverable count/ratios.
+2. Direction and deliverable count (formats follow docs/export-specs.md).
 3. Verified provider/account pricing within the $30 ceiling.
-4. Exact next-week folder name (28 September–4 October), filename pattern, and final upload approval.
+4. Choose the proposed year/month/week/day hierarchy; final upload approval remains required.
 
-Daily planning can run before these decisions; paid production cannot. Git is local only. A future GitHub remote should be private and belong to Quentin's personal account.
+Daily planning can run before these decisions; paid production cannot. Repository: https://github.com/QuentinLCS/belle-house (private personal account). Creative memory lives in memory/images and memory/videos. See docs/product-clarifications.md for authorized comments and the current connector permission blocker.

@@ -112,7 +112,7 @@ def report(queue, start, days):
     lines += ['', '## Review requirements', '',
               '- Confirm product variant and bottle asset before generation.',
               '- Review visual direction once; review finished set before uploading.',
-              '- Resolve the week crossing September/October and approve export formats.',
+              '- Resolve the proposed year/month/week/day hierarchy before first delivery.',
               '- Omit promotional wording unless its current validity is confirmed.',
               '- Source revisions invalidate prior brief approvals; deleted rows must leave the production queue.', '']
     return '\n'.join(lines)

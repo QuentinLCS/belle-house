@@ -17,30 +17,25 @@ The pilot is **Dior Bois d'Argent**, Monday 28 September, Morning, 9:00 AM. Its 
 - Notes make the 5% offer conditional. The prices are source data, not permission to show a live discount. Omit discount badges until current eligibility is confirmed.
 - Names such as `Gentleman Givenchy`, `Valentino Green`, `Gucci Flora`, `Prada Milano DAL 1913`, `MFK`, `Creed` do not reliably identify the exact SKU/concentration. Even precise names need the actual bottle/version verified.
 
-## Observed Drive contract and unresolved points
+## Export, folders and project memory
 
-Root currently contains `September 21/09-27/09`. Beneath it are `20/09` through `27/09`. Only `20/09` held files when inspected; the other seven day folders were empty.
+Use Meta placement specifications in docs/export-specs.md. Legacy Drive image dimensions are irrelevant to the new export contract. Feed masters are 1440×1800; Story masters are 1440×2560, with native video resolution recorded separately. Formats no longer need a separate approval round.
 
-| Source filename | Actual pixels | Observation |
-| --- | --- | --- |
-| Campaign post (evening).png | 941 × 1672 | Approximately 9:16 portrait despite post name |
-| Campaign Story Post (Evening).png | 1254 × 1254 | Square despite Story name |
+New hierarchy recommendation: year → month → full Monday–Sunday week → weekday + DD-MM-YYYY. Assign a crossing week to its Monday's year/month. See docs/folders.md. This remains a recommendation until Quentin chooses it; no legacy folders have been moved.
 
-The day `20/09` lies outside the parent week. Do not repair existing folders without a request. The next week crosses months (28 September–4 October), and no precedent or destination folder was present. Keep exact known names and IDs; the next week's name needs one explicit decision or a new observed folder. A slash is part of the Drive folder name, not an extra local path level.
+Load memory/shared.md and the relevant memory/images or memory/videos records before every creative brief. Capture feedback, approved rules, exemplars, prompt versions and rejected attempts separately by medium. No visual style is approved yet. Keep all this memory in the private project repository, never in account/global memory.
 
-Proposed export specification, **not yet approved**: feed PNG 1080×1350 (4:5, matching the hero instruction), story PNG 1080×1920, video MP4/H.264 1080×1920. Produce square output only when the actual publishing layout needs it. Do not upscale a low-resolution generation and call it new detail. If the chosen provider only supplies 720p, report that honestly and prefer a clean 720p export over misleading quality claims.
-
-Proposed filenames preserve the readable type/slot pattern but distinguish a set: `Lifestyle post (morning) - 01.png`, `Lifestyle post (morning) - 02.png`, `Lifestyle Story (morning).png`. These are proposals, not an observed naming rule. Confirm once before first delivery. Internally use product/date/version in filenames and keep a manifest mapping to exact client filenames.
+Product clarification comments are now explicitly allowed under docs/product-clarifications.md. All workbook contents remain read-only. The connector currently lacks file write authorization, so one longer Givenchy question was posted through the previously authorized browser fallback; three questions remain local. Browser fallback is now disabled. See docs/product-clarifications.md for connector repair and simplified wording.
 
 ## Production stages
 
-1. **Read and plan.** Check Drive metadata, download the current workbook only when changed, read the selected tab, build a seven-day queue. Record source row and content hash. Never write back to Sheets. Compare added/changed/removed entries; do not regenerate an unchanged job. Keep source snapshots separate from local reviews.
+1. **Read and plan.** Check Drive metadata, download the current workbook only when changed, read the selected tab, build a seven-day queue. Record source row and content hash. Never write workbook contents. Product clarification comments are the sole authorized exception. Compare added/changed/removed entries; do not regenerate an unchanged job. Keep source snapshots separate from local reviews.
 2. **Resolve the product.** Link exact perfume, concentration, bottle size/version and a verified packshot. Prefer client/supplier originals; official product pages are identity evidence, not proof that their image is licensed for upload into another model. Keep the original product pixels whenever feasible.
 3. **Prepare one brief.** Choose one scene, the copy, required formats, reference IDs, product asset and a cost ceiling. Show two written/composed directions before any paid rendering. Keep logo and text as separate layers. Use manufacturer sources for notes; never invent a note pyramid.
 4. **Draft.** At most two candidates for the first perfume. Use reduced resolution/quality only if the provider exposes a cheaper mode. The built-in image tool does not expose a reliable dollar quote here; do not pretend a short prompt makes it cheaper. Account/API usage must be observable before automating spend.
 5. **Human gate A: direction.** Quentin selects one direction and gives corrections. If both fail, summarize the cause and next proposed attempt; no automatic paid retry loop.
 6. **Finish the set.** Edit the selected source rather than regenerate everything. Derive layouts/crops and compose exact logo/copy. A fresh full-quality render may change the image; it still requires final review. Generate a video only from an approved still and an approved motion brief.
-7. **QA and human gate B: delivery.** Show all files together, at mobile size and with detail crops, plus cost and exact Drive destination/filenames. Automated checks cover dimensions, type, decoding, duplicate hashes, missing assets and draft watermarks. Human review covers bottle/label accuracy, aesthetic quality, Vietnamese copy, motion defects and loop seam. Approval must say which version/set may be uploaded.
+7. **QA and human gate B: delivery.** Show all files together, at mobile size and with detail crops, plus cost and exact Drive destination/filenames and active image/video style revisions. Automated checks cover dimensions, type, decoding, duplicate hashes, missing assets and draft watermarks. Human review covers bottle/label accuracy, aesthetic quality, Vietnamese copy, motion defects and loop seam. Approval must say which version/set may be uploaded.
 8. **Upload and verify.** Re-read schedule and destination; if the brief, product, date or file hash changed, invalidate approval. Upload only approved hashes to the verified parent folder. Match existing file ID/checksum before retrying to prevent duplicates. Never silently overwrite. After upload verify parent, filename, size/checksum and return the actual Drive link. Record delivery locally. This is file delivery, not Facebook publishing.
 
 Suggested local states: brief_pending → draft_ready → direction_approved → final_ready → approved_for_upload → delivered. Exceptional states: needs_product, needs_changes, budget_hold, source_changed, cancelled. Only Quentin can cause approval transitions. No response means waiting, even after the posting deadline.
@@ -59,7 +54,7 @@ Codex subscription usage, cloud API billing and a video service subscription are
 
 Default to five-second single-shot vertical clips, with eight seconds only when useful. First use deterministic pan/zoom, subtle shadow/light movement or layered parallax from a finished still; this avoids extra video-model charges. Preserve the product and logo as stable layers. Do not call a simple zoom a seamless loop unless the reset is hidden or genuinely cyclic.
 
-Use Seedance for selected scenes that need organic motion. Its official page documents image/audio/video references. BytePlus is a first-party API route. This does not establish it as the cheapest provider for this account. Current documentation also mentions Seedance 2.5; selecting the newest model is not automatically better value. Compare a single approved brief and price per accepted clip before purchasing anything.
+Recommend Seedance as the only generative video provider for the pilot, plus ordinary editing/compositing. A second cheaper generator would add testing and style variation before we know whether it saves money. Use the same quality standard for simple and complex clips; complexity alone is not a model-selection rule. Its official page documents image/audio/video references. BytePlus is a first-party API route. This does not establish it as the cheapest provider for this account. Current documentation also mentions Seedance 2.5; selecting the newest model is not automatically better value. Compare a single approved brief and price per accepted clip before purchasing anything.
 
 An inexpensive preview must use the same motion concept, but lower-quality/fast model results are not proof of full-quality fidelity. Render one short test, inspect label stability and first/last frames, then decide. Keep audio off unless required; add cleared audio later. No reverse playback for smoke/liquid simply to force a loop.
 
@@ -76,7 +71,7 @@ Exact account prices and automation access are **not yet verified**. No plan pur
 
 Daily 09:00 Asia/Ho_Chi_Minh: read-only preflight for the next seven days; notify only on changed briefs, missing inputs, a newly urgent deadline or a review ready for Quentin. Start a job roughly 72 hours before posting, review the draft by 48 hours, and target final approval/delivery by 24 hours. The 28 September pilot is already inside that normal lead time; flag urgency without bypassing review.
 
-Read-only daily monitoring is the first automation. Paid generation and delivery remain disabled until provider accounting, product assets, brand assets and the pilot direction are ready. A chat heartbeat runs locally and requires the computer/app to be running; it is not an always-on server or a guaranteed deadline service. See https://learn.chatgpt.com/docs/scheduled-tasks .
+Daily monitoring and authorized product clarification comments are the first automation. Comment writes are currently blocked by connector file authorization. Paid generation and delivery remain disabled until provider accounting, product assets, brand assets and the pilot direction are ready. A chat heartbeat runs locally and requires the computer/app to be running; it is not an always-on server or a guaranteed deadline service. See https://learn.chatgpt.com/docs/scheduled-tasks .
 
 After each reviewed set, record the selected reference, prompt version, model/settings, accepted asset hash, rejected reasons, number of attempts and total cost per approved output. Convert repeated feedback into a versioned style guide. Do not change the global style automatically based on one rejection. After three accepted sets, assess whether routine direction reviews can be batched weekly; preserve the user's final upload review.
 
@@ -84,7 +79,7 @@ After each reviewed set, record the selected reference, prompt version, model/se
 
 - Read-only local importer, strict expected-header check, source hash check, row/slot IDs, brief fingerprints and changed/removed row detection.
 - Local seven-day review queue, budget configuration, observed Drive inventory and initial reference catalogue.
-- Project rules that prohibit Sheet modification and unreviewed uploads.
+- Project rules that prohibit workbook-content modification and unreviewed uploads, with a narrow authorized clarification-comment workflow.
 
 ## What remains to implement after the pilot decision
 

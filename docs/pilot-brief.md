@@ -16,7 +16,7 @@ Dior's official Bois d'Argent EDP page describes wood, iris and frankincense not
 
 - Verify the actual bottle/photo, concentration and version sold by Belle House. The schedule lists 75ml and 200ml; the current inspected Dior page lists 50ml, 100ml and 200ml. This is a mismatch to resolve, not evidence that the workbook is wrong.
 - Obtain original Belle House logo and any required font/copy rules.
-- Agree the set size and export ratios. Suggested: one hero, one supporting card, one story crop. Do not generate three scenes merely because the last Facebook post used three images.
+- Agree the set size. Export ratios/sizes now follow docs/export-specs.md. Suggested: one hero, one supporting card, one story crop. Do not generate three scenes merely because the last Facebook post used three images.
 - Verify provider cost and reserve the first set's proposed $3 ceiling inside the approved $30/month cap.
 - Review the two direction descriptions. No generated draft exists yet.
 
