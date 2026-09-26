@@ -17,3 +17,5 @@
 
 - All recurring Google work must use connectors/APIs, never browser fallback. Before comment writes verify the connected account is quentin.lechasles@gmail.com. The observed connector used quentin@behavy.org. Stop writes on identity mismatch.
 - Product comments: one short friendly question, optionally a short photo request; no production explanation, long list of variants or repeated scheduling context. Keep the minimum cell reference needed by the connector. D27 already has our longer browser-posted question: do not duplicate it.
+
+- Routine product questions do not need human preapproval once personal connector identity and write/readback capability are verified. Use short stable phrasing variation. Clear replies may advance planning, never override spending or final upload gates. Check replies independently of workbook modifiedTime.

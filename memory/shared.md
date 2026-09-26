@@ -16,3 +16,5 @@ Latest confirmed choices:
 - Connector/API-only automation; no browser fallback for posting comments.
 - Use the personal Google account quentin.lechasles@gmail.com.
 - Comment tone: very simple, human and friendly; ask only for the missing detail.
+
+- Routine product clarification questions may be sent without a human approval round after connector authorization is verified. Use slight stable phrasing variation, no @mentions or repeat reminders. Clear replies advance local product records and briefs automatically; unclear replies escalate. Paid generation still requires the provider/budget/style setup, and uploads still require final review.

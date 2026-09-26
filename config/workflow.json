@@ -25,7 +25,15 @@
     "maximum_new_threads_per_run": 4,
     "expected_account": "quentin.lechasles@gmail.com",
     "browser_fallback": false,
-    "style": "One short friendly question. No preamble or workflow explanation."
+    "style": "Short friendly question with small stable variation; no preamble, tagging or robotic detail.",
+    "human_approval_before_routine_question": false,
+    "check_hours_local": [
+      9,
+      15
+    ],
+    "on_clear_reply": "update_local_product_record_and_prepare_brief",
+    "on_unclear_reply": "ask_Quentin",
+    "write_access_verified": false
   },
   "formats": {
     "feed": {

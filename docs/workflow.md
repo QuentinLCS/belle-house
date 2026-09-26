@@ -48,7 +48,7 @@ Proposed allocation: $18 still generation, $6 selective video tests, $6 correcti
 
 Before each paid call: reserve its maximum estimated cost, including inputs/reference video, taxes where applicable and prior in-flight reservations. Enforce both job and calendar-month ceilings; log provider, model, settings, job ID, quote, reservation and actual charge. Never resubmit a timed-out request without checking its original job ID. Count paid failures unless a refund is confirmed. Warn at $24 and stop at $30. No silent fallback to another paid provider.
 
-Codex subscription usage, cloud API billing and a video service subscription are separate; the $30 budget must include any purchased generation subscription. Planning checks also consume Codex usage, so run once daily, skip unchanged source files, and avoid repeated browser polling.
+Codex subscription usage, cloud API billing and a video service subscription are separate; the $30 budget must include any purchased generation subscription. Planning checks also consume Codex usage, so run two bounded checks daily, skip unchanged source files, and avoid repeated browser polling.
 
 ## Video strategy
 
@@ -69,7 +69,7 @@ Exact account prices and automation access are **not yet verified**. No plan pur
 
 ## Schedule and iteration
 
-Daily 09:00 Asia/Ho_Chi_Minh: read-only preflight for the next seven days; notify only on changed briefs, missing inputs, a newly urgent deadline or a review ready for Quentin. Start a job roughly 72 hours before posting, review the draft by 48 hours, and target final approval/delivery by 24 hours. The 28 September pilot is already inside that normal lead time; flag urgency without bypassing review.
+At 09:00 and 15:00 Asia/Ho_Chi_Minh: read-only preflight for the next seven days; notify only on changed briefs, missing inputs, a newly urgent deadline or a review ready for Quentin. Start a job roughly 72 hours before posting, review the draft by 48 hours, and target final approval/delivery by 24 hours. The 28 September pilot is already inside that normal lead time; flag urgency without bypassing review.
 
 Daily monitoring and authorized product clarification comments are the first automation. Comment writes are currently blocked by connector file authorization. Paid generation and delivery remain disabled until provider accounting, product assets, brand assets and the pilot direction are ready. A chat heartbeat runs locally and requires the computer/app to be running; it is not an always-on server or a guaranteed deadline service. See https://learn.chatgpt.com/docs/scheduled-tasks .
 
