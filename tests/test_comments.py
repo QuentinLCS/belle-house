@@ -20,9 +20,9 @@ class CommentPolicyTests(unittest.TestCase):
         self.assertIn('Gucci Flora (D34, D62)',m.batch_text(items))
         self.assertIsNone(m.batch_text([]))
     def test_wrong_account_duplicate_or_invisible_comments_block(self):
-        args=['personal','personal',set(),'week',True,True]
+        args=['personal','personal',set(),'week',True,True,True]
         self.assertTrue(m.can_send(*args))
-        for index,value in [(0,'business'),(2,{'week'}),(4,False),(5,False)]:
+        for index,value in [(0,'business'),(2,{'week'}),(4,False),(5,False),(6,False)]:
             changed=args.copy();changed[index]=value
             self.assertFalse(m.can_send(*changed))
     def test_free_wording_is_stable_without_another_model(self):

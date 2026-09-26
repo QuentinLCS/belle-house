@@ -28,3 +28,9 @@ Confirmed follow-up decisions, 27 September 2026:
 - Seedance chosen for the video pilot; account/API pricing still to validate. No purchase or paid generation by the automation yet.
 
 - Quentin explicitly waived deletion for one connector test on 27 September 2026. Exactly test was posted and read back successfully under the personal account. This permission is consumed; every future test still requires fresh permission. Reply roundtrip and native D27 visibility remain unverified.
+
+Confirmed follow-up, 27 September 2026:
+- Product clarification comments must attach to the problematic cells. A quoted address in an unanchored Drive comment is insufficient. Weekly batching remains desired, but its multi-cell attachment strategy is unresolved and cannot bypass the cell requirement.
+- The retained test was visually found in Drive preview during a user-authorized read-only Safari check. That does not solve native cell attachment; automatic questions stay blocked. No additional test/reply was sent.
+- Find logo and bottle sources autonomously. Save official product URL, genuine website screenshot and original bottle photo; show them beside the generated image during review. Confirm actual store packaging at review; do not ask the user to do routine asset research.
+- Dior Bois d'Argent 200 mL Eau de Parfum official reference and Belle House's 1254 px Facebook logo were acquired locally. These are source candidates, not approved creative style or finished assets.

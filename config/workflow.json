@@ -18,7 +18,7 @@
   "source_comments": {
     "enabled": true,
     "scope": "product clarification only",
-    "connector_write_status": "api_create_readback_verified_user_visibility_blocked",
+    "connector_write_status": "blocked_native_cell_anchor_unavailable",
     "deduplicate_by": "one top-level thread per source file + production week; also suppress existing product questions",
     "read_existing_threads_before_create": true,
     "expected_account": "quentin.lechasles@gmail.com",
@@ -37,7 +37,11 @@
     "live_access_test_automatic": false,
     "comment_listing_readback_verified": true,
     "reply_roundtrip_verified": false,
-    "user_visible_verified": false
+    "user_visible_verified": true,
+    "user_visible_surface": "Drive Office preview only",
+    "cell_anchor_required": true,
+    "cell_anchor_verified": false,
+    "anchor_scope": "actual problematic cell(s); weekly grouping cannot weaken this requirement"
   },
   "formats": {
     "feed": {
@@ -93,7 +97,7 @@
     "ordinary_editing_allowed": true
   },
   "product_questions": {
-    "Gentleman Givenchy": "Which exact version and concentration (EDT, EDP, Boisée, Réserve Privée or another)?",
+    "Gentleman Givenchy": "Which exact version and concentration (EDT, EDP, Bois\u00e9e, R\u00e9serve Priv\u00e9e or another)?",
     "Valentino Green": "Which full product name and variant, including Uomo or Donna?",
     "Gucci Flora": "Which exact Flora fragrance/version?",
     "Prada Milano DAL 1913": "What is the actual fragrance name? This label wording is not enough to identify it."
@@ -117,5 +121,19 @@
         "authorization": "Quentin explicitly requested the first week, 28 September to 4 October, in this project chat on 2026-09-27."
       }
     ]
+  },
+  "product_sources": {
+    "acquire_automatically": true,
+    "prefer_official_brand_pages": true,
+    "review_requires": [
+      "official_product_url",
+      "official_page_screenshot",
+      "original_bottle_reference",
+      "generated_candidate_with_hash"
+    ],
+    "logo_source": "clearest available Belle House original on Facebook or Drive",
+    "cache_unchanged_sources": true,
+    "stock_packaging_confirmation": "human review",
+    "browser_allowed_for_public_reference_research": true
   }
 }
