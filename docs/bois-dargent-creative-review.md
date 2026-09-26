@@ -48,3 +48,11 @@ Quentin authorized one next hero draft with “do”. Generated Iris and silver 
 ## Later clarification from Quentin
 
 The proposed abstract studio, single iris and restrained prop count are not binding. Quentin permits nature, interiors and abundant fragrance-relevant scenes, while requiring an honest recognizable scent impression. Reassess future compositions using this confirmed creative scope in memory/shared.md; neither questioning the iris/room nor this clarification constitutes a rejection or approval of v3.
+
+## Iterations and Facebook baseline update
+
+Website events 7 and 8 passed v2 and v3 without comments; handled and retained in project image decisions. V4 wood/iris/resin was generated through one built-in call and Quentin described it as too AI. V5 reduced staging and used flatter light, but Quentin requested restoring recognizable wood, sunshine and scent cues. V4/v5 remain local superseded assets; no website feedback was fabricated.
+
+V6, Wood and afternoon sun, restores timber end grain, warm directional sunlight, a visible iris and two small resin accents. One built-in image generation, 1086 × 1448 native and export, exact supplied logo added deterministically. It is available in the website for review; no final approval or upload. Prompts and composition scripts are saved beside each local version. Built-in costs were not reported; no BytePlus request or automatic paid API retry occurred.
+
+Subsequent Facebook audit: docs/facebook-visual-audit.md. Existing work contains strong, coherent art direction. V6 is a review candidate, not a demonstrated improvement over that baseline; its rustic timber and warm mood should be judged against the refinement and product-specific staging in the best existing posts.
