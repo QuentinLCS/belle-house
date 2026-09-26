@@ -6,6 +6,9 @@ import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 import openpyxl
+from zoneinfo import ZoneInfo
+from planning import target_week, selected_week
+from folder_names import folder_names
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADERS = ['Date', 'Day', 'Post Slot', 'Product / Topic', 'Content Type',
@@ -74,7 +77,7 @@ def read_schedule(path, config):
                 'source': raw, 'issues': issues,
                 'drive_route': route,
                 'routing_hint': {'week_start': monday.isoformat(), 'week_end': sunday.isoformat(),
-                                 'day_name_observed_pattern': day.strftime('%d/%m'),
+                                 'approved_names': folder_names(day),
                                  'status': 'hint_only_not_authorized_destination'},
                 'production_status': 'brief_pending',
             })
@@ -112,7 +115,7 @@ def report(queue, start, days):
     lines += ['', '## Review requirements', '',
               '- Confirm product variant and bottle asset before generation.',
               '- Review visual direction once; review finished set before uploading.',
-              '- Resolve the proposed year/month/week/day hierarchy before first delivery.',
+              '- Verify the actual folder IDs and parentage before first delivery.',
               '- Omit promotional wording unless its current validity is confirmed.',
               '- Source revisions invalidate prior brief approvals; deleted rows must leave the production queue.', '']
     return '\n'.join(lines)
@@ -121,8 +124,12 @@ def report(queue, start, days):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('snapshot', type=Path)
-    parser.add_argument('--start', type=date.fromisoformat, required=True)
+    parser.add_argument('--as-of', type=date.fromisoformat,
+                        default=datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).date())
+    parser.add_argument('--start', type=date.fromisoformat,
+                        help='Inspection-only override; cannot authorize production')
     parser.add_argument('--days', type=int, default=7)
+    parser.add_argument('--normal-week', action='store_true', help='Plan the normal buffered week alongside an active exception')
     parser.add_argument('--output', type=Path, default=ROOT / 'data/queue.json')
     parser.add_argument('--report', type=Path, default=ROOT / 'data/review-queue.md')
     args = parser.parse_args()
@@ -132,14 +139,26 @@ def main():
     if len(set(paths)) != 3:
         parser.error('Source and output paths must all differ')
     config = json.loads((ROOT / 'config/workflow.json').read_text())
+    # Live route IDs are client state, not committed configuration.
+    route_file = ROOT / 'data/state/folder-routes.json'
+    if route_file.exists():
+        config['folder_routes'] = json.loads(route_file.read_text()).get('routes', {})
     queue = read_schedule(args.snapshot, config)
+    selected, exception_id = selected_week(args.as_of, config.get('planning', {}).get('exceptions', []))
+    if args.normal_week:
+        selected, exception_id = target_week(args.as_of), None
+    queue['planning'] = {'as_of': args.as_of.isoformat(),
+                         'selected_week_start': selected.isoformat(),
+                         'exception_id': exception_id,
+                         'target_week_start': target_week(args.as_of).isoformat(),
+                         'inspection_only': args.start is not None}
     previous = json.loads(args.output.read_text()) if args.output.exists() else {}
     delta = compare(previous, queue)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(queue, indent=2, ensure_ascii=False) + '\n')
-    args.report.write_text(report(queue, args.start, args.days))
-    print(json.dumps({'entries': len(queue['jobs']), 'delta': delta,
+    args.report.write_text(report(queue, args.start or selected, args.days))
+    print(json.dumps({'entries': len(queue['jobs']), 'planning': queue['planning'], 'delta': delta,
                       'source_unchanged': True, 'queue': str(args.output)}, indent=2))
 
 if __name__ == '__main__':

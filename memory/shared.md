@@ -18,3 +18,11 @@ Latest confirmed choices:
 - Comment tone: very simple, human and friendly; ask only for the missing detail.
 
 - Routine product clarification questions may be sent without a human approval round after connector authorization is verified. Use slight stable phrasing variation, no @mentions or repeat reminders. Clear replies advance local product records and briefs automatically; unclear replies escalate. Paid generation still requires the provider/budget/style setup, and uploads still require final review.
+
+Confirmed follow-up decisions, 27 September 2026:
+- One consolidated product clarification thread per week. Compose natural wording in the existing planning pass and cache it; no separate model/large phrase bank. Check replies once daily at 09:00 Vietnam time.
+- Default planning Friday for the Monday ten days later (general minimum seven days). Keep unfinished batches when the target advances.
+- Explicit onboarding exception for 28 September–4 October 2026. Future date-bounded exceptions need Quentin's instruction; they affect timing only, never spend or review approval.
+- Approved year / month-with-year / full week / weekday-full-date hierarchy. Month example: 09 - September 2026. A crossing week belongs to Monday's month/year.
+- Every live comment test requires fresh permission, even after a previous successful test. No automated diagnostic comments.
+- Seedance chosen for the video pilot; account/API pricing still to validate. No purchase or paid generation by the automation yet.

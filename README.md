@@ -9,7 +9,7 @@ Start with [the workflow](docs/workflow.md), [the first perfume brief](docs/pilo
 Read the downloaded XLSM snapshot, without executing macros or writing to the source:
 
 ```sh
-python3 scripts/read_schedule.py data/source/schedule-2026-09-27.xlsm --start 2026-09-28
+python3 scripts/read_schedule.py data/source/schedule-2026-09-27.xlsm --as-of 2026-09-27
 ```
 
 Requires Python and `openpyxl` from requirements.txt. On this machine the bundled interpreter is `/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3` and already has the dependency.
@@ -21,6 +21,10 @@ Outputs `data/queue.json` and `data/review-queue.md`. Repeated runs report added
 1. Verified product bottle/variant and original Belle House logo.
 2. Direction and deliverable count (formats follow docs/export-specs.md).
 3. Verified provider/account pricing within the $30 ceiling.
-4. Choose the proposed year/month/week/day hierarchy; final upload approval remains required.
+The year/month/week/day hierarchy is approved, including the year in month names. Final upload approval remains required.
 
 Daily planning can run before these decisions; paid production cannot. Repository: https://github.com/QuentinLCS/belle-house (private personal account). Creative memory lives in memory/images and memory/videos. See docs/product-clarifications.md for authorized comments and the current connector permission blocker.
+
+The daily check runs at 09:00 Vietnam time. Normal Friday planning targets the Monday ten days later; the first week (28 September–4 October) has an explicit one-time buffer exception. See config/workflow.json. `--normal-week` plans the buffered week alongside that exception; `--start` is inspection only and never grants a production exception.
+
+One consolidated clarification comment per week, with wording composed once and cached. Personal connector identity/folder writes are verified; comment writes and XLSM reply visibility are not. The manual comment access test is disabled by default and must never be scheduled.

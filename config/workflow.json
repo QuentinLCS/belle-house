@@ -18,22 +18,23 @@
   "source_comments": {
     "enabled": true,
     "scope": "product clarification only",
-    "connector_write_status": "blocked_account_mismatch_and_file_authorization",
-    "deduplicate_by": "source file + product + missing field",
+    "connector_write_status": "personal_account_verified_comment_write_and_visibility_unverified",
+    "deduplicate_by": "one top-level thread per source file + production week; also suppress existing product questions",
     "read_existing_threads_before_create": true,
-    "post_only_within_next_days": 7,
-    "maximum_new_threads_per_run": 4,
     "expected_account": "quentin.lechasles@gmail.com",
     "browser_fallback": false,
-    "style": "Short friendly question with small stable variation; no preamble, tagging or robotic detail.",
+    "style": "Compose one brief friendly opening in the existing weekly planning pass; cache exact text; no extra model call or phrase bank.",
     "human_approval_before_routine_question": false,
     "check_hours_local": [
-      9,
-      15
+      9
     ],
     "on_clear_reply": "update_local_product_record_and_prepare_brief",
     "on_unclear_reply": "ask_Quentin",
-    "write_access_verified": false
+    "write_access_verified": false,
+    "maximum_new_threads_per_week": 1,
+    "comments_read_verified": false,
+    "live_access_test_requires_fresh_explicit_permission": true,
+    "live_access_test_automatic": false
   },
   "formats": {
     "feed": {
@@ -57,7 +58,7 @@
   },
   "format_policy": "Meta placement specifications; never use legacy Drive examples as dimensions; record native and export resolution separately",
   "folder_policy": {
-    "status": "recommended_pending_user_choice",
+    "status": "approved_2026-09-27",
     "hierarchy": [
       "year",
       "month",
@@ -70,9 +71,9 @@
     "date_format": "DD-MM-YYYY",
     "example": [
       "2026",
-      "09 - September",
-      "28-09-2026 to 04-10-2026",
-      "Monday 28-09-2026"
+      "10 - October 2026",
+      "05-10-2026 to 11-10-2026",
+      "Monday 05-10-2026"
     ]
   },
   "style_memory": {
@@ -85,7 +86,7 @@
   "video_provider_strategy": {
     "primary": "Seedance",
     "second_generative_provider": null,
-    "status": "recommended_pending_account_and_cost_validation",
+    "status": "selected_pending_account_api_and_cost_validation",
     "ordinary_editing_allowed": true
   },
   "product_questions": {
@@ -93,5 +94,25 @@
     "Valentino Green": "Which full product name and variant, including Uomo or Donna?",
     "Gucci Flora": "Which exact Flora fragrance/version?",
     "Prada Milano DAL 1913": "What is the actual fragrance name? This label wording is not enough to identify it."
+  },
+  "planning": {
+    "minimum_lead_days": 7,
+    "target_rule": "first_monday_on_or_after_local_today_plus_7_days",
+    "prepare_weekday": "Friday",
+    "prepare_hour_local": 9,
+    "initial_week_start": "2026-09-28",
+    "retain_active_batches_until_completed_or_explicitly_cancelled": true,
+    "late_new_work": "hold_and_notify_never_rush",
+    "exceptions": [
+      {
+        "id": "onboarding-2026-09-28",
+        "week_start": "2026-09-28",
+        "approved_on": "2026-09-27",
+        "expires_on": "2026-10-04",
+        "status": "approved",
+        "scope": "planning_buffer_only",
+        "authorization": "Quentin explicitly requested the first week, 28 September to 4 October, in this project chat on 2026-09-27."
+      }
+    ]
   }
 }

@@ -1,4 +1,5 @@
 import copy
+import sys
 import hashlib
 import importlib.util
 import json
@@ -9,6 +10,7 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
 spec = importlib.util.spec_from_file_location('reader', ROOT / 'scripts/read_schedule.py')
 reader = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reader)

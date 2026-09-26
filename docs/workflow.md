@@ -21,11 +21,11 @@ The pilot is **Dior Bois d'Argent**, Monday 28 September, Morning, 9:00 AM. Its 
 
 Use Meta placement specifications in docs/export-specs.md. Legacy Drive image dimensions are irrelevant to the new export contract. Feed masters are 1440×1800; Story masters are 1440×2560, with native video resolution recorded separately. Formats no longer need a separate approval round.
 
-New hierarchy recommendation: year → month → full Monday–Sunday week → weekday + DD-MM-YYYY. Assign a crossing week to its Monday's year/month. See docs/folders.md. This remains a recommendation until Quentin chooses it; no legacy folders have been moved.
+Approved hierarchy: year → month including year → full Monday–Sunday week → weekday + DD-MM-YYYY. Assign a crossing week to its Monday's year/month. See docs/folders.md. Legacy folders stay untouched.
 
 Load memory/shared.md and the relevant memory/images or memory/videos records before every creative brief. Capture feedback, approved rules, exemplars, prompt versions and rejected attempts separately by medium. No visual style is approved yet. Keep all this memory in the private project repository, never in account/global memory.
 
-Product clarification comments are now explicitly allowed under docs/product-clarifications.md. All workbook contents remain read-only. The connector currently lacks file write authorization, so one longer Givenchy question was posted through the previously authorized browser fallback; three questions remain local. Browser fallback is now disabled. See docs/product-clarifications.md for connector repair and simplified wording.
+Product clarification comments are now explicitly allowed under docs/product-clarifications.md. All workbook contents remain read-only. The personal connector account is now verified and folder writes work. Comment writes and native XLSM reply visibility remain unverified; the existing D27 question must not be duplicated. Three pending questions are consolidated into one weekly draft. Browser fallback is disabled. See docs/product-clarifications.md for connector repair and simplified wording.
 
 ## Production stages
 
@@ -48,13 +48,13 @@ Proposed allocation: $18 still generation, $6 selective video tests, $6 correcti
 
 Before each paid call: reserve its maximum estimated cost, including inputs/reference video, taxes where applicable and prior in-flight reservations. Enforce both job and calendar-month ceilings; log provider, model, settings, job ID, quote, reservation and actual charge. Never resubmit a timed-out request without checking its original job ID. Count paid failures unless a refund is confirmed. Warn at $24 and stop at $30. No silent fallback to another paid provider.
 
-Codex subscription usage, cloud API billing and a video service subscription are separate; the $30 budget must include any purchased generation subscription. Planning checks also consume Codex usage, so run two bounded checks daily, skip unchanged source files, and avoid repeated browser polling.
+Codex subscription usage, cloud API billing and a video service subscription are separate; the $30 budget must include any purchased generation subscription. Planning checks also consume Codex usage, so run one bounded check daily, skip unchanged source files, and avoid repeated browser polling.
 
 ## Video strategy
 
 Default to five-second single-shot vertical clips, with eight seconds only when useful. First use deterministic pan/zoom, subtle shadow/light movement or layered parallax from a finished still; this avoids extra video-model charges. Preserve the product and logo as stable layers. Do not call a simple zoom a seamless loop unless the reset is hidden or genuinely cyclic.
 
-Recommend Seedance as the only generative video provider for the pilot, plus ordinary editing/compositing. A second cheaper generator would add testing and style variation before we know whether it saves money. Use the same quality standard for simple and complex clips; complexity alone is not a model-selection rule. Its official page documents image/audio/video references. BytePlus is a first-party API route. This does not establish it as the cheapest provider for this account. Current documentation also mentions Seedance 2.5; selecting the newest model is not automatically better value. Compare a single approved brief and price per accepted clip before purchasing anything.
+Quentin selected Seedance as the only generative video provider for the pilot, plus ordinary editing/compositing. Quentin will arrange the assessment subscription; no purchase by the automation is authorized. A second cheaper generator would add testing and style variation before we know whether it saves money. Use the same quality standard for simple and complex clips; complexity alone is not a model-selection rule. Its official page documents image/audio/video references. BytePlus is a first-party API route. This does not establish it as the cheapest provider for this account. Current documentation also mentions Seedance 2.5; selecting the newest model is not automatically better value. Compare a single approved brief and price per accepted clip before purchasing anything.
 
 An inexpensive preview must use the same motion concept, but lower-quality/fast model results are not proof of full-quality fidelity. Render one short test, inspect label stability and first/last frames, then decide. Keep audio off unless required; add cleared audio later. No reverse playback for smoke/liquid simply to force a loop.
 
@@ -69,9 +69,15 @@ Exact account prices and automation access are **not yet verified**. No plan pur
 
 ## Schedule and iteration
 
-At 09:00 and 15:00 Asia/Ho_Chi_Minh: read-only preflight for the next seven days; notify only on changed briefs, missing inputs, a newly urgent deadline or a review ready for Quentin. Start a job roughly 72 hours before posting, review the draft by 48 hours, and target final approval/delivery by 24 hours. The 28 September pilot is already inside that normal lead time; flag urgency without bypassing review.
+At **09:00 Asia/Ho_Chi_Minh once daily**, inspect replies for all active batches, check source changes and advance clear answers to local briefs. Stay quiet when nothing actionable changed. Friday is the default new-batch planning day: prepare the week beginning ten days later. The general rule is the first Monday on or after local today + seven days. Friday/Saturday/Sunday all skip the imminent Monday. Keep existing batches in local state when a new one opens; use `--normal-week` to prepare the buffered week alongside an active exception. Do not infer seven days of buffer merely from a week label: late new work is held for a user exception, while work already started remains active.
 
-Daily monitoring and authorized product clarification comments are the first automation. Comment writes are currently blocked by connector file authorization. Paid generation and delivery remain disabled until provider accounting, product assets, brand assets and the pilot direction are ready. A chat heartbeat runs locally and requires the computer/app to be running; it is not an always-on server or a guaranteed deadline service. See https://learn.chatgpt.com/docs/scheduled-tasks .
+**Explicit onboarding exception:** Quentin requested 28 September–4 October 2026 despite the missing buffer. Its ID is `onboarding-2026-09-28`, approved 27 September, expires 4 October. The Bois d'Argent first brief therefore remains applicable. The exception permits intake/preparation for that named week only; it cannot waive product accuracy, spending limits, direction review or final hash/destination approval. Do not auto-publish missed slots or rush an unapproved asset to meet a deadline.
+
+Future exceptions require an explicit user instruction naming the week (resolve relative dates when recording it). Save a distinct ID, Monday date, reason/authorization, approval date, end-of-week expiry and scope `planning_buffer_only` in config/workflow.json. Never renew or create an exception because a deadline approaches. Reject conflicting simultaneous defaults; select the intended batch explicitly. Historical records remain for audit after expiry.
+
+One consolidated clarification thread per production week; no question-by-question notifications. Compose its short opening during the planning pass and persist it, without another model call. Reply polling stays daily even during an exception unless Quentin explicitly changes it.
+
+The heartbeat prepares and monitors; it is not a guaranteed always-on server. Paid generation and delivery remain disabled until provider accounting, product/brand assets and the pilot direction are ready. Comment writes remain held until both write/readback and reply visibility are verified. Never run an access test from a heartbeat; each test requires fresh user permission. See docs/product-clarifications.md.
 
 After each reviewed set, record the selected reference, prompt version, model/settings, accepted asset hash, rejected reasons, number of attempts and total cost per approved output. Convert repeated feedback into a versioned style guide. Do not change the global style automatically based on one rejection. After three accepted sets, assess whether routine direction reviews can be batched weekly; preserve the user's final upload review.
 

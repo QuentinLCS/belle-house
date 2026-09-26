@@ -16,3 +16,14 @@
 - Seven tests passed, including month/year crossing folder plans. Source import remains unchanged.
 - Connector profile returned the business account, not the requested personal account. Comment write failed with appNotAuthorizedToFile.
 - One Givenchy D27 comment was visibly posted as Quentin in Safari before browser fallback was disallowed. No other comments were posted. Connector visibility/editing of that XLSM comment remains unverified.
+
+## Follow-up: weekly planning and personal connector
+
+27 September 2026, after the Codex restart:
+- Explicit personal connection selection returns quentin.lechasles@gmail.com. Folder create/rename and metadata readback succeeded.
+- Created and verified year/month/week/day routes for 28 September–4 October and 5–11 October. Month names are `09 - September 2026` and `10 - October 2026`; full dates remain on all week/day names. Legacy folders untouched, no media uploaded. Actual IDs are local ignored state.
+- Personal file-comments API still returns no threads despite known D27. The refreshed XLSM's Posting Schedule relationships do not expose a comments part either. No comment POST was attempted. The connector has no comment DELETE operation, so the authorized disposable test could not be completed safely.
+- Reusable manual API diagnostic added; it is no-op by default, needs independent OAuth setup and fresh interactive permission. Tested with a fake API only, not live credentials.
+- Daily heartbeat updated to 09:00 Vietnam time only. Weekly batching, cached natural wording, retained active batches and the explicit first-week timing exception are recorded. The exception expires 4 October and changes no spending or upload gates.
+- 21 unit tests passed: source immutability/schema/delta, month/year boundaries, seven-day rule, bounded exception expiry, duplicate/identity/visibility guards, and single-test cleanup/no retry behavior. Local importer ran against the fresh snapshot without modifying it.
+- Code and policy are implemented; generation, spend accounting, review ledger and media uploader remain pending. Neither a draft comment nor a prepared folder constitutes completed image/video production.

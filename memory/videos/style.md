@@ -1,8 +1,8 @@
 # Video style — v0.1 / exploration
 
-No motion style or provider tier has been approved yet.
+Seedance is the selected provider. No motion style or provider tier has been approved yet.
 
-Proposed production approach: one generative provider, Seedance, with ordinary editing/compositing for crops, logo, colour and audio. Do not add a second cheaper generator before evidence shows a useful cost/quality improvement. Account pricing/access remain unverified.
+Confirmed provider strategy: one generative provider, Seedance, with ordinary editing/compositing for crops, logo, colour and audio. Do not add a second cheaper generator before evidence shows a useful cost/quality improvement. Account pricing/access remain unverified.
 
 Candidate baseline: 5–8 seconds, one restrained movement, approved still as first-frame/product reference, legible stable bottle/label, no unnecessary scene cuts. Loop only if motion returns naturally without a visible seam. These are proposals awaiting pilot review.
 
