@@ -215,9 +215,24 @@
     "type": "local_website",
     "url": "http://127.0.0.1:8767",
     "database": "data/state/dashboard.sqlite3",
-    "mode": "draft_picks_passes_comments",
+    "mode": "inspiration_feedback_and_draft_review",
     "decisions_are_local": true,
-    "final_delivery_approval_separate": true
+    "final_delivery_approval_separate": true,
+    "recommendations": {
+      "catalog": "data/state/recommendations.json",
+      "feedback": "reference_feedback table in project database",
+      "actions": [
+        "like",
+        "dislike",
+        "clear",
+        "comment"
+      ],
+      "separate_mediums": [
+        "images",
+        "videos"
+      ],
+      "generation_on_click": false
+    }
   },
   "delivery_policy": {
     "mode": "staggered_daily",

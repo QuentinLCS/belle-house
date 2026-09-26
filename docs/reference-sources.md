@@ -18,3 +18,7 @@ The first two example pages were text-accessible on 27 September 2026. This veri
 - When no permitted existing asset fits, create an original scene. An optional fourth image remains optional. Do not swap logos on someone else's finished ad.
 - For video, record the exact reviewed segment and the single useful motion idea. Adapt it to a coherent story under five seconds, matching the selected hero.
 - Keep reference records and downloaded media local/ignored; version the source guide and learned design decisions in the private repository.
+
+## Taste review in the website
+
+Show selected reference images and playable motion in the Inspiration tab, with Like / Not for me / Undo and optional comments. Offer concrete media, not just website names. Current catalog and feedback live locally as described in docs/dashboard.md; use them before new briefs. Several references can be liked, with separate image/motion learning.

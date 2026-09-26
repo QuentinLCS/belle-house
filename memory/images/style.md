@@ -15,3 +15,5 @@ To settle through reviews: lighting; background palette/materials; bottle framin
 For each selected exemplar store its local path/hash, reason it works, reference IDs, prompt revision and model/settings. Do not mark the first generated image a golden reference without Quentin's approval.
 
 No engagement questions, conversation prompts or caption calls to action in images or story videos, even if the schedule requests a question card. These belong to the person writing the post caption. Exact branding, authentic bottle labels and verified scent-note labels remain allowed.
+
+Confirmed 27 September 2026: show visual recommendations in the website with Like / Not for me / Undo and optional comments. Read current recommendations and reference feedback from `scripts/dashboard.py state`, and pending review_reference/comment_reference events before new briefs. Learn image and motion tastes separately. Feedback is stored in the project database; do not invent preferences or treat a reference like as permission to reuse or upload it.

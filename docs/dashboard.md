@@ -12,6 +12,7 @@ On this machine: `/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dep
 
 ## User actions
 
+- The Inspiration tab displays photography and playable motion recommendations with Like, Not for me, Undo and optional comments. Multiple likes are allowed. Feedback is shared across posting slots, separated by medium, and persists locally in SQLite. A like is taste evidence, never delivery or reuse approval.
 - Navigate weeks and scheduled perfumes; inspect the official bottle and source screenshot.
 - Pick or pass actual draft images/videos, undo a choice, and optionally comment on each draft. One current pick per deliverable role. No product/direction editing, setup questions, reference-entry or work-request forms.
 - Choices and comments bind to the exact file hash, role, medium and product/source context. Changed bytes or source context invalidate current choices, while prior events remain in the history. Adding another candidate does not invalidate an unchanged pick. Picks are creative evidence, not final upload approval or blanket style rules.
@@ -31,7 +32,7 @@ python3 scripts/dashboard.py work 2026-09-28-morning researching 'Reviewing camp
 python3 scripts/dashboard.py ack 1 2
 ```
 
-Read the pending events, then inspect current state, not just old payloads. Process event types `review_draft`, `comment_draft`, `approve_delivery`, `revoke_approval`. The old form actions are rejected. Historical events are retained but must not override the current policy. Handle related events together; do not create repeated work for the same job. Persist any actual result, then acknowledge only the handled event IDs. Never use the HTTP user-action endpoint to manufacture approvals or impersonate answers. Write machine progress through the `work` CLI. Stop rather than claim success when provider setup/budget or delivery prerequisites fail. Keep feedback separated by medium in the project decision records; do not promote it automatically to approved style.
+Read the pending events, then inspect current state, not just old payloads. Process event types `review_reference`, `comment_reference`, `review_draft`, `comment_draft`, `approve_delivery`, `revoke_approval`. The old form actions are rejected. Historical events are retained but must not override the current policy. Handle related events together; do not create repeated work for the same job. Persist any actual result, then acknowledge only the handled event IDs. Never use the HTTP user-action endpoint to manufacture approvals or impersonate answers. Write machine progress through the `work` CLI. Stop rather than claim success when provider setup/budget or delivery prerequisites fail. Keep feedback separated by medium in the project decision records; do not promote it automatically to approved style.
 
 The existing daily 09:00 Vietnam heartbeat reads this outbox. It does not execute immediately on every button click; the website makes that cadence visible. A future dedicated worker can consume this interface without changing review semantics.
 
@@ -43,3 +44,13 @@ The existing daily 09:00 Vietnam heartbeat reads this outbox. It does not execut
 - `assets`: each has a unique stable `id` (path fallback for older records), `role` (`hero`, `notes`, `detail`, `extra`, `video`), `path`, `stage` (`draft` or `final`), `source_kind`, `reuse_cleared` plus source/provenance fields. Keep one current final per role. Register only actual files. Do not reclassify official source images as generated candidates.
 
 Scent notes must be verified for the exact selected variant. Hero 3:4, supporting cards 1:1, story video 9:16 with duration `0 < seconds < 5` (target 4). A provider's five-second minimum may be trimmed in editing, but cost accounting uses the full generated clip. Do not claim trimming reduces billed duration.
+
+## Recommendation catalog and taste memory
+
+The agent prepares ignored `data/state/recommendations.json`: stable `id`, `medium` (images/videos), `title`, `creator`, `source_url`, HTTPS `media_url`, optional `poster_url`, `note`, and explicit `revision`. The whole record is fingerprinted. When the reference changes, increment its revision; old feedback remains in events but is not displayed as feedback on the replacement. External media can change at the same URL: record source inspection dates/revisions and do not claim immutable byte identity for remote previews.
+
+`reference_feedback` in the project SQLite database stores current choices and comments, separately from draft decisions. `state` exposes the catalog with current feedback; events expose the specific reference, source, medium and fingerprint. Concurrent edits to the same recommendation are rejected even from different posting slots. Reference feedback neither invalidates nor grants finished-file approval.
+
+Before each new brief, read this current feedback alongside the medium's project memory. Extract patterns only from actual choices/comments; retain uncertainty and distinguish explicit user reasons from inferred preferences. Add a small number of varied recommendations as needed, instead of repeated broad research or model calls per click. This guides future prompting; it is not model fine-tuning.
+
+Previews load directly from a narrow allowlist of original hosts (currently company.paris and claudialegge.com), with source links and a fallback message. Remote previews require network access. No source media is copied into Git.

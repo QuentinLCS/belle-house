@@ -92,3 +92,36 @@ class DashboardTests(unittest.TestCase):
         self.job['brief_revision']='two';(self.root/'data/queue.json').write_text(json.dumps({'jobs':[self.job]}))
         with self.assertRaises(Conflict):self.store.act(self.job['id'],'review_draft',{'asset_id':'0','choice':'reject'},j['decision']['version'],j['review_signature'])
         self.assertIsNone(self.j()['assets'][0]['review'])
+    def recommendations(self):
+        refs=[{'id':m,'medium':m,'title':m,'source_url':'https://example.com/source',
+               'media_url':'https://example.com/'+m,'revision':1} for m in ['images','videos']]
+        (self.root/'data/state/recommendations.json').write_text(json.dumps(refs))
+    def refact(self,action,ident,**data):
+        r=next(r for r in self.store.state()['recommendations'] if r['id']==ident)
+        return self.act(action,{'reference_id':ident,'reference_version':r['version'],'fingerprint':r['fingerprint'],**data})
+    def test_reference_feedback_persists_separately_and_can_undo(self):
+        self.recommendations()
+        self.refact('review_reference','images',choice='like')
+        self.refact('review_reference','videos',choice='dislike')
+        self.refact('comment_reference','images',text='Keep the soft light')
+        refs=Store(self.root).state()['recommendations']
+        self.assertEqual([r['choice'] for r in refs],['like','dislike'])
+        self.assertEqual(refs[0]['comments'][0]['medium'],'images')
+        self.assertEqual(refs[1]['comments'],[])
+        self.refact('review_reference','images',choice='clear')
+        self.assertEqual(self.store.state()['recommendations'][0]['choice'],'clear')
+        self.assertEqual(len(self.store.events(True)),4)
+    def test_reference_changes_and_cross_job_stale_feedback_are_rejected(self):
+        self.recommendations();r=self.store.state()['recommendations'][0]
+        self.refact('review_reference','images',choice='like')
+        with self.assertRaises(Conflict):
+            self.act('review_reference',{'reference_id':r['id'],'reference_version':r['version'],'fingerprint':r['fingerprint'],'choice':'dislike'})
+        p=self.root/'data/state/recommendations.json';refs=json.loads(p.read_text());refs[0]['revision']=2;p.write_text(json.dumps(refs))
+        self.assertIsNone(self.store.state()['recommendations'][0]['choice'])
+        self.assertEqual(self.store.events()[0]['payload']['choice'],'like')
+    def test_taste_feedback_does_not_approve_or_revoke_finished_delivery(self):
+        self.recommendations();self.refact('review_reference','images',choice='like')
+        self.assertFalse(self.j()['approval_current'])
+        self.finals();self.act('approve_delivery')
+        self.refact('review_reference','videos',choice='like')
+        self.assertTrue(self.j()['approval_current'])

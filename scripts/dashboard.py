@@ -35,7 +35,8 @@ class Store:
         with self.connect() as c:
             c.executescript('''CREATE TABLE IF NOT EXISTS decisions(job TEXT PRIMARY KEY, version INTEGER NOT NULL, body TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, action TEXT NOT NULL, payload TEXT NOT NULL, created TEXT NOT NULL, handled TEXT);
-                CREATE TABLE IF NOT EXISTS worker(job TEXT PRIMARY KEY, body TEXT NOT NULL);''')
+                CREATE TABLE IF NOT EXISTS worker(job TEXT PRIMARY KEY, body TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS reference_feedback(id TEXT PRIMARY KEY, version INTEGER NOT NULL, body TEXT NOT NULL);''')
     def connect(self):
         c = sqlite3.connect(self.db, timeout=10)
         c.row_factory = sqlite3.Row
@@ -112,12 +113,24 @@ class Store:
         with self.connect() as c:
             jobs=[self.decorate(c,j,cfg,routes) for j in queue['jobs']]
             recent=[dict(r) for r in c.execute('SELECT id,job,action,created,handled FROM events ORDER BY id DESC LIMIT 12')]
-        return {'jobs':jobs,'recent':recent,'config':{k:cfg.get(k) for k in ['monthly_generation_cap_usd','paid_generation_enabled','post_set','pilot_slot']},
+            recommendations=self.recommendations(c)
+        return {'jobs':jobs,'recent':recent,'recommendations':recommendations,'config':{k:cfg.get(k) for k in ['monthly_generation_cap_usd','paid_generation_enabled','post_set','pilot_slot']},
                 'logo':self.asset('assets/brand/belle-house-logo-master.jpg'),'schedule':'Daily at 09:00 · Vietnam','saved_at':now()}
+    def recommendations(self, c):
+        result=[]
+        for ref in read(self.root/'data/state/recommendations.json',[]):
+            if ref.get('medium') not in {'images','videos'}: continue
+            fingerprint=digest(ref)
+            row=c.execute('SELECT * FROM reference_feedback WHERE id=?',(ref['id'],)).fetchone()
+            saved=json.loads(row['body']) if row else {}
+            current=saved if saved.get('fingerprint')==fingerprint else {}
+            result.append({**ref,'fingerprint':fingerprint,'version':row['version'] if row else 0,
+                           'choice':current.get('choice'),'comments':current.get('comments',[])})
+        return result
     def act(self, job_id, action, data, expected_version, expected_signature):
         queue,cfg=self.inputs();job=next((j for j in queue['jobs'] if j['id']==job_id),None)
         if not job: raise ValueError('Unknown posting slot')
-        if action not in {'review_draft','comment_draft','approve_delivery','revoke_approval'}: raise ValueError('Unknown action')
+        if action not in {'review_reference','comment_reference','review_draft','comment_draft','approve_delivery','revoke_approval'}: raise ValueError('Unknown action')
         routes=read(self.root/'data/state/folder-routes.json',{}).get('routes',{})
         with self.connect() as c:
             c.execute('BEGIN IMMEDIATE')
@@ -129,7 +142,29 @@ class Store:
                 v=data.get(key,'')
                 if not isinstance(v,str) or len(v)>limit: raise ValueError('Invalid '+key)
                 return v.strip()
-            if action in {'review_draft','comment_draft'}:
+            if action in {'review_reference','comment_reference'}:
+                matches=[r for r in self.recommendations(c) if r['id']==text('reference_id',200)]
+                if len(matches)!=1: raise ValueError('Choose an available recommendation')
+                ref=matches[0]
+                if ref['version']!=data.get('reference_version') or ref['fingerprint']!=data.get('fingerprint'):
+                    raise Conflict('This recommendation changed. Refresh before saving.')
+                record={'reference_id':ref['id'],'fingerprint':ref['fingerprint'],'medium':ref['medium'],
+                        'source_url':ref['source_url'],'media_url':ref['media_url'],'title':ref['title'],'at':now()}
+                saved={**record,'choice':ref['choice'],'comments':ref['comments']}
+                if action=='review_reference':
+                    choice=text('choice',20)
+                    if choice not in {'like','dislike','clear'}: raise ValueError('Invalid reference choice')
+                    saved['choice']=record['choice']=choice
+                else:
+                    message=text('text')
+                    if not message: raise ValueError('Enter a comment')
+                    record['text']=message
+                    saved['comments']=[*saved['comments'],record]
+                c.execute('INSERT OR REPLACE INTO reference_feedback VALUES(?,?,?)',
+                          (ref['id'],ref['version']+1,json.dumps(saved,ensure_ascii=False)))
+                data=record
+                # Inspiration feedback never selects a deliverable or changes its approval.
+            elif action in {'review_draft','comment_draft'}:
                 asset_id=text('asset_id',1024)
                 matches=[a for a in current['assets'] if a['asset_id']==asset_id and a.get('stage')=='draft' and a['file']]
                 if len(matches)!=1: raise ValueError('Choose an available draft')
@@ -179,7 +214,7 @@ def serve(store, port):
         def reply(self,status,raw,kind='application/json'):
             self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(raw)))
             self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
-            self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+            self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://company.paris https://claudialegge.com; media-src 'self' https://claudialegge.com; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
             self.end_headers();self.wfile.write(raw)
         def json(self,status,value): self.reply(status,json.dumps(value,ensure_ascii=False).encode())
         def valid_host(self): return self.headers.get('Host') in {f'127.0.0.1:{port}',f'localhost:{port}'}
