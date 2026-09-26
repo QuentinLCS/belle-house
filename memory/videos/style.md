@@ -24,6 +24,8 @@ To settle independently from stills: camera path and speed; motion amplitude; mo
 
 Record temporal defects, label drift, flicker, motion coherence and seam quality for rejected tests, with timestamps where useful.
 
+Five-brand film sampling, 27 September 2026: docs/luxury-brand-benchmark.md records actual viewing scope and limitations. Proposed adaptation for our four-second stories: preserve the hero’s world and choose one meaningful motion rather than condensing a long brand narrative. Keep label/bottle stability. Still-image appeal is not evidence of motion approval; no new video votes or approved motion grammar were established.
+
 No engagement questions, conversation prompts or caption calls to action in images or story videos, even if the schedule requests a question card. These belong to the person writing the post caption. Exact branding, authentic bottle labels and verified scent-note labels remain allowed.
 
 Confirmed 27 September 2026: show visual recommendations in the website with Like / Not for me / Undo and optional comments. Read current recommendations and reference feedback from `scripts/dashboard.py state`, and pending review_reference/comment_reference events before new briefs. Learn image and motion tastes separately. Feedback is stored in the project database; do not invent preferences or treat a reference like as permission to reuse or upload it.
