@@ -13,7 +13,7 @@ Use the bundled Python runtime on this machine if needed: `/Users/quentin/.cache
 
 The website saves picks, passes and optional comments on actual drafts in a local SQLite database. Creative direction is inferred from project-local review history, separately for images and video. The daily 09:00 Vietnam preflight consumes these decisions. Final approval binds files and destination and is unavailable until the required set is ready. See [dashboard documentation](docs/dashboard.md).
 
-Each perfume set: 3:4 hero, two 1:1 supporting cards, optional fourth Pinterest image, and required 9:16 story video under five seconds. Pinterest first, generation for gaps. Vague names allow a persistent choice among matching variants. Automatic spreadsheet comments and reply polling are cancelled.
+Each perfume set: 3:4 hero, two 1:1 supporting cards, optional fourth existing image, and required 9:16 story video under five seconds. Official campaigns and original creator portfolios first, generation for gaps; see docs/reference-sources.md. Vague names allow a persistent choice among matching variants. Automatic spreadsheet comments and reply polling are cancelled.
 
 Read [workflow](docs/workflow.md), [pilot brief](docs/pilot-brief.md), [sources](docs/product-sources.md) and [export sizes](docs/export-specs.md). Project-only image and video memory lives in `memory/`. Raw workbook, local evidence, review database and generated assets stay ignored.
 

@@ -9,7 +9,7 @@ Lighting/materials: [approved-lighting] / [palette] / [surface].
 Supporting props: [permitted-props, maximum-count, scent-fact-source if relevant].
 Placement/crop: [feed/story/card], [ratio], [safe-zone-mask].
 Keep the bottle silhouette, cap, label and liquid appearance faithful to its reference.
-Leave [copy-zone] and [logo-zone] clear; add exact branding and text in the final composition stage.
+Leave [logo-zone] clear; add exact branding deterministically. For a scent-notes card only, reserve space for verified factual labels. No engagement questions, conversation prompts or caption calls to action in the image.
 Change only: [requested-variation]. Avoid: [approved-rejection-patterns].
 
 Save the resolved prompt and all references/settings with the output. If no approved style exists, explicitly label the result a direction experiment.

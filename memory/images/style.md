@@ -1,6 +1,6 @@
 Latest review policy (27 September 2026): infer direction from project-local picked/passed drafts and their comments; do not ask the user to define it through UI controls. Save exact exemplar hashes and distinguish explicit comments from inferred patterns. Keep this medium's learning separate; propose a tentative pilot baseline until real review evidence exists.
 
-Current output contract: 3:4 hero, 1:1 scent-notes card, 1:1 close-up/flatlay, optional fourth only if a strong Pinterest match exists. Pinterest before generation. This specifies layout, not an approved visual aesthetic.
+Current output contract: 3:4 hero, 1:1 scent-notes card, 1:1 close-up/flatlay, optional fourth only if a strong existing match with verified reuse permission exists. Official campaigns and original creator portfolios before generation (docs/reference-sources.md). This specifies layout, not an approved visual aesthetic.
 
 # Image style — v0.1 / exploration
 
@@ -13,3 +13,5 @@ Candidate direction: “Quiet morning” for Bois d'Argent only (docs/pilot-brie
 To settle through reviews: lighting; background palette/materials; bottle framing and scale; prop count; typography; logo size/placement; negative space; supporting-card layouts; realism versus stylization; acceptable variation across fragrance families.
 
 For each selected exemplar store its local path/hash, reason it works, reference IDs, prompt revision and model/settings. Do not mark the first generated image a golden reference without Quentin's approval.
+
+No engagement questions, conversation prompts or caption calls to action in images or story videos, even if the schedule requests a question card. These belong to the person writing the post caption. Exact branding, authentic bottle labels and verified scent-note labels remain allowed.

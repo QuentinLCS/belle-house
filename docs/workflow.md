@@ -17,10 +17,10 @@ For an imprecise product name, research plausible candidates matching the given 
 | Hero image | Yes | 3:4 | Themed studio or outdoor photography |
 | Scent-notes card | Yes | 1:1 | Notes verified for the selected variant |
 | Close-up or flatlay | Yes | 1:1 | Coloured background or harmonious flatlay |
-| Extra Pinterest image | Only if a good fit is found | Suitable crop; default 1:1 | Same visual mood; don't generate solely to fill a slot |
+| Extra existing image | Only if a good fit is found | Suitable crop; default 1:1 | Same visual mood; don't generate solely to fill a slot |
 | Story video | Yes | 9:16, strictly under 5 seconds | Match the hero theme; target 4 seconds |
 
-Pinterest first for **both stills and video**. Find useful existing content, inspect the original source and permitted reuse, then generate only the remaining gaps. A Pin is discovery, not evidence of a reuse license. Keep inspiration references separate from deliverable media. No logo-swapped copy of another company's finished advertisement. No requirement to generate every image when usable content exists.
+Reference research first for **both stills and video**, following docs/reference-sources.md. Prefer official campaigns and original creator portfolios; supplement with accessible Behance projects and films. Skip blocked sources and reuse cached references; Pinterest is removed from the active workflow. Find useful existing content, inspect the original source and permitted reuse, then generate only the remaining gaps. Discovery is not evidence of a reuse license. Keep inspiration references separate from deliverable media. No logo-swapped copy of another company's finished advertisement. No requirement to generate every image when usable content exists.
 
 The story video is now part of every intended set. A provider may require generating a longer source clip and trimming it; record actual paid duration/cost and final exported duration separately. Simple editing/compositing from an approved hero may be appropriate when it matches the intended quality. Do not call a visible-reset zoom a seamless loop.
 
@@ -28,10 +28,10 @@ The story video is now part of every intended set. A provider may require genera
 
 1. Load project-only shared/image/video memory and current website state/events. Prepare one perfume first.
 2. Source and verify the selected bottle and authentic Belle House logo. Keep official URL, original bottle image and genuine page screenshot. Preferred logo is assets/brand/belle-house-logo-master.jpg, supplied by Quentin.
-3. Cache Pinterest candidates and source evidence. Mark search-discovered links as To inspect until viewed; make no fictitious approval/reuse claims.
+3. Cache accessible campaign/creator candidates and source evidence. Mark search-discovered links as To inspect until viewed; make no fictitious approval/reuse claims.
 4. Infer a consistent brief from project-local accepted/rejected examples and draft comments, separately for images and videos. Prepare actual candidates without asking for a direction dropdown or free-form brief. For the first pilot there is no learned style yet: use a tentative baseline and learn from review. Show actual drafts with Pick, Pass and optional comment. Bind picks to the exact draft hash and product/source context. Retain explicit feedback separately from inferred rules; an isolated pick is evidence, not blanket approval of every visual property.
 5. Generate only after account/API pricing and enforceable budget accounting are ready. Paid generation currently disabled. At most two initial still directions; no automatic paid retry. Seedance is the selected video provider; no purchase by the automation.
-6. Add exact logo and Vietnamese text as deterministic layers. No discounts, price claims or promotional scarcity without current confirmation.
+6. Add exact logo and necessary factual Vietnamese labels as deterministic layers. No engagement questions, conversation prompts or caption calls to action in images or story videos, even if the schedule requests a question card. These belong to the person writing the post caption. Exact branding, authentic bottle labels and verified scent-note labels remain allowed. No discounts, price claims or promotional scarcity without current confirmation.
 7. Show candidates next to the original bottle and source screenshot. Gather image/video feedback separately from each reviewed draft; use it to refine subsequent briefs. Require final human review for identity, aesthetic quality, typography, motion stability and loop quality where applicable.
 8. Final approval binds source/creative revision, exact file hashes and a destination. Server validates required file availability, image ratios and video duration/aspect. Recheck actual Drive parent/name/ID and all approval bindings immediately before upload. Changed files/briefs/routes invalidate approval. Upload integration is not yet implemented; no unreviewed uploads or Facebook publishing.
 

@@ -183,7 +183,7 @@
     "optional": {
       "role": "extra",
       "ratio": "1:1",
-      "description": "Additional Pinterest image only if a strong visual match"
+      "description": "Additional existing image only if a strong visual match and reuse is permitted"
     },
     "story": {
       "role": "video",
@@ -196,8 +196,9 @@
   },
   "sourcing": {
     "order": [
-      "pinterest",
-      "original_source",
+      "cached_reviewed_references",
+      "official_brand_campaigns_and_original_creator_portfolios",
+      "accessible_creative_collections",
       "generation_for_remaining_gaps"
     ],
     "applies_to": [
@@ -205,7 +206,10 @@
       "videos"
     ],
     "reuse_accepted_existing_media": true,
-    "check_origin_and_reuse_permission": true
+    "check_origin_and_reuse_permission": true,
+    "blocked_source_policy": "skip_without_repeated_retries_and_use_another_source",
+    "guide": "docs/reference-sources.md",
+    "pinterest_enabled": false
   },
   "review_interface": {
     "type": "local_website",
@@ -241,5 +245,16 @@
     "release_deadline": "earliest_posting_timestamp_minus_168_hours",
     "unknown_posting_time": "use_start_of_posting_day_as_conservative_cutoff",
     "window_after_deadline": "move_window_to_previous_day_never_reduce_buffer"
+  },
+  "media_text_policy": {
+    "engagement_questions_allowed": false,
+    "caption_calls_to_action_allowed": false,
+    "caption_owner": "person_writing_the_post",
+    "allowed": [
+      "exact_branding",
+      "authentic_bottle_labels",
+      "verified_scent_note_labels"
+    ],
+    "overrides_schedule_question_card_requests": true
   }
 }

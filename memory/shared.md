@@ -4,9 +4,11 @@
 - Video pilot: use the purchased Seedance 2.0 pack; 2.5 is a possible later upgrade, never automatic. API credentials and read-only authentication verified; model activation and budget enforcement still pending.
 - Automatic comments and reply checks cancelled; previous browser exception/grouping question obsolete. Leave remote comments alone.
 - For vague names, choose randomly from researched name-matching perfume variants and persist the choice. Describe it as a creative selection, not confirmed inventory. No external clarification; user can flag a mismatch in draft comments.
-- Pinterest first for both stills and video; use suitable existing media when permitted, generate gaps only.
-- Each set: 3:4 themed hero; 1:1 scent notes; 1:1 coloured close-up/flatlay; optional matching fourth from Pinterest; required 9:16 story video under 5 seconds (target 4), matching the hero.
+- Reference research first for both stills and video via official campaigns and original creator portfolios; skip blocked sites and reuse a cached shortlist (docs/reference-sources.md). Pinterest is removed from the active workflow; use suitable existing media when permitted, generate gaps only.
+- Each set: 3:4 themed hero; 1:1 scent notes; 1:1 coloured close-up/flatlay; optional matching fourth with verified reuse permission; required 9:16 story video under 5 seconds (target 4), matching the hero.
 - The review website offers only picks/passes and optional comments on real drafts, plus the separate finished-file delivery approval. No Seedance setup question, direction dropdown, product editing, reference-input or preparation-request form. Infer future direction from reviewed work and experience in this project. The first pilot establishes a tentative baseline; no approved style exists yet. Picks are bound to exact hashes and product/source context, and are not final delivery approval.
+
+- Confirmed media text rule: No engagement questions, conversation prompts or caption calls to action in images or story videos, even if the schedule requests a question card. These belong to the person writing the post caption. Exact branding, authentic bottle labels and verified scent-note labels remain allowed.
 
 Earlier history below is retained for context. In conflicts, the decisions above win.
 

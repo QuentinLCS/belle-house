@@ -1,6 +1,6 @@
 Latest review policy (27 September 2026): infer direction from project-local picked/passed drafts and their comments; do not ask the user to define it through UI controls. Save exact exemplar hashes and distinguish explicit comments from inferred patterns. Keep this medium's learning separate; propose a tentative pilot baseline until real review evidence exists.
 
-Current output contract: every perfume set includes a 9:16 story video strictly under 5 seconds, target 4 seconds, matching the hero image theme. Pinterest first, then generation for gaps. This overrides the earlier 5–8 second suggestion below.
+Current output contract: every perfume set includes a 9:16 story video strictly under 5 seconds, target 4 seconds, matching the hero image theme. Original campaign films and creator motion portfolios first, then generation for gaps; skip blocked sites and cache references (docs/reference-sources.md). This overrides the earlier 5–8 second suggestion below.
 
 # Video style — v0.1 / exploration
 
@@ -13,3 +13,5 @@ Candidate baseline: under 5 seconds (target 4), one restrained movement, approve
 To settle independently from stills: camera path and speed; motion amplitude; moving versus locked bottle; material/particle movement; opening/closing frames; loop treatment; duration; cut/transition rules; colour grade; audio policy. Shared palette and branding can inherit from shared.md once approved; image approval is not motion approval.
 
 Record temporal defects, label drift, flicker, motion coherence and seam quality for rejected tests, with timestamps where useful.
+
+No engagement questions, conversation prompts or caption calls to action in images or story videos, even if the schedule requests a question card. These belong to the person writing the post caption. Exact branding, authentic bottle labels and verified scent-note labels remain allowed.

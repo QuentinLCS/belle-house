@@ -27,7 +27,7 @@ Decisions stay project-local. The dashboard never writes the workbook. Stale tab
 ```sh
 python3 scripts/dashboard.py events --pending
 python3 scripts/dashboard.py state
-python3 scripts/dashboard.py work 2026-09-28-morning researching 'Reviewing Pinterest candidates.'
+python3 scripts/dashboard.py work 2026-09-28-morning researching 'Reviewing campaign and photographer references.'
 python3 scripts/dashboard.py ack 1 2
 ```
 

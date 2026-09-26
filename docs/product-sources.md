@@ -1,4 +1,4 @@
-> Current selection rule: Quentin allows random selection among researched variants matching imprecise names. Persist that editorial choice; no source comments. Pinterest first for creative media, official pages for selected product identity and scent facts. Follow docs/workflow.md if older clarification wording below conflicts.
+> Current selection rule: Quentin allows random selection among researched variants matching imprecise names. Persist that editorial choice; no source comments. Official campaigns and original creator portfolios first for creative media (docs/reference-sources.md), official pages for selected product identity and scent facts. Follow docs/workflow.md if older clarification wording below conflicts.
 
 # Automatic source acquisition and fidelity review
 
