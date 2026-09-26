@@ -27,3 +27,7 @@
 - Daily heartbeat updated to 09:00 Vietnam time only. Weekly batching, cached natural wording, retained active batches and the explicit first-week timing exception are recorded. The exception expires 4 October and changes no spending or upload gates.
 - 21 unit tests passed: source immutability/schema/delta, month/year boundaries, seven-day rule, bounded exception expiry, duplicate/identity/visibility guards, and single-test cleanup/no retry behavior. Local importer ran against the fresh snapshot without modifying it.
 - Code and policy are implemented; generation, spend accounting, review ledger and media uploader remain pending. Neither a draft comment nor a prepared folder constitutes completed image/video production.
+
+### Subsequent retained-comment test
+
+Quentin waived deletion and authorized one retained test. The personal connector created exactly `test` and a separate comments-list call returned the same ID/content with author Quentin and `me: true`. No additional question/reply was sent and no workbook content was changed. The earlier write blocker is resolved for this connector operation. Reply roundtrip is still pending; D27 remains absent from the listing. Exact provider receipt is in ignored local state. No repeat test is authorized.

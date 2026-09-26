@@ -25,7 +25,7 @@ Approved hierarchy: year → month including year → full Monday–Sunday week 
 
 Load memory/shared.md and the relevant memory/images or memory/videos records before every creative brief. Capture feedback, approved rules, exemplars, prompt versions and rejected attempts separately by medium. No visual style is approved yet. Keep all this memory in the private project repository, never in account/global memory.
 
-Product clarification comments are now explicitly allowed under docs/product-clarifications.md. All workbook contents remain read-only. The personal connector account is now verified and folder writes work. Comment writes and native XLSM reply visibility remain unverified; the existing D27 question must not be duplicated. Three pending questions are consolidated into one weekly draft. Browser fallback is disabled. See docs/product-clarifications.md for connector repair and simplified wording.
+Product clarification comments are now explicitly allowed under docs/product-clarifications.md. All workbook contents remain read-only. The personal connector account is now verified and folder writes work. Comment create/readback is verified, but reply roundtrip and native XLSM visibility remain unverified; the existing D27 question must not be duplicated. Three pending questions are consolidated into one weekly draft. Browser fallback is disabled. See docs/product-clarifications.md for connector repair and simplified wording.
 
 ## Production stages
 

@@ -26,3 +26,5 @@ Confirmed follow-up decisions, 27 September 2026:
 - Approved year / month-with-year / full week / weekday-full-date hierarchy. Month example: 09 - September 2026. A crossing week belongs to Monday's month/year.
 - Every live comment test requires fresh permission, even after a previous successful test. No automated diagnostic comments.
 - Seedance chosen for the video pilot; account/API pricing still to validate. No purchase or paid generation by the automation yet.
+
+- Quentin explicitly waived deletion for one connector test on 27 September 2026. Exactly test was posted and read back successfully under the personal account. This permission is consumed; every future test still requires fresh permission. Reply roundtrip and native D27 visibility remain unverified.

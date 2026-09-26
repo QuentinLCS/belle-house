@@ -30,11 +30,13 @@ Routine weekly questions need no extra approval once personal account, write/rea
 
 ## Connector verification: 27 September 2026
 
-The restarted tools now expose account selection, and the personal profile was verified as **quentin.lechasles@gmail.com**. Read operations and folder creation/rename work under that connection. The earlier business-account mismatch is resolved. This does not prove workbook comment writes work: the earlier attempt failed with `403 appNotAuthorizedToFile`; no new comment write was attempted in this update.
+The restarted tools now expose account selection, and the personal profile was verified as **quentin.lechasles@gmail.com**. Read operations and folder creation/rename work under that connection. The earlier business-account mismatch is resolved. The earlier business-connection write failed with `403 appNotAuthorizedToFile`. A subsequent personal-connection test, explicitly authorized with deletion waived, successfully created exactly `test` and read back the same ID/content with author `Quentin` and `me: true`. Comment create/readback now works.
 
-The personal file-comments API still returns no comments, although the longer D27 Givenchy question was visibly posted earlier through an explicitly authorized browser fallback. Its API ID remains unknown. Keep D27 in the local known-thread ledger and never duplicate it. Native XLSM/editor comment visibility is unresolved; do not claim automated reply monitoring is working. All future Google work uses connectors/APIs, never the browser.
+The personal file-comments API now returns our connector-created test, but still does not return the longer D27 Givenchy question posted earlier through an explicitly authorized browser fallback. Its API ID remains unknown. Keep D27 in the local known-thread ledger and never duplicate it. Native XLSM/editor comment visibility is unresolved; do not claim automated reply monitoring is working. All future Google work uses connectors/APIs, never the browser.
 
-The current connector exposes comment create/reply/resolve, but no delete or edit action. The user authorized a single comment exactly `test` followed immediately by deletion. **That test was not posted**, because deletion could not be performed through this connector. Resolving a thread is not deletion. Do not substitute a real clarification for the authorized disposable test, or reuse this permission on a future run.
+The current connector exposes comment create/reply/resolve, but no delete or edit action. Initially the test was held because it could not be deleted. Quentin then explicitly waived deletion for this one run, and **one retained comment exactly `test` was created and verified**. Its ID and receipt are in ignored data/state/connector-test-2026-09-27.json. This permission is consumed: no repeat test without fresh permission. The test is not a product clarification and must not be included in missing-product counts.
+
+Next verification: Quentin replies briefly to the existing test thread; the daily connector check should retrieve that reply. Do not add another comment to simulate a collaborator reply. A test reply establishes that thread path only; native D27 visibility remains a separate unresolved compatibility issue. Routine question sends remain held until the reply roundtrip is verified.
 
 ## Manual test only
 

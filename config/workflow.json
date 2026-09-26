@@ -18,7 +18,7 @@
   "source_comments": {
     "enabled": true,
     "scope": "product clarification only",
-    "connector_write_status": "personal_account_verified_comment_write_and_visibility_unverified",
+    "connector_write_status": "comment_create_readback_verified_reply_roundtrip_pending",
     "deduplicate_by": "one top-level thread per source file + production week; also suppress existing product questions",
     "read_existing_threads_before_create": true,
     "expected_account": "quentin.lechasles@gmail.com",
@@ -30,11 +30,13 @@
     ],
     "on_clear_reply": "update_local_product_record_and_prepare_brief",
     "on_unclear_reply": "ask_Quentin",
-    "write_access_verified": false,
+    "write_access_verified": true,
     "maximum_new_threads_per_week": 1,
     "comments_read_verified": false,
     "live_access_test_requires_fresh_explicit_permission": true,
-    "live_access_test_automatic": false
+    "live_access_test_automatic": false,
+    "comment_listing_readback_verified": true,
+    "reply_roundtrip_verified": false
   },
   "formats": {
     "feed": {
