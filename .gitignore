@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+__pycache__/
+.venv/
+data/source/
+data/queue.json
+data/review-queue.md
+data/drive-inventory.json
+data/state/
+assets/
+outputs/
+references/belle-house/
+references/media/

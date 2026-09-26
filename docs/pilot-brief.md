@@ -1,0 +1,25 @@
+# Pilot: Bois d'Argent — 28 September, morning
+
+Source: Posting Schedule row 26. Time 09:00. Lifestyle / Engagement. Designer task: lifestyle question card with fragrance as visual focus. Primary goal: engagement.
+
+## Recommended direction: Quiet morning
+
+One verified Dior bottle on a pale stone or warm ivory surface, gentle side light, one soft fabric fold, restrained silver-grey detail. Large uninterrupted areas around the product. Small Belle House mark in a consistent corner; one short question added as real typography. No gold gift-box effects, discount badge, invented price or decorative ingredient pile.
+
+Draft Vietnamese question for human review: “Bạn chọn hương thơm nào cho một buổi sáng thật thư thái?” Treat this as proposed copy, not an approved claim about longevity or performance.
+
+Alternative: Evening atelier — a warmer, darker material study with a narrow pool of light and subtle incense-like atmosphere. It is less closely aligned to the morning slot, so keep it a written alternative unless Quentin prefers it.
+
+Dior's official Bois d'Argent EDP page describes wood, iris and frankincense notes. These may inform the scene, but a styled scene is not an ingredients diagram. Source: https://www.dior.com/en_sg/beauty/products/bois-dargent-Y0959160.html .
+
+## Before spending
+
+- Verify the actual bottle/photo, concentration and version sold by Belle House. The schedule lists 75ml and 200ml; the current inspected Dior page lists 50ml, 100ml and 200ml. This is a mismatch to resolve, not evidence that the workbook is wrong.
+- Obtain original Belle House logo and any required font/copy rules.
+- Agree the set size and export ratios. Suggested: one hero, one supporting card, one story crop. Do not generate three scenes merely because the last Facebook post used three images.
+- Verify provider cost and reserve the first set's proposed $3 ceiling inside the approved $30/month cap.
+- Review the two direction descriptions. No generated draft exists yet.
+
+## Definition of accepted
+
+Correct bottle/label; no invented fragrance claims; readable Vietnamese at phone size; clean edges/reflections; consistent branding; useful variation across the set; no cropped logo or unsafe text placement; correct final dimensions. Final upload approval names the exact files and confirmed Drive destination.

@@ -1,0 +1,23 @@
+{
+  "timezone": "Asia/Ho_Chi_Minh",
+  "source_file_id": "1cvvy4POePI5UeG5tXUuCADE63tl-1bd3",
+  "source_tab": "Posting Schedule",
+  "source_read_only": true,
+  "drive_root_id": "1WLJzQRwxq2w7FCY8HsXDjRIMOriXJVCY",
+  "monthly_generation_cap_usd": 30,
+  "paid_generation_enabled": false,
+  "automatic_upload_enabled": false,
+  "pilot_product": "Bois D'argent Christian Dior Paris",
+  "pilot_slot": "2026-09-28-morning",
+  "max_simultaneous_perfumes": 1,
+  "max_draft_candidates_per_direction": 2,
+  "max_automatic_paid_retries": 0,
+  "proposed_formats": {
+    "feed": {"width": 1080, "height": 1350, "extension": "png"},
+    "story": {"width": 1080, "height": 1920, "extension": "png"},
+    "video": {"width": 1080, "height": 1920, "extension": "mp4", "seconds": 5}
+  },
+  "formats_approved": false,
+  "folder_routes": {},
+  "product_mappings": {}
+}
