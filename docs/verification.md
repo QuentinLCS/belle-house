@@ -31,3 +31,7 @@
 ### Subsequent retained-comment test
 
 Quentin waived deletion and authorized one retained test. The personal connector created exactly `test` and a separate comments-list call returned the same ID/content with author Quentin and `me: true`. No additional question/reply was sent and no workbook content was changed. The earlier write blocker is resolved for this connector operation. Reply roundtrip is still pending; D27 remains absent from the listing. Exact provider receipt is in ignored local state. No repeat test is authorized.
+
+### User-visible test failed
+
+Quentin could not see the retained test in the document. API re-read confirms the record still exists, is not deleted, and has anchor null: D26 is only quoted context. Treat API storage success and human-visible commenting as separate checks. Automatic questions remain blocked pending usable visibility and human reply verification. Drive preview is an unverified diagnostic route; no further comment writes were made.

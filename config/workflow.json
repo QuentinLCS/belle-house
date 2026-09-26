@@ -18,7 +18,7 @@
   "source_comments": {
     "enabled": true,
     "scope": "product clarification only",
-    "connector_write_status": "comment_create_readback_verified_reply_roundtrip_pending",
+    "connector_write_status": "api_create_readback_verified_user_visibility_blocked",
     "deduplicate_by": "one top-level thread per source file + production week; also suppress existing product questions",
     "read_existing_threads_before_create": true,
     "expected_account": "quentin.lechasles@gmail.com",
@@ -36,7 +36,8 @@
     "live_access_test_requires_fresh_explicit_permission": true,
     "live_access_test_automatic": false,
     "comment_listing_readback_verified": true,
-    "reply_roundtrip_verified": false
+    "reply_roundtrip_verified": false,
+    "user_visible_verified": false
   },
   "formats": {
     "feed": {
