@@ -46,7 +46,7 @@ class Store:
         return read(self.root/f'data/state/reviews/{job}.json', {})
     def decision(self, c, job):
         r = c.execute('SELECT * FROM decisions WHERE job=?', (job,)).fetchone()
-        return ({**json.loads(r['body']), 'version': r['version']} if r else {'version':0,'feedback':[],'answers':{},'extra':True,'video':True})
+        return ({**json.loads(r['body']), 'version': r['version']} if r else {'version':0,'draft_reviews':{},'draft_comments':[],'extra':True,'video':True})
     def probe(self, p):
         if p.suffix.lower() in {'.mp4','.mov'}:
             try:
@@ -78,10 +78,26 @@ class Store:
             assets.append({**a, 'current_sha256':info['sha256'] if info else None})
         return digest({'brief':job['brief_revision'],'evidence':evidence,'assets':assets,'route':route,
                        'creative':{k:d.get(k) for k in ['product','direction','notes','extra','video']}})
+    def draft_context(self, job, evidence):
+        # Candidate additions do not invalidate an unchanged pick; source/product changes do.
+        return digest({'brief':job['brief_revision'], 'product':{k:evidence.get(k) for k in
+                      ['product_name','concentration','size','official_url','reference_path']},
+                      'reference':self.asset(evidence.get('reference_path'))})
+    def draft_binding(self, a, context):
+        return {'asset_id':a.get('id') or a.get('path'), 'path':a.get('path'),
+                'sha256':a['file']['sha256'], 'context':context,
+                'role':a.get('role'), 'medium':'videos' if a.get('role')=='video' else 'images'}
     def decorate(self, c, j, cfg, routes):
         d=self.decision(c,j['id']); ev=self.evidence(j['id']); route=routes.get(j['date'])
         sig=self.signature(j,ev,d,route)
         assets=[{**a,'file':self.asset(a.get('path'))} for a in ev.get('assets',[])]
+        context=self.draft_context(j,ev)
+        for a in assets:
+            a['asset_id']=a.get('id') or a.get('path')
+            saved=d.get('draft_reviews',{}).get(a['asset_id'])
+            binding=self.draft_binding(a,context) if a['file'] else None
+            a['review']=saved if saved and binding and all(saved.get(k)==v for k,v in binding.items()) else None
+            a['comments']=[x for x in d.get('draft_comments',[]) if binding and all(x.get(k)==v for k,v in binding.items())]
         required=['hero','notes','detail','video']+(['extra'] if d.get('extra') and any(a.get('role')=='extra' and a.get('stage')=='final' for a in assets) else [])
         finals={role:[a for a in assets if a.get('role')==role and a.get('stage')=='final'] for role in required}
         ready=all(len(items)==1 and items[0].get('reuse_cleared') is True and self.valid_format(role,items[0]['file']) for role,items in finals.items())
@@ -101,7 +117,7 @@ class Store:
     def act(self, job_id, action, data, expected_version, expected_signature):
         queue,cfg=self.inputs();job=next((j for j in queue['jobs'] if j['id']==job_id),None)
         if not job: raise ValueError('Unknown posting slot')
-        if action not in {'save_brief','feedback','answer','reference','request_work','approve_delivery','revoke_approval'}: raise ValueError('Unknown action')
+        if action not in {'review_draft','comment_draft','approve_delivery','revoke_approval'}: raise ValueError('Unknown action')
         routes=read(self.root/'data/state/folder-routes.json',{}).get('routes',{})
         with self.connect() as c:
             c.execute('BEGIN IMMEDIATE')
@@ -113,33 +129,29 @@ class Store:
                 v=data.get(key,'')
                 if not isinstance(v,str) or len(v)>limit: raise ValueError('Invalid '+key)
                 return v.strip()
-            if action=='save_brief':
-                product=text('product',300)
-                if not product: raise ValueError('Enter the selected perfume name')
-                direction=text('direction',100)
-                if direction not in {'quiet_morning','evening_atelier','custom'}: raise ValueError('Choose a direction')
-                for k in ['extra']:
-                    if not isinstance(data.get(k),bool): raise ValueError('Invalid '+k)
-                d.update(product=product,direction=direction,notes=text('notes'),extra=data['extra'],video=True,direction_approved=True)
+            if action in {'review_draft','comment_draft'}:
+                asset_id=text('asset_id',1024)
+                matches=[a for a in current['assets'] if a['asset_id']==asset_id and a.get('stage')=='draft' and a['file']]
+                if len(matches)!=1: raise ValueError('Choose an available draft')
+                asset=matches[0]
+                if asset.get('role') not in {'hero','notes','detail','extra','video'}: raise ValueError('Invalid draft role')
+                binding=self.draft_binding(asset,self.draft_context(job,current['evidence']))
+                record={**binding,'at':now()}
+                if action=='review_draft':
+                    choice=text('choice',20)
+                    if choice not in {'pick','reject','clear'}: raise ValueError('Invalid draft choice')
+                    reviews=d.setdefault('draft_reviews',{})
+                    if choice=='pick':
+                        for previous in reviews.values():
+                            if previous.get('role')==asset['role'] and previous.get('choice')=='pick':
+                                previous.update(choice='clear',at=now())
+                    record['choice']=choice;reviews[asset_id]=record
+                else:
+                    message=text('text')
+                    if not message: raise ValueError('Enter a comment')
+                    record['text']=message;d.setdefault('draft_comments',[]).append(record)
+                data=record
                 d.pop('approved_signature',None)
-            elif action=='feedback':
-                medium=text('medium',20);message=text('text')
-                if medium not in {'images','videos'} or not message: raise ValueError('Choose images/video and enter feedback')
-                d.setdefault('feedback',[]).append({'medium':medium,'text':message,'at':now()})
-                d.pop('approved_signature',None)
-            elif action=='answer':
-                question_id=text('question_id',100)
-                if question_id not in {q['id'] for q in current['evidence'].get('questions',[])}: raise Conflict('Question no longer exists')
-                answer=text('text')
-                if not answer: raise ValueError('Enter an answer')
-                d.setdefault('answers',{})[question_id]=answer
-                d.pop('approved_signature',None)
-            elif action=='reference':
-                url=text('url',2048);u=urlparse(url)
-                if u.scheme!='https' or not u.netloc or u.username or u.password: raise ValueError('Use a public HTTPS source link')
-                d.setdefault('references',[]).append({'url':url,'note':text('text'),'at':now(),'status':'to_inspect'})
-            elif action=='request_work':
-                d['requested_at']=now()
             elif action=='approve_delivery':
                 if not current['can_approve']: raise ValueError('The required final files and destination must be ready first')
                 d['approved_signature']=current['review_signature'];d['approved_at']=now()

@@ -6,9 +6,9 @@ Current decisions, 27 September 2026. This document supersedes the earlier comme
 
 Read only Posting Schedule in the original XLSM through the personal Drive connector; never convert it, execute macros or modify contents. Keep raw source wording and snapshots locally. Compare hashes/revisions so unchanged briefs do not regenerate.
 
-Automatic source comments and reply polling are cancelled. Questions, work requests and feedback now live in the local website (docs/dashboard.md). Historical comments remain untouched; no cleanup or new tests.
+Automatic source comments and reply polling are cancelled. Draft picks, passes and comments live in the local website (docs/dashboard.md); provider setup stays outside creative review. Historical comments remain untouched; no cleanup or new tests.
 
-For an imprecise product name, research plausible candidates matching the given brand/name and randomly choose one, as requested by Quentin. Persist the candidate list, chosen variant, source URLs and selection reason locally; do not randomly switch on every run. Use a prior matching selection when possible. Do not label the chosen SKU as verified shop stock. The user may change it in the dashboard. Once selected, preserve that variant's real bottle, concentration, label and cap, and verify its scent notes from authoritative sources. Do not invent facts from a random choice.
+For an imprecise product name, research plausible candidates matching the given brand/name and randomly choose one, as requested by Quentin. Persist the candidate list, chosen variant, source URLs and selection reason locally; do not randomly switch on every run. Use a prior matching selection when possible. Do not label the chosen SKU as verified shop stock. The user can flag a mismatch in a draft comment. Once selected, preserve that variant's real bottle, concentration, label and cap, and verify its scent notes from authoritative sources. Do not invent facts from a random choice.
 
 ## Each perfume set
 
@@ -29,10 +29,10 @@ The story video is now part of every intended set. A provider may require genera
 1. Load project-only shared/image/video memory and current website state/events. Prepare one perfume first.
 2. Source and verify the selected bottle and authentic Belle House logo. Keep official URL, original bottle image and genuine page screenshot. Preferred logo is assets/brand/belle-house-logo-master.jpg, supplied by Quentin.
 3. Cache Pinterest candidates and source evidence. Mark search-discovered links as To inspect until viewed; make no fictitious approval/reuse claims.
-4. Present the direction and set in the website. User can change the product, save direction/instructions, add references, answer needed questions and request preparation. These requests enter the local event queue.
-5. Generate only after account/API pricing, budget accounting and direction are ready. Paid generation currently disabled. At most two initial still directions; no automatic paid retry. Seedance is the selected video provider; no purchase by the automation.
+4. Infer a consistent brief from project-local accepted/rejected examples and draft comments, separately for images and videos. Prepare actual candidates without asking for a direction dropdown or free-form brief. For the first pilot there is no learned style yet: use a tentative baseline and learn from review. Show actual drafts with Pick, Pass and optional comment. Bind picks to the exact draft hash and product/source context. Retain explicit feedback separately from inferred rules; an isolated pick is evidence, not blanket approval of every visual property.
+5. Generate only after account/API pricing and enforceable budget accounting are ready. Paid generation currently disabled. At most two initial still directions; no automatic paid retry. Seedance is the selected video provider; no purchase by the automation.
 6. Add exact logo and Vietnamese text as deterministic layers. No discounts, price claims or promotional scarcity without current confirmation.
-7. Show candidates next to the original bottle and source screenshot. Gather image/video feedback separately. Require final human review for identity, aesthetic quality, typography, motion stability and loop quality where applicable.
+7. Show candidates next to the original bottle and source screenshot. Gather image/video feedback separately from each reviewed draft; use it to refine subsequent briefs. Require final human review for identity, aesthetic quality, typography, motion stability and loop quality where applicable.
 8. Final approval binds source/creative revision, exact file hashes and a destination. Server validates required file availability, image ratios and video duration/aspect. Recheck actual Drive parent/name/ID and all approval bindings immediately before upload. Changed files/briefs/routes invalidate approval. Upload integration is not yet implemented; no unreviewed uploads or Facebook publishing.
 
 ## Budget

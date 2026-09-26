@@ -11,7 +11,7 @@ python3 scripts/dashboard.py serve --port 8767
 
 Use the bundled Python runtime on this machine if needed: `/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3`. `ffprobe` validates final video duration and dimensions.
 
-The website saves direction choices, selected perfumes, references, answers and separate image/video feedback in a local SQLite database. Preparation requests are consumed by the daily 09:00 Vietnam preflight. Final approval binds files and destination and is unavailable until the required set is ready. See [dashboard documentation](docs/dashboard.md).
+The website saves picks, passes and optional comments on actual drafts in a local SQLite database. Creative direction is inferred from project-local review history, separately for images and video. The daily 09:00 Vietnam preflight consumes these decisions. Final approval binds files and destination and is unavailable until the required set is ready. See [dashboard documentation](docs/dashboard.md).
 
 Each perfume set: 3:4 hero, two 1:1 supporting cards, optional fourth Pinterest image, and required 9:16 story video under five seconds. Pinterest first, generation for gaps. Vague names allow a persistent choice among matching variants. Automatic spreadsheet comments and reply polling are cancelled.
 

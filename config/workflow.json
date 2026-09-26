@@ -105,7 +105,8 @@
     "images": "memory/images",
     "videos": "memory/videos",
     "shared": "memory/shared.md",
-    "load_before_every_brief": true
+    "load_before_every_brief": true,
+    "direction_policy": "infer_from_project_review_history_separately_by_medium"
   },
   "video_provider_strategy": {
     "primary": "Seedance",
@@ -204,6 +205,8 @@
     "type": "local_website",
     "url": "http://127.0.0.1:8767",
     "database": "data/state/dashboard.sqlite3",
-    "answers_are_local": true
+    "mode": "draft_picks_passes_comments",
+    "decisions_are_local": true,
+    "final_delivery_approval_separate": true
   }
 }

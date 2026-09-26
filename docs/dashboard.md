@@ -12,14 +12,13 @@ On this machine: `/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dep
 
 ## User actions
 
-- Select a week and perfume posting slot from the schedule.
-- Save the selected perfume, visual direction and free-text instructions; this records direction approval, not final delivery approval. Save edits before clicking Prepare this set.
-- Prepare this set queues a work request for the scheduled preflight. The UI does not directly call a generation provider or spend credits. Paid generation remains disabled.
-- Save source links, answer per-job questions, and enter separate image/video feedback.
-- Inspect the official bottle/source screenshot and candidates. Approve finished set for Drive becomes available only when the three required images and required 9:16 video under five seconds are final, reuse-cleared and have a destination. The optional fourth is required only if a final fourth is actually included. Image ratios are checked from file metadata; video duration/dimensions are inspected with ffprobe. Readiness is not an aesthetic/identity approval.
-- Approval snapshots hashes, evidence/brief/creative revision and destination; any change invalidates it. Feedback/answers also clear approval. Upload still needs a fresh live Drive route check and the uploader is not implemented here.
+- Navigate weeks and scheduled perfumes; inspect the official bottle and source screenshot.
+- Pick or pass actual draft images/videos, undo a choice, and optionally comment on each draft. One current pick per deliverable role. No product/direction editing, setup questions, reference-entry or work-request forms.
+- Choices and comments bind to the exact file hash, role, medium and product/source context. Changed bytes or source context invalidate current choices, while prior events remain in the history. Adding another candidate does not invalidate an unchanged pick. Picks are creative evidence, not final upload approval or blanket style rules.
+- The agent derives subsequent briefs from project-local review history, with still and video learning kept separate. There is no approved visual style before the pilot reviews. Provider configuration is handled outside this review page.
+- Approve finished set for Drive only once all required final files are present, reuse-cleared, correctly proportioned, with a story video strictly under five seconds and a destination. Optional fourth is included only if present as a final. Approval binds exact files, source/evidence revision and destination. Changes and new draft feedback clear approval. Live Drive checks remain required before upload; uploader is not implemented here.
 
-All answers remain project-local. The dashboard never writes the source workbook. Optimistic version checks reject stale tabs and changed evidence. Writes require a same-origin request and a session token; asset serving is restricted to registered review media under assets/outputs.
+Decisions stay project-local. The dashboard never writes the workbook. Stale tabs/evidence are rejected. Same-origin requests and session tokens protect writes; only registered assets/outputs media can be served. Never use the production database for fake user decisions or test approvals.
 
 ## Automation interface
 
@@ -30,7 +29,7 @@ python3 scripts/dashboard.py work 2026-09-28-morning researching 'Reviewing Pint
 python3 scripts/dashboard.py ack 1 2
 ```
 
-Read the pending events, then inspect current state, not just old payloads. Process event types `save_brief`, `feedback`, `answer`, `reference`, `request_work`, `approve_delivery`, `revoke_approval`. Handle related events together; do not create repeated work for the same job. Persist any actual result, then acknowledge only the handled event IDs. Never use the HTTP user-action endpoint to manufacture approvals or impersonate answers. Write machine progress through the `work` CLI. Stop rather than claim success when provider setup/budget or delivery prerequisites fail. Keep feedback separated by medium in the project decision records; do not promote it automatically to approved style.
+Read the pending events, then inspect current state, not just old payloads. Process event types `review_draft`, `comment_draft`, `approve_delivery`, `revoke_approval`. The old form actions are rejected. Historical events are retained but must not override the current policy. Handle related events together; do not create repeated work for the same job. Persist any actual result, then acknowledge only the handled event IDs. Never use the HTTP user-action endpoint to manufacture approvals or impersonate answers. Write machine progress through the `work` CLI. Stop rather than claim success when provider setup/budget or delivery prerequisites fail. Keep feedback separated by medium in the project decision records; do not promote it automatically to approved style.
 
 The existing daily 09:00 Vietnam heartbeat reads this outbox. It does not execute immediately on every button click; the website makes that cadence visible. A future dedicated worker can consume this interface without changing review semantics.
 
@@ -39,7 +38,6 @@ The existing daily 09:00 Vietnam heartbeat reads this outbox. It does not execut
 `data/state/reviews/<job-id>.json` stores machine-prepared evidence. This file is ignored. Fields:
 - `product_name`, `concentration`, `size`, `official_url`, `reference_path`, `screenshot_path`, `captured_on`, `identity_note`.
 - `references`: `url`, `title`, `note`, `status` (for example `To inspect`; do not label search results as reviewed).
-- `questions`: stable `id` and human-readable `title`. Use only relevant questions; no passwords/API keys in forms.
-- `assets`: each has `role` (`hero`, `notes`, `detail`, `extra`, `video`), `path`, `stage` (`draft` or `final`), `source_kind`, `reuse_cleared` plus source/provenance fields. Keep one current final per role. Register only actual files. Do not reclassify official source images as generated candidates.
+- `assets`: each has a unique stable `id` (path fallback for older records), `role` (`hero`, `notes`, `detail`, `extra`, `video`), `path`, `stage` (`draft` or `final`), `source_kind`, `reuse_cleared` plus source/provenance fields. Keep one current final per role. Register only actual files. Do not reclassify official source images as generated candidates.
 
 Scent notes must be verified for the exact selected variant. Hero 3:4, supporting cards 1:1, story video 9:16 with duration `0 < seconds < 5` (target 4). A provider's five-second minimum may be trimmed in editing, but cost accounting uses the full generated clip. Do not claim trimming reduces billed duration.

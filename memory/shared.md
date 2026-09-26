@@ -1,10 +1,10 @@
 # Current overriding decisions — 27 September 2026
 
 - Automatic comments and reply checks cancelled; previous browser exception/grouping question obsolete. Leave remote comments alone.
-- For vague names, choose randomly from researched name-matching perfume variants and persist the choice. Describe it as a creative selection, not confirmed inventory. No external clarification; user can adjust in the dashboard.
+- For vague names, choose randomly from researched name-matching perfume variants and persist the choice. Describe it as a creative selection, not confirmed inventory. No external clarification; user can flag a mismatch in draft comments.
 - Pinterest first for both stills and video; use suitable existing media when permitted, generate gaps only.
 - Each set: 3:4 themed hero; 1:1 scent notes; 1:1 coloured close-up/flatlay; optional matching fourth from Pinterest; required 9:16 story video under 5 seconds (target 4), matching the hero.
-- The local website is the review interface for direction, free-text answers, references, per-medium feedback and final approval. Saved decisions persist locally for daily automation; a work request isn't spend/upload approval.
+- The review website offers only picks/passes and optional comments on real drafts, plus the separate finished-file delivery approval. No Seedance setup question, direction dropdown, product editing, reference-input or preparation-request form. Infer future direction from reviewed work and experience in this project. The first pilot establishes a tentative baseline; no approved style exists yet. Picks are bound to exact hashes and product/source context, and are not final delivery approval.
 
 Earlier history below is retained for context. In conflicts, the decisions above win.
 

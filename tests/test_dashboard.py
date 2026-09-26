@@ -31,14 +31,44 @@ class DashboardTests(unittest.TestCase):
         original=self.store.probe
         self.probe=patch.object(self.store,'probe',side_effect=lambda p: {'width':90,'height':160,'duration':duration} if p.suffix=='.mp4' else original(p))
         self.probe.start();self.addCleanup(self.probe.stop)
-    def test_saves_answers_durably_and_queues_event(self):
-        (self.root/'data/state/reviews/2026-09-28-morning.json').write_text(json.dumps({'questions':[{'id':'q','title':'Which plan?'}]}))
-        self.act('answer',{'question_id':'q','text':'Plan A'})
-        self.assertEqual(Store(self.root).state()['jobs'][0]['decision']['answers']['q'],'Plan A')
-        self.assertEqual(self.store.events(True)[0]['action'],'answer')
-    def test_stale_tabs_cannot_overwrite_answers(self):
-        j=self.j();self.act('request_work')
-        with self.assertRaises(Conflict):self.store.act(self.job['id'],'request_work',{},0,j['review_signature'])
+    def drafts(self):
+        assets=[]
+        for i in range(2):
+            path=f'outputs/draft-{i}.png';Image.new('RGB',(30,40),('red','blue')[i]).save(self.root/path)
+            assets.append({'id':str(i),'role':'hero','path':path,'stage':'draft'})
+        (self.root/'data/state/reviews/2026-09-28-morning.json').write_text(json.dumps({'assets':assets}))
+    def test_pick_and_comment_durable_with_exact_hash_and_medium(self):
+        self.drafts();self.act('review_draft',{'asset_id':'0','choice':'pick'})
+        self.act('comment_draft',{'asset_id':'0','text':'Keep this lighting'})
+        a=Store(self.root).state()['jobs'][0]['assets'][0]
+        self.assertEqual(a['review']['choice'],'pick')
+        self.assertEqual(a['comments'][0]['sha256'],a['file']['sha256'])
+        self.assertEqual(a['comments'][0]['medium'],'images')
+        self.assertEqual(len(self.store.events(True)),2)
+        self.assertFalse(self.j()['approval_current'])
+    def test_only_one_pick_per_role(self):
+        self.drafts()
+        for i in ['0','1']:self.act('review_draft',{'asset_id':i,'choice':'pick'})
+        self.assertEqual([a['review']['choice'] for a in self.j()['assets']],['clear','pick'])
+        self.act('review_draft',{'asset_id':'1','choice':'reject'})
+        self.assertEqual(self.j()['assets'][1]['review']['choice'],'reject')
+    def test_changed_draft_invalidates_pick_and_comment(self):
+        self.drafts();self.act('review_draft',{'asset_id':'0','choice':'pick'})
+        self.act('comment_draft',{'asset_id':'0','text':'Nice'})
+        Image.new('RGB',(30,40),'green').save(self.root/'outputs/draft-0.png')
+        self.assertIsNone(self.j()['assets'][0]['review']);self.assertEqual(self.j()['assets'][0]['comments'],[])
+    def test_added_candidate_preserves_existing_pick(self):
+        self.drafts();self.act('review_draft',{'asset_id':'0','choice':'pick'})
+        p=self.root/'data/state/reviews/2026-09-28-morning.json';e=json.loads(p.read_text())
+        e['assets'].append({'id':'2','role':'notes','path':'outputs/draft-1.png','stage':'draft'});p.write_text(json.dumps(e))
+        self.assertEqual(self.j()['assets'][0]['review']['choice'],'pick')
+    def test_stale_tabs_cannot_overwrite_choices(self):
+        self.drafts();j=self.j();self.act('review_draft',{'asset_id':'0','choice':'pick'})
+        with self.assertRaises(Conflict):self.store.act(self.job['id'],'review_draft',{'asset_id':'0','choice':'reject'},0,j['review_signature'])
+    def test_missing_or_final_asset_cannot_be_picked(self):
+        with self.assertRaises(ValueError):self.act('review_draft',{'asset_id':'missing','choice':'pick'})
+        self.finals()
+        with self.assertRaises(ValueError):self.act('review_draft',{'asset_id':'outputs/hero.png','choice':'pick'})
     def test_empty_review_cannot_approve(self):
         with self.assertRaises(ValueError):self.act('approve_delivery')
         self.assertFalse(self.j()['approval_current'])
@@ -54,9 +84,11 @@ class DashboardTests(unittest.TestCase):
     def test_traversal_and_source_data_not_served(self):
         self.assertIsNone(self.store.asset('../outside.jpg'))
         self.assertIsNone(self.store.asset('data/queue.json'))
-    def test_brief_save_keeps_story_required(self):
-        self.act('save_brief',{'product':'Dior','direction':'quiet_morning','notes':'Soft light','extra':False})
-        self.assertTrue(self.j()['decision']['video'])
-    def test_changed_schedule_blocks_stale_action(self):
-        j=self.j();self.job['brief_revision']='two';(self.root/'data/queue.json').write_text(json.dumps({'jobs':[self.job]}))
-        with self.assertRaises(Conflict):self.store.act(self.job['id'],'request_work',{},0,j['review_signature'])
+    def test_old_controls_are_rejected(self):
+        for action in ['save_brief','feedback','answer','reference','request_work']:
+            with self.subTest(action=action),self.assertRaises(ValueError):self.act(action)
+    def test_changed_schedule_blocks_stale_action_and_pick(self):
+        self.drafts();self.act('review_draft',{'asset_id':'0','choice':'pick'});j=self.j()
+        self.job['brief_revision']='two';(self.root/'data/queue.json').write_text(json.dumps({'jobs':[self.job]}))
+        with self.assertRaises(Conflict):self.store.act(self.job['id'],'review_draft',{'asset_id':'0','choice':'reject'},j['decision']['version'],j['review_signature'])
+        self.assertIsNone(self.j()['assets'][0]['review'])

@@ -1,3 +1,5 @@
+Latest review policy (27 September 2026): infer direction from project-local picked/passed drafts and their comments; do not ask the user to define it through UI controls. Save exact exemplar hashes and distinguish explicit comments from inferred patterns. Keep this medium's learning separate; propose a tentative pilot baseline until real review evidence exists.
+
 Current output contract: every perfume set includes a 9:16 story video strictly under 5 seconds, target 4 seconds, matching the hero image theme. Pinterest first, then generation for gaps. This overrides the earlier 5–8 second suggestion below.
 
 # Video style — v0.1 / exploration
@@ -6,7 +8,7 @@ Seedance is the selected provider. No motion style or provider tier has been app
 
 Confirmed provider strategy: one generative provider, Seedance, with ordinary editing/compositing for crops, logo, colour and audio. Do not add a second cheaper generator before evidence shows a useful cost/quality improvement. Account pricing/access remain unverified.
 
-Candidate baseline: 5–8 seconds, one restrained movement, approved still as first-frame/product reference, legible stable bottle/label, no unnecessary scene cuts. Loop only if motion returns naturally without a visible seam. These are proposals awaiting pilot review.
+Candidate baseline: under 5 seconds (target 4), one restrained movement, approved still as first-frame/product reference, legible stable bottle/label, no unnecessary scene cuts. Loop only if motion returns naturally without a visible seam. These are proposals awaiting pilot review.
 
 To settle independently from stills: camera path and speed; motion amplitude; moving versus locked bottle; material/particle movement; opening/closing frames; loop treatment; duration; cut/transition rules; colour grade; audio policy. Shared palette and branding can inherit from shared.md once approved; image approval is not motion approval.
 
