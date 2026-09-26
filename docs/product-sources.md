@@ -29,3 +29,7 @@ python3 scripts/build_review.py data/state/bois-dargent-review.json --output out
 - Official screenshot: `assets/evidence/dior-bois-dargent-200ml-official.jpg`.
 - [Belle House profile photo](https://www.facebook.com/photo/?fbid=122104676295464999&set=a.122102659743464999): `assets/brand/belle-house-facebook-original.jpg`, 1254 × 1254. Page evidence: `assets/evidence/belle-house-logo-facebook.jpg`.
 - Local review manifest and self-contained HTML are prepared. No image or video has been generated. Proposed direction remains unapproved.
+
+### User-supplied logo update
+
+Quentin subsequently supplied `Downloads/logo.JPG` as the brand logo. The unchanged project copy is `assets/brand/belle-house-logo-master.jpg` (1254 × 1254 JPEG). Use it for images and videos; retain the earlier Facebook file only as provenance/reference. Both have the same pixel dimensions, so no resolution increase is claimed. The review now identifies the local supplied source rather than attributing it to Facebook.

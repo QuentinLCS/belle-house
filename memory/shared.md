@@ -34,3 +34,5 @@ Confirmed follow-up, 27 September 2026:
 - The retained test was visually found in Drive preview during a user-authorized read-only Safari check. That does not solve native cell attachment; automatic questions stay blocked. No additional test/reply was sent.
 - Find logo and bottle sources autonomously. Save official product URL, genuine website screenshot and original bottle photo; show them beside the generated image during review. Confirm actual store packaging at review; do not ask the user to do routine asset research.
 - Dior Bois d'Argent 200 mL Eau de Parfum official reference and Belle House's 1254 px Facebook logo were acquired locally. These are source candidates, not approved creative style or finished assets.
+
+- Quentin identified Downloads/logo.JPG as the good-quality brand logo. Copied unchanged to assets/brand/belle-house-logo-master.jpg (1254 × 1254 JPEG); use this user-supplied source for both images and videos. It supersedes the Facebook download as the preferred logo source, without approving any logo placement or creative direction.
