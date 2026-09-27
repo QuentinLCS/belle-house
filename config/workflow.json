@@ -167,17 +167,17 @@
       {
         "role": "hero",
         "ratio": "3:4",
-        "description": "Themed studio or outdoor photography"
-      },
-      {
-        "role": "notes",
-        "ratio": "1:1",
-        "description": "Scent notes for selected exact variant"
+        "description": "Context/mood image in a fragrance-appropriate environment; not necessarily outdoors"
       },
       {
         "role": "detail",
         "ratio": "1:1",
-        "description": "Close-up with colored background or flatlay"
+        "description": "Distinct studio product close-up or flatlay with controlled light and selected verified scent cues"
+      },
+      {
+        "role": "notes",
+        "ratio": "1:1",
+        "description": "Readable explanatory notes card; sourced tiers only, otherwise unordered disclosed notes"
       }
     ],
     "optional": {
@@ -192,7 +192,13 @@
       "target_seconds": 4,
       "max_seconds_exclusive": 5,
       "description": "Very short motion matching the main theme image"
-    }
+    },
+    "display_order": [
+      "hero",
+      "detail",
+      "notes",
+      "extra"
+    ]
   },
   "sourcing": {
     "order": [
@@ -279,7 +285,17 @@
     "scent_cues": "verified_for_exact_variant_and_weighted_to_character",
     "avoid": "unsupported_notes_or_misleading_overall_scent_impression",
     "consistency": "branding_product_fidelity_art_direction_quality_and_coherent_sets",
-    "sales_claims": "unproven_until_measured"
+    "sales_claims": "unproven_until_measured",
+    "set_structure": "context_hero_then_distinct_studio_detail_then_explanatory_notes",
+    "continuity": [
+      "exact_product_concentration_size_packaging",
+      "palette_anchors",
+      "light_character",
+      "meaningful_material_scent_motifs",
+      "deterministic_branding"
+    ],
+    "note_pyramid": "only_when_supported_by_selected_sources_otherwise_unordered_notes",
+    "colour": "fragrance_specific_rich_colour_allowed_no_universal_saturation_or_beige_rule"
   },
   "scent_assessment_policy": {
     "prepare_before_brief": true,
@@ -295,5 +311,15 @@
     "interpretation_labeled": true,
     "unresearched": "pending",
     "new_user_approval_gate": false
+  },
+  "generation_inputs": {
+    "revision": "2026-09-27-r3",
+    "entrypoint": "docs/generation-inputs.md",
+    "image_template": "memory/images/prompt-template.md",
+    "video_template": "memory/videos/prompt-template.md",
+    "pilot_brief": "docs/pilot-brief.md",
+    "active_pilot_manifest": "data/state/reviews/2026-09-28-morning.json",
+    "historical_prompts_are_not_active_briefs": true,
+    "implementation": "agent_instructions_not_automatic_prompt_compiler"
   }
 }

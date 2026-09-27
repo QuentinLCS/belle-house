@@ -15,6 +15,6 @@ The website saves picks, passes and optional comments on actual drafts in a loca
 
 Each perfume set: 3:4 hero, two 1:1 supporting cards, optional fourth existing image, and required 9:16 story video under five seconds. Official campaigns and original creator portfolios first, generation for gaps; see docs/reference-sources.md. Vague names allow a persistent choice among matching variants. Automatic spreadsheet comments and reply polling are cancelled.
 
-Read [workflow](docs/workflow.md), [pilot brief](docs/pilot-brief.md), [sources](docs/product-sources.md) and [export sizes](docs/export-specs.md). Project-only image and video memory lives in `memory/`. Raw workbook, local evidence, review database and generated assets stay ignored.
+Start with [active generation inputs](docs/generation-inputs.md). Read [workflow](docs/workflow.md), [pilot brief](docs/pilot-brief.md), [sources](docs/product-sources.md) and [export sizes](docs/export-specs.md). Project-only image and video memory lives in `memory/`. Raw workbook, local evidence, review database and generated assets stay ignored.
 
 The private personal repository is https://github.com/QuentinLCS/belle-house. Legacy Drive folders and the source workbook remain unchanged.

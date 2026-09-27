@@ -22,3 +22,32 @@ Improve material and light credibility where effects look synthetic: some rich c
 Our drafts are not automatically better. Early Bois d’Argent scenes were generic; v4 exaggerated materials and staging; v5 flattened the mood; v6 restores wood and sun but may feel more rustic than the cleaner luxury treatment in the best existing sets. Its next review should judge refinement as well as realism, not add more props. The useful target is their strongest sense of colour and coherent art direction, with more believable execution, reliable product identity and clearer informational cards.
 
 No extra generation was requested or performed for this audit. Do not turn these observations into user likes or a globally approved style. Stories/video motion and commercial performance are not assessed in this still-image review.
+
+## Follow-up: context, studio and scent roles
+
+Quentin requested this follow-up on 27 September 2026 and favours a repeatable set containing an environmental/mood image, a studio image and a scent list. This is a preference for distinct image roles, not an approved aesthetic or a requirement for identical scenery across perfumes.
+
+Re-inspected the live photo grid and the three Creed Silver Mountain Water images marked “2 days ago”:
+
+- [Mountain hero](https://www.facebook.com/photo.php?fbid=122117530443464999): recognizable bottle in snow, Alpine backdrop, blue/white light, visible droplets, clear Belle House logo. The mountain story is grounded in [Creed's official inspiration](https://www.creedfragrance.com/c/the-house-of-creed/the-book/silver-mountain-water/), not just an arbitrary landscape.
+- [Detail](https://www.facebook.com/photo.php?fbid=122117530455464999): uncapped bottle in a white snowy texture. It retains the palette, but the size marking changes from the hero's 100 mL to 50 mL and small label text is degraded. Preserve one chosen size/packaging and authentic typography in our set.
+- [Notes card](https://www.facebook.com/photo.php?fbid=122117530575464999): pale icy studio treatment, bottle and ingredient illustrations. It lists lily of the valley in the heart; [Creed's current UK product page](https://www.creedfragrances.co.uk/products/silver-mountain-water) instead lists tea and ozonic accord there. The same official page also lists galbanum and orange in the opening, absent from this card. Do not inherit an old visual's note pyramid without checking; a shortened list must be labelled as selected notes.
+
+The adjacent Chanel 1957 and MFK sets preserve cream/white and aqua/green families respectively across detail, notes and hero images. Different scene types are not inherently inconsistent. Repeating colour, light character, material cues, exact product and branding can unify different image functions. The public page shows aesthetic strengths and defects; it does not establish which designs convert best.
+
+### Working recommendation
+
+| Role | Purpose | Execution |
+|---|---|---|
+| Context hero, 3:4 | Convey how the perfume feels | A fragrance-appropriate location or staged environment: nature, interior, garden, abstract set or other justified world. It need not be a literal landscape. No scent-list overlay. |
+| Studio/detail, 1:1 | Make the product desirable and inspectable | Closer bottle framing, controlled light and coordinated colour. Use selected verified scent cues as a composition, not a second labelled diagram. A close-up/flatlay fits this role. |
+| Notes card, 1:1 | Explain the scent | Legible deterministic labels and recognizable small note illustrations; a stable layout across perfumes. Use top/heart/base only when the selected source supports those tiers; otherwise group disclosed notes without inventing a pyramid. |
+| Story, 9:16, target 4s | Extend the hero's mood | Same environment/palette, stable bottle and one meaningful motion. Still and motion approval remain separate. |
+
+Suggested viewing order: context → studio/detail → notes. This is a presentation recommendation; asset role IDs and required ratios stay unchanged. An optional fourth image must contribute something different and have verified reuse permission.
+
+Carry two or three palette anchors, light character and one material/scent motif across the set. Do not force all ingredients into every frame. Colourful can mean rich, deliberately chosen colour rather than maximum saturation. A Chanel handbag is a lifestyle/house association, not evidence of a scent note, and should not compete with the perfume.
+
+For Bois d’Argent: explore sunlit wood and a subtle iris cue for context; a more controlled close-up with coordinated ivory/lilac/wood colours for the studio image; a clear iris / wood accord / frankincense card. Its checked Dior source does not provide a tiered pyramid. This is a plan for future candidates, not a revision claim about existing assets or approval to generate.
+
+Evidence: ignored `assets/evidence/facebook-creed-{mountain-hero,detail,notes}.png` and `facebook-creed-chanel-set-grid.png`. These are research screenshots, not cleared deliverables.

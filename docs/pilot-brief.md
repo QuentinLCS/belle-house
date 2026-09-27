@@ -1,27 +1,32 @@
-> Updated set: 3:4 hero, 1:1 scent-notes card, 1:1 close-up/flatlay, optional permitted matching existing fourth, plus required 9:16 story video under 5 seconds. Campaign/creator reference sourcing first for both media (docs/reference-sources.md). Decisions go through the local studio. Earlier set-size questions and 5–8 second suggestions below are superseded.
+# Active pilot: Dior Bois d’Argent
 
-# Pilot: Bois d'Argent — 28 September, morning
+Updated 27 September 2026; contract 2026-09-27-r3, assessment revision 3. Read docs/generation-inputs.md. Direction experiment; no draft or house aesthetic is approved.
 
-Source: Posting Schedule row 26. Time 09:00. Lifestyle / Engagement. Designer task: lifestyle question card with fragrance as visual focus. Primary goal: engagement.
+Posting Schedule row 26: 28 September morning, 09:00. Its question-card request belongs to the caption writer, never media. Workbook stays read-only.
 
-## Recommended direction: Quiet morning
+## Product and feedback
 
-One verified Dior bottle on a pale stone or warm ivory surface, gentle side light, one soft fabric fold, restrained silver-grey detail. Large uninterrupted areas around the product. Small exact Belle House mark; no engagement question or caption copy over the photograph. Placement remains provisional. No gold gift-box effects, discount badge, invented price or decorative ingredient pile.
+Dior Bois d’Argent **Eau de Parfum, 200 mL**. Use assets/products/bois-dargent/official-front.jpg and genuine selected-size screenshot. Preserve one size/packaging across the set. This working reference does not prove store inventory. Official source: https://www.dior.com/en_int/beauty/products/bois-dargent-Y0959160.html .
 
-Quentin explicitly overrides the source designer task: questions belong to the caption writer, never the image. This rule also applies to story videos.
+Checked source discloses iris, wood accord and frankincense. No wood species, tiered pyramid or numerical proportions established. Do not invent fruit, other flowers, cedar/sandalwood labels or formula claims.
 
-Alternative: Evening atelier — a warmer, darker material study with a narrow pool of light and subtle incense-like atmosphere. It is less closely aligned to the morning slot, so keep it a written alternative unless Quentin prefers it.
+Quentin passed v2/v3; v4 looked too artificial; v5 lost wood, sunshine and scent character. V6 restores these but is unapproved and may need greater refinement. Ginza still life was liked; Ginza campaign, Ffern photo/motion and Kenneth Foo Karst still were disliked without specific reasons. Do not treat disliked references as positive anchors or infer a rejection of all studio work.
 
-Dior's official Bois d'Argent EDP page describes wood, iris and frankincense notes. These may inform the scene, but a styled scene is not an ingredients diagram. Source: https://www.dior.com/en_sg/beauty/products/bois-dargent-Y0959160.html .
+## Planned set
 
-## Before spending
+| Role | Direction |
+|---|---|
+| Context hero, 3:4 | Sunlit wood in a believable, deliberately art-directed setting; iris cue and optional discreet frankincense symbolism. Retain warmth and recognizable wood without generic rough spa styling, synthetic glow or equally prominent ingredient piles. Environment and density remain flexible. |
+| Studio/detail, 1:1 | Distinct closer composition in coordinated ivory/lilac/wood tones. Refined glass highlights, faithful pale-gold liquid, readable authentic label; selected verified scent cues support the bottle. Not another landscape or labelled notes diagram. |
+| Notes, 1:1 | Iris, wood accord and frankincense with deterministic Vietnamese labels and small visuals. Unordered note/accord layout, not invented tiers. Coordinated palette/branding; readable on a phone. |
+| Story, 9:16 | Extend the selected hero's exact world into four seconds. One controlled light or camera movement; stable bottle and label. No new unrelated scenery/scent cues. Separate motion review. |
 
-- Official Dior Bois d’Argent Eau de Parfum 200 mL photo and genuine selected-size screenshot are now saved; 200 mL overlaps the schedule. Use this as the pilot reference candidate and confirm actual Belle House packaging in the comparison review. Do not infer the scheduled 75 mL presentation from another size. See docs/product-sources.md.
-- The original 1254 px Belle House user-supplied logo is saved. Apply it as a deterministic overlay. Font/copy rules remain provisional.
-- Use the updated three required images plus story video. Add a fourth only if a strong permitted existing match is found.
-- Verify provider cost and reserve the first set's proposed $3 ceiling inside the approved $30/month cap.
-- The first Quiet morning scene has been generated using built-in image_gen. The logo-only v2 draft is available on the local website; the question-bearing v1 is superseded. No style or final delivery approval yet. The v2 edit reuses the scene and makes no new generation call.
+Viewing order: context → studio/detail → notes. Optional fourth only if useful existing media has verified reuse permission. Palette and setting are interpretations, not ingredient claims or fixed house rules.
 
-## Definition of accepted
+## Gates and acceptance
 
-Correct bottle/label; no invented fragrance claims; readable Vietnamese at phone size; clean edges/reflections; consistent branding; useful variation across the set; no cropped logo or unsafe text placement; correct final dimensions. Final upload approval names the exact files and confirmed Drive destination.
+Use exact supplied assets/brand/belle-house-logo-master.jpg after generation. Save source URLs, hashes, native/export resolutions, prompt/model settings and actual cost status. V6 remains bound to assessment 2; this brief does not retroactively change it. Executed prompts/images stay intact.
+
+No generation authorized by this documentation update. Paid calls remain disabled until access, billing coverage and enforceable cost accounting satisfy USD 30/month; no automatic retries. Continue one perfume before scaling. Review product fidelity, material/light credibility, palette continuity, note accuracy, type legibility and motion. Final approval binds exact files/current context/verified destination; delivery follows the separate seven-day policy.
+
+Earlier brief is in docs/history/; iteration records remain in docs/bois-dargent-creative-review.md and ignored outputs.

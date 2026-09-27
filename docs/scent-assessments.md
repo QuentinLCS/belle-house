@@ -28,3 +28,5 @@ This is a machine-prepared explanation, not an editable direction form or anothe
 Read the assessment before both image and video prompts, and record `assessment_revision` on future generated asset records. A changed assessment invalidates current draft context and final delivery approval; old feedback remains in event history. Source notes are not user-approved design rules. Do not retroactively claim older drafts were generated from a newly written assessment.
 
 The daily preflight prepares missing assessments for the next active perfume before generation. Cache and reuse unchanged research. No AI generation call is needed just to display this view; sourcing failures leave a clear pending/partial status rather than invented facts.
+
+Current set translation follows docs/generation-inputs.md: context hero, distinct studio/detail, explanatory notes card, and story continuing the hero. Explain palette/light continuity without forcing every cue into every frame. Top/heart/base is optional and source-dependent. Preserve earlier assessment snapshots and original asset revision bindings when creative plans change.

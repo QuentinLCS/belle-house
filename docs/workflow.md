@@ -20,17 +20,23 @@ Aim for commercial appeal with a clear product focal point and truthful scent ch
 
 This confirms creative latitude, not a new generation request, final draft approval, blanket feminine positioning, budget override or upload authorization.
 
+## Active generation inputs
+
+Read docs/generation-inputs.md and its linked current templates/brief before production. Historical briefs and executed prompts do not drive new outputs. The current contract is 2026-09-27-r3.
+
 ## Each perfume set
 
 | Deliverable | Required | Shape | Direction |
 | --- | --- | --- | --- |
-| Hero image | Yes | 3:4 | Themed studio or outdoor photography |
+| Context hero | Yes | 3:4 | Fragrance-appropriate mood/environment; constructed scenes and interiors are allowed |
 | Scent-notes card | Yes | 1:1 | Notes verified for the selected variant |
-| Close-up or flatlay | Yes | 1:1 | Coloured background or harmonious flatlay |
+| Studio/detail or flatlay | Yes | 1:1 | Distinct controlled product composition with selected verified scent cues |
 | Extra existing image | Only if a good fit is found | Suitable crop; default 1:1 | Same visual mood; don't generate solely to fill a slot |
 | Story video | Yes | 9:16, strictly under 5 seconds | Match the hero theme; target 4 seconds |
 
 Reference research first for **both stills and video**, following docs/reference-sources.md. Prefer official campaigns and original creator portfolios; supplement with accessible Behance projects and films. Skip blocked sources and reuse cached references; Pinterest is removed from the active workflow. Find useful existing content, inspect the original source and permitted reuse, then generate only the remaining gaps. Discovery is not evidence of a reuse license. Keep inspiration references separate from deliverable media. No logo-swapped copy of another company's finished advertisement. No requirement to generate every image when usable content exists.
+
+Suggested viewing order is context hero → studio/detail → notes. Keep exact bottle/concentration/size, palette, light character and branding coherent while giving each image a different function. Notes cards use top/heart/base only when sourced; otherwise use unordered disclosed notes. Colourful and abundant scenes are allowed when justified by the fragrance.
 
 The story video is now part of every intended set. A provider may require generating a longer source clip and trimming it; record actual paid duration/cost and final exported duration separately. Simple editing/compositing from an approved hero may be appropriate when it matches the intended quality. Do not call a visible-reset zoom a seamless loop.
 

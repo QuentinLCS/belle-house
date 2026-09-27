@@ -6,11 +6,11 @@ Confirmed by Quentin on 27 September 2026. Source assets autonomously; do not as
 
 ## Acquisition
 
-1. Read the current Posting Schedule row and existing local mappings. Resolve the exact fragrance and concentration before choosing a bottle. Brand-only names and ambiguous variants still require clarification; a search result cannot decide which product the shop intended.
+1. Read the current Posting Schedule row and existing local mappings. Resolve the exact fragrance and concentration before choosing a bottle. For ambiguity, research name/brand-matching candidates, choose randomly once and persist an editorial choice; do not claim confirmed shop stock or ask through comments.
 2. Prefer the manufacturer's product page. Select the intended size, and verify visible product title, concentration and bottle. Do not confuse a linked flanker, newer edition or similarly named Esprit/Extrait with the scheduled product.
 3. Save the official URL, captured date, selected size, genuine browser screenshot and highest-resolution original bottle image exposed on that page. Record original image URL, local hash/dimensions and allowed use. A screenshot is evidence, not a reconstruction. A manufacturer's listing does not by itself establish image reuse rights or the store's exact stock packaging.
 4. Obtain the clearest authentic Belle House logo from its own Facebook/Drive assets. Preserve the original pixels; no generated logo redraw. A raster source can support small overlays but is not a vector master.
-5. Cache by product identity, URL and asset hash. Reuse unchanged evidence; refresh when a variant, packaging discrepancy or source change requires it. Public page research can use a browser; recurring Google source acquisition remains connector/API-only; the separately authorized browser exception covers comments/replies only.
+5. Cache by product identity, URL and asset hash. Reuse unchanged evidence; refresh when a variant, packaging discrepancy or source change requires it. Public page research can use a browser; recurring Google source acquisition remains connector/API-only; all source comments/reply polling remain cancelled.
 
 ## Review evidence
 
@@ -30,7 +30,7 @@ python3 scripts/build_review.py data/state/bois-dargent-review.json --output out
 - Local manufacturer originals: `assets/products/bois-dargent/official-front.jpg` (2000 × 2998), `official-alternate.jpg` (2000 × 3000). Provenance is in `source-download.json`.
 - Official screenshot: `assets/evidence/dior-bois-dargent-200ml-official.jpg`.
 - [Belle House profile photo](https://www.facebook.com/photo/?fbid=122104676295464999&set=a.122102659743464999): `assets/brand/belle-house-facebook-original.jpg`, 1254 × 1254. Page evidence: `assets/evidence/belle-house-logo-facebook.jpg`.
-- Local review manifest and self-contained HTML are prepared. No image or video has been generated. Proposed direction remains unapproved.
+- Local review manifest and self-contained HTML are prepared. This is historical source acquisition; several hero drafts now exist in the active dashboard manifest. No finished set or style is approved.
 
 ### User-supplied logo update
 

@@ -1,3 +1,5 @@
+> ITERATION HISTORY. Earlier proposed directions and constants below are not active instructions. Use docs/generation-inputs.md and docs/pilot-brief.md. Kenneth Foo Karst was subsequently disliked (event 9); no positive taste anchor.
+
 # Bois d’Argent creative review — 27 September 2026
 
 Status: assistant proposal for review, not an approved house style. Examined hero-v2-draft.png and the official Dior 200 mL image. At review time no new generation had been performed; see the execution update below.
