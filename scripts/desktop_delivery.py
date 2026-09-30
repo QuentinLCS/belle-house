@@ -462,8 +462,9 @@ def install(store,python=None,wait_seconds=180):
     if not probe:raise ValueError('Install ffprobe before enabling background delivery')
     # Keep the venv path unresolved: resolving its symlink would bypass the venv packages.
     python=Path(python or sys.executable).absolute()
+    warnings=[]
     if python.is_relative_to(Path.home()/'.cache'):
-        raise ValueError('Refusing a cache-managed Python runtime; use the project .venv (see README)')
+        warnings.append('Cache-managed runtime: an update or cache cleanup can stop the worker. Prefer the project .venv once macOS grants it Google Drive access (see README).')
     check=subprocess.run([str(python),'-c','import PIL,openpyxl,numpy'],capture_output=True,text=True)
     if check.returncode!=0:raise ValueError('Worker runtime lacks project dependencies: '+check.stderr.strip()[-300:])
     worker_path=os.pathsep.join(dict.fromkeys([str(Path(probe).resolve().parent),str(Path(probe).parent),'/usr/bin','/bin','/usr/sbin','/sbin']))
@@ -497,7 +498,27 @@ def install(store,python=None,wait_seconds=180):
                 back=subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True,text=True)
                 rollback='previous agent restored' if back.returncode==0 else 'previous plist restored but reloading it FAILED: '+back.stderr.strip()[-200:]
             raise ValueError(f'launchctl bootstrap failed ({result.stderr.strip()[-300:]}); {rollback}')
-    return {'installed':str(path),'python':str(python),'interval_seconds':60}
+    # Only a launchd run proves the interpreter may read the Drive mount (macOS privacy
+    # permissions are per binary). Watch the first tick and roll back if it cannot.
+    first=first_tick_result(store,started=datetime.now(timezone.utc))
+    if first is None or 'identity unavailable' in str(first.get('reason','')):
+        if old is not None:
+            subprocess.run(['launchctl','bootout',f'{domain}/{LABEL}'],capture_output=True)
+            path.write_bytes(old);subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True)
+        raise ValueError('New worker runtime could not read Google Drive (grant it access in System Settings › Privacy & Security, or it timed out); previous agent restored. First result: '+json.dumps(first)[:300])
+    return {'installed':str(path),'python':str(python),'interval_seconds':60,'first_tick':first.get('status'),'warnings':warnings}
+
+
+def first_tick_result(store,started,timeout=240):
+    import time
+    status=store.root/'data/state/desktop-delivery-status.json';deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        time.sleep(5)
+        try:body=json.loads(status.read_text())
+        except (OSError,ValueError):continue
+        # The interim record written at tick start carries 'trigger'; the final result does not.
+        if 'trigger' not in body and datetime.fromisoformat(body['checked_at'])>started:return body
+    return None
 
 
 def replan_day(store,day,basis):

@@ -19,15 +19,16 @@ The dashboard's Production status panel shows the switches and any active delive
 
 ## Setup
 
-Use the project virtual environment; the delivery worker runs from it too.
+Use the project virtual environment for the dashboard, tests and scripts.
 
 ```sh
 /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python scripts/dashboard.py serve --port 8767        # http://127.0.0.1:8767/
 .venv/bin/python -m unittest discover -s tests                 # test suite (unittest, no pytest)
-.venv/bin/python scripts/desktop_delivery.py install           # (re)install the delivery LaunchAgent
 ```
+
+**Delivery worker runtime.** macOS grants Google Drive folder access per program. The LaunchAgent currently runs the Codex runtime (`/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3`), because that binary already has this access; an update or cleanup of that cache would stop deliveries. To move the worker to the project `.venv`, first grant the Python app access to the Drive folder: System Settings › Privacy & Security › Files and Folders or Full Disk Access, for `/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app`. Then run `.venv/bin/python scripts/desktop_delivery.py install`. The installer watches the first launchd tick and restores the previous agent automatically if the new runtime still cannot read Drive.
 
 `ffprobe`/`ffmpeg` (Homebrew) validate and compose video. On this Mac, this Python build fails TLS verification for the BytePlus API. For network scripts (`byteplus.py`, `seedance.py`), use the documented Codex runtime (`/Users/quentin/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3`); never disable certificate verification.
 
