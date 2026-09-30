@@ -1,0 +1,40 @@
+{
+  "id": "photographic-scent-card-left-grid-v1",
+  "status": "active_responsive_renderer_contract",
+  "canvas": [
+    1440,
+    1440
+  ],
+  "columns": [
+    752,
+    959,
+    1166
+  ],
+  "column_width": 190,
+  "right_edge": 1374,
+  "first_heading_y": 294,
+  "heading_height": 48,
+  "row_height": 162,
+  "section_gap": 26,
+  "list_bottom_limit": 1140,
+  "icon_box": [
+    160,
+    90
+  ],
+  "alignment": "left",
+  "label_size": 23,
+  "secondary_label_size": 18,
+  "rules": [
+    "Every section starts at the first column; incomplete rows stay left aligned.",
+    "Cutouts and both label lines share a column left edge; never use circular crops.",
+    "Keep all notes in the selected sourced pyramid; fail on overflow, never silently omit notes.",
+    "Keep the bottle scene, photographic light and material continuity; adapt palette and actual notes per perfume.",
+    "No footer text, including source credit; keep attribution and source qualifications in website evidence.",
+    "Use one distinct landscape third-photo master, never the hero/studio photograph; share it with standalone third-photo exports.",
+    "All format variants are scripted crops or responsive card layouts, never separate AI generations.",
+    "Include sourced sensory descriptions; keep every disclosed note and never invent missing tiers.",
+    "Use collage-wide 2:1 for wide top placement and square 1:1 for bottom placement; no bars."
+  ],
+  "symbol_note_default": null,
+  "attribution_default": null
+}

@@ -58,3 +58,33 @@ Website events 7 and 8 passed v2 and v3 without comments; handled and retained i
 V6, Wood and afternoon sun, restores timber end grain, warm directional sunlight, a visible iris and two small resin accents. One built-in image generation, 1086 × 1448 native and export, exact supplied logo added deterministically. It is available in the website for review; no final approval or upload. Prompts and composition scripts are saved beside each local version. Built-in costs were not reported; no BytePlus request or automatic paid API retry occurred.
 
 Subsequent Facebook audit: docs/facebook-visual-audit.md. Existing work contains strong, coherent art direction. V6 is a review candidate, not a demonstrated improvement over that baseline; its rustic timber and warm mood should be judged against the refinement and product-specific staging in the best existing posts.
+
+## V7 — Sunlit garden terrace
+
+Quentin passed v6 through website event 10 without a comment, then requested the next generation pass. One built-in image_gen call produced v7 from the official 200 mL bottle reference, under assessment 3 and contract 2026-09-27-r3. No campaign screenshot was supplied to the model. The supplied logo was added deterministically. Native/review dimensions are 1086 × 1448; no final upscale claimed. Prompt, composition script and generation receipt are saved locally.
+
+The new draft replaces rough rustic timber/window staging with finer timber and an outdoor garden setting, retaining sunlight, iris and frankincense cues. The iris is larger than requested; blurred background flowers, warm liquid and glass/label fidelity need review. These are assistant QA observations, not user feedback. V7 is a candidate, not proof that the style is solved. Studio/detail, scent card and required story remain pending. Monetary built-in cost was not reported; no paid API request, video generation, final approval or upload occurred.
+
+## V8 background study and subsequent clarification
+
+One built-in edit replaced the busy garden with a sunlit wall; foreground composition retained and exact logo added deterministically. Saved as outputs/2026-09-28-morning/hero-v8-draft.png, assessment 4. No monetary cost reported, automatic retry, final approval or Drive upload. Quentin then clarified using a Creed example that landscapes remain welcome: broad side forms, few competing colours/textures and open space should keep attention on the bottle; blur is optional. Current assessment 5 preserves that clarification without retroactively rebinding v8. The supplied example is for composition analysis only.
+
+## V9 — Open valley · afternoon sun
+
+One user-requested built-in edit under assessment 5. Replaced the wall with an open valley and low side hills; clear sky frames the cap. Foreground bottle, wood, iris/resin and warm light retained; supplied logo applied deterministically. Some tree detail remains in the lower background, more than requested. Saved outputs/2026-09-28-morning/hero-v9-draft.png for human review, not approval or delivery. No automatic retry; tool monetary cost unreported. Prompt and provenance are saved alongside the draft and in data/state/generation-records/.
+
+## V10 — Sunlit room · simple context
+
+One requested built-in edit following the confirmed three-role split, assessment 6 / contract r4. Earlier v6 scene used as edit target, not an approved exemplar. Flower/resin and background object removed, timber edge simplified, original window sunlight retained. Exact supplied logo applied deterministically. Gold warmth and roughness remain stronger than the prompt ideal. Saved outputs/2026-09-28-morning/hero-v10-draft.png for human review. No final approval, paid provider request, supporting-image generation or upload. Tool cost unreported; prompt and input/output hashes saved in local receipt.
+
+## V11 — Fresh start · sunlit interior
+
+User reported grain/degradation and explicitly requested no previous generated images as references. One fresh built-in generation used only assets/products/bois-dargent/official-front.jpg as image input, with the current simple context brief in text. New window/interior and satin wood composition; no scent props. Native 1086 × 1448, retained without scene resampling/sharpening; exact supplied logo added deterministically. Assessment 6 / contract r4. Saved outputs/2026-09-28-morning/hero-v11-draft.png, prompt and receipt. Material texture still present; no claim that every texture artifact is eliminated. No final approval, paid provider API, supporting images or upload. Actual tool cost unreported.
+
+## Studio V1 — Iris, wood & frankincense
+
+After actual website event 11 picked hero V11, events 12–17 passing the other current heroes were incorporated and acknowledged. One fresh square studio draft generated from original official bottle reference only, under assessment 6 / contract r4; V11 continuity described in text. Native size [1254, 1254]. Lilac ground, iris, wood and frankincense symbolise all three disclosed notes. Flowers/resin are larger and wood more rustic than requested: review balance before deriving the scent card. Exact logo composited deterministically. Source/creative assessment unchanged; verified V11 pick remains valid. No notes/video generation, final approval or upload. Tool cost unreported.
+
+## Notes V1 — matching scent list
+
+After actual studio V1 pick in website event 18, composed a 1440-square explanatory card locally from the selected studio scene crops, exact supplied logo and deterministic Vietnamese labels, with English identifiers. Lilac palette and actual iris/wood/resin visuals match the studio. Unordered disclosed notes, no unsupported top/heart/base labels. No model call or generation charge for this step. Crop enlargement does not create native detail. Assessment 6 preserved, so hero/studio picks remain current. New card awaits human review; required story remains pending, no final set approval or Drive delivery.

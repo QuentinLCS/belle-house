@@ -1,0 +1,21 @@
+# Video prompt template — 2026-09-27-motion-r2 / contextual action
+
+Mandatory review method: docs/video-review-method.md v2, for every reference and generated result. Sparse frames are visual screening only. A resolved motion brief must cite a temporally assessed source segment, coverage/cadence, reveal mechanics, separate camera/product/environment action, readable bottle timing and unresolved limits. Inspect dense chronological frames and native-frame transitions when needed; never claim continuous viewing from a player running. Existing references are not automatically upgraded by this policy.
+
+Read docs/generation-inputs.md, video style/decisions and current website state, then current scent assessment. Never invent approved style/exemplar fields. A selected hero is creative input, not spend/upload authorization.
+
+Build a short scene extending the selected context hero’s world [asset ID/hash] for [exact product/concentration/size/packaging], bound to [source/assessment/contract revision]. Preserve [palette anchors/light character/environment/scent motifs]. Adapt to 9:16 without distorting or cropping the product/label; do not switch to an unrelated studio world.
+
+Final duration four seconds, strictly below five. Provider source duration [verified]; native resolution [actual]; export [target 1440 × 2560]; model/tier [verified Seedance settings]. Account for full generated duration when trimming. No automatic upgrades or paid retries.
+
+Visible contextual action [human gesture / moving fabric / scent-appropriate weather or botanicals / verified spray / environment-to-bottle reveal], with opening hook, action/discovery and readable product payoff. A small digital zoom alone is insufficient. Define speed/amplitude and continuity; do not compress a long campaign into four seconds. Casting may follow intended audience and positioning but is not mandatory or automatic from gender labels. If spraying, verify the actual cap-off nozzle and plausible finger contact first. Stable silhouette, size, cap, authentic label typography, liquid and glass. Preserve coherent light and materials; rich/stylized scenery is allowed when scent-appropriate. No invented scent elements, morphing, label drift, flicker, extra products or unrequested cuts.
+
+Opening [composition]; ending [composition]. Loop [verified natural return / deliberate non-loop]; never call a reset seamless. Audio [none / permitted source and plan]. No generated Belle House logo, engagement question, caption CTA or promotional claims. Add exact supplied logo and necessary verified Vietnamese labels deterministically.
+
+Save resolved prompt, input hashes, source URLs/permissions, reviewed reference segments, model/settings, provider ID, actual cost status, generated/exported duration and output hashes. Unknown costs stay unknown. Inspect the whole clip. Keep motion feedback separate from still likes; technical QA never replaces human approval. No paid request until access/cost gates pass within USD 30/month.
+
+Set-role clarification: the story extends the simple context hero; it does not need the studio image’s complete scent-element arrangement. Studio and text/image scent card form the richer explanatory pair. This changes set context only; it is not a new motion preference or paid-generation approval.
+
+Research-first: use docs/motion-reference-library.md and references/motion-catalog.json, then the cached clip evidence. Record inspected timestamps and what was actually seen. Large reusable library, small perfume-specific shortlist. Reference-video upload requires explicit permitted use; otherwise use reference learning in text and original boards. User asked for research before generation; no model submission from this template update.
+
+Taste hypothesis from current round-2 website votes: prioritize a striking coherent world, visible discovery/reveal or decisive cinematic action, with the bottle as payoff. Do not default to an isolated macro or the earlier curtain/hand proposal. Likes include both CGI environments and live-action Burberry; do not infer a categorical ban on people, botanicals or CGI from other passes. Exact reasons remain unknown without comments. Read memory/videos/style.md for the current votes and distinguish this hypothesis from an approved perfume concept.

@@ -1,0 +1,38 @@
+{
+  "template_version": 1,
+  "revision": null,
+  "status": "pending_research",
+  "product": {"name": null, "concentration": null, "size": null, "edition": null},
+  "checked_on": null,
+  "scope": "Optical behaviour of the exact presentation in the intended image or product-visible video shot",
+  "coverage": {
+    "neutral_packshot": "not_checked",
+    "coloured_or_dark_background": "not_checked",
+    "backlit_or_sidelit": "not_checked",
+    "base_and_wall_closeups": "not_checked",
+    "alternate_angle_or_motion": "not_checked"
+  },
+  "regions": [
+    {
+      "id": "base",
+      "material": "unknown",
+      "optical_class": "unknown",
+      "glass_tint": "unknown",
+      "liquid_colour_and_boundary": "unknown",
+      "background_transmission": "unknown",
+      "refraction_and_thickness": "unknown",
+      "surface_reflection": "unknown",
+      "opaque_coating_or_print": "unknown",
+      "evidence": [],
+      "observations": [],
+      "inferences": [],
+      "unknowns": [],
+      "prompt_guidance": null,
+      "qa_checks": []
+    }
+  ],
+  "missing_evidence": [],
+  "supported_scene_conditions": [],
+  "unsupported_scene_conditions": [],
+  "assessment_note": "Populate from inspected originals, not from this template or previous generations. Add regions for body, liquid, label/coating, cap and hardware as relevant. Evidence entries bind reference_id and source_sha256 from bottle_references.views, with observation, basis (visual_observation or brand_description) and checked_on. Inferences are explicitly separate. Do not invent numeric optics. Template completion alone is not visual QA."
+}

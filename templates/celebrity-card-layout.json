@@ -1,0 +1,169 @@
+{
+  "revision": "2026-09-29-r7",
+  "note": "Person/perfume/brand/logo on left; bottle on right in every format. Align visible alpha bottom of bottle with visible alpha bottom of logo, not transparent image bounds. Choose dark gradient/white ink or light gradient/black ink for the actual portrait; inspect every crop. Defaults are not approval. Mandatory before composition: native-resolution portrait/crop checks plus hash-bound visual inspection in portrait_quality; see docs/celebrity-cards.md. Authentic perfume-brand mark is left-aligned to the person/perfume text column in every format. New compositions also require source-hash and assessment-revision-bound portrait_fit with palette, wardrobe_expression, setting, lighting and perfume_mood rationales.",
+  "layouts": {
+    "feed": {
+      "bottle": [
+        0.79,
+        0.62,
+        0.17,
+        0.29
+      ],
+      "person": [
+        0.06,
+        0.73,
+        0.66,
+        0.052
+      ],
+      "perfume": [
+        0.06,
+        0.79,
+        0.66,
+        0.033
+      ],
+      "brand": [
+        0.06,
+        0.832,
+        0.66,
+        0.019
+      ],
+      "logo": [
+        0.06,
+        0.885,
+        0.2
+      ]
+    },
+    "feed-4x5": {
+      "bottle": [
+        0.8,
+        0.62,
+        0.16,
+        0.29
+      ],
+      "person": [
+        0.06,
+        0.72,
+        0.66,
+        0.052
+      ],
+      "perfume": [
+        0.06,
+        0.785,
+        0.66,
+        0.033
+      ],
+      "brand": [
+        0.06,
+        0.829,
+        0.66,
+        0.019
+      ],
+      "logo": [
+        0.06,
+        0.884,
+        0.2
+      ]
+    },
+    "story": {
+      "bottle": [
+        0.765,
+        0.62,
+        0.19,
+        0.22
+      ],
+      "person": [
+        0.06,
+        0.62,
+        0.64,
+        0.052
+      ],
+      "perfume": [
+        0.06,
+        0.669,
+        0.64,
+        0.033
+      ],
+      "brand": [
+        0.06,
+        0.7,
+        0.64,
+        0.02
+      ],
+      "logo": [
+        0.06,
+        0.746,
+        0.22
+      ]
+    },
+    "square": {
+      "bottle": [
+        0.82,
+        0.62,
+        0.135,
+        0.31
+      ],
+      "person": [
+        0.06,
+        0.72,
+        0.66,
+        0.052
+      ],
+      "perfume": [
+        0.06,
+        0.788,
+        0.66,
+        0.033
+      ],
+      "brand": [
+        0.06,
+        0.837,
+        0.66,
+        0.019
+      ],
+      "logo": [
+        0.06,
+        0.888,
+        0.18
+      ]
+    },
+    "landscape": {
+      "bottle": [
+        0.835,
+        0.35,
+        0.105,
+        0.55
+      ],
+      "person": [
+        0.06,
+        0.63,
+        0.45,
+        0.066
+      ],
+      "perfume": [
+        0.06,
+        0.723,
+        0.45,
+        0.04
+      ],
+      "brand": [
+        0.06,
+        0.783,
+        0.45,
+        0.023
+      ],
+      "logo": [
+        0.06,
+        0.861,
+        0.11
+      ]
+    }
+  },
+  "contrast": {
+    "mode": "dark",
+    "start": 0.38,
+    "end": 0.88,
+    "max_alpha": 255,
+    "power": 1.25,
+    "reason": "Explicit user preference for this dark editorial portrait; solid black reached smoothly in lower area."
+  }
+}

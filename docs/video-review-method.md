@@ -1,0 +1,48 @@
+## Material continuity in product-visible shots — feedback r15
+
+Use the bottle material assessment to inspect base/body transmission, tint, refraction, reflection and opaque regions across the chronological product shots and crops. Background changes should be reflected in transparent regions; flag a stuck white packshot matte, unexplained opacity changes or sliding reflections. White specular highlights can be valid. This supplements product-presence QA and does not insert products into absent shots. Record real visual findings, not inferred success from a decoder. See `docs/bottle-references.md`.
+
+## Product-free video shots — 28 September 2026
+
+For future shorts and 10–30s features, the perfume need not appear in every frame. Each shot must declare `product_presence: absent | reveal | visible` with its time interval. Context/atmosphere shots may show only water, landscape, material or action. In an `absent` shot, explicitly exclude bottles, detached caps/atomizers, packaging, partial product fragments, silhouettes and product-shaped reflections; do not ask for a bottle-shaped glimpse or other subliminal reminder. Scope official-reference geometry/label fidelity instructions to deliberate product shots. Introduce the bottle at the planned reveal and retain a readable product payoff and scripted identity ending. A short may start directly with the product when the concept benefits; this is not a mandatory product-free introduction.
+
+Review ordered frames across the entire timeline, including supposedly product-free shots and dense frames on either side of reveals. Match actual product presence to the shot plan and flag unplanned cap-like objects, fragments, silhouettes or reflections as defects. Do not claim a technical decode or prompt alone proves absence. The current Sauvage brief explicitly requested a bottle-shaped water glimpse; this is a likely cause of Quentin's reported cap-like artifact, not a newly performed frame review. He explicitly retains the existing delivered Dior video: no regeneration, paid retry, file replacement or retroactive QA/approval changes. Apply this correction to the next relevant production and bind it to feedback revision r14.
+
+## Automatic video release QA — 28 September 2026
+
+The uploader must handle completed videos without an extra approval or an unavailable listening step silently holding the set. `scripts/video_qa.py` decodes each exact final file and measures audio signal, clipping and native resolution. Combine this with actual ordered-frame/product/crop/ending inspection and verified duration/geometry. Record `passed_automated` only with every required check, exact file/context hashes and the report hash. When audio listening or real-time playback perception is unavailable, explicitly retain those limitations as advisories; do not claim they occurred or that signal checks establish sound fit/synchronization. Any known defect, failed/missing technical or visual check, rejection/comment, changed bytes/context, invalid destination or timing remains blocking. This narrowly supersedes older mandatory-listening release holds in automatic mode; it does not weaken reference analysis or authorize paid retries. The scheduled desktop worker alone performs release, with its normal Mac notification and separate cloud status.
+
+# Video review method — v2
+
+Applies to **all** motion references, comparison/ranking, motion briefs, generated drafts and final story QA. Confirmed by Quentin on 27 September 2026. Replaces sparse evenly spaced frames as a sufficient motion review. Existing reference votes remain valid taste evidence; earlier visual analyses remain preliminary until their evidence is upgraded.
+
+## Two different evidence levels
+
+- **Visual screening:** source/creator, available duration, palette, broad setting and subject. A handful of frames is useful here only. It does not establish a reveal mechanism, camera path, pacing, readable product duration, smoothness or a seamless loop.
+- **Temporal assessment:** inspect ordered sequences across relevant scenes, their entry/exit transitions and the product payoff. Record exact coverage and unresolved gaps. A reference can be used to brief motion only for segments whose temporal evidence has actually been reviewed. Never mark a whole film reviewed from its thumbnail, player reaching the end, extracted-but-unseen frames or one sampled section.
+
+## Review every video in context
+
+1. Verify the actual file, full duration, frame rate/resolution and source hash. Check whether it is a teaser, alternate aspect ratio, truncated cache or complete film. Keep original and silent/reduced previews distinct; do not assess audio from a silent preview.
+2. Inspect the full visual timeline. Start with an overview approximately every 0.5–1 second, plus candidate scene boundaries and frames before/after each boundary. This is a discovery map, not a complete shot list: fast cuts, dissolves and short product appearances need denser inspection. Automated cut detection is only a guide and can mistake flashes for cuts or miss dissolves.
+3. Locate **every product appearance** and relevant context/action sequence. Cover the lead-in, first recognizable bottle, reveal, readable label/packshot hold, surrounding movement and exit. Do not assume the product occurs only at the end. In a compilation or multi-product film, identify which exact shot/product is being assessed.
+4. Inspect each shortlisted sequence chronologically, initially around 5–10 frames/second. Increase to native frames around fast reveals, overlaps, match transitions, sprays, hands, label changes and cuts. Use enough image resolution to actually read the product and distinguish motion. Watch normal-speed and slow playback where a video-capable inspection surface allows it; browser playback by itself is not proof the agent perceived all frames. When relying on ordered stills, explicitly state that limitation and leave real-time smoothness/audio judgments unresolved.
+5. Separate **camera/reframing**, **bottle movement**, **human/prop action**, **environmental motion** (water, clouds, particles, light, plants), and **editing/transitions**. Describe observable screen changes before inferring a physical camera move. A changing angle may be a camera orbit, rotating object or composited transition; say when uncertain. Record motion direction, approximate duration, acceleration/settling, occlusion and focus changes with timestamps.
+6. Assess the product payoff: first recognizability, first readable label, full-bottle framing and stable hold are distinct moments. Check contrast, crop, foreground interference, reflection/shadow continuity and identity. Durations measured from sparse samples are bounds/estimates, not frame-exact claims. Inspect native frames when exact cut/hold timing matters.
+7. Derive one transferable mechanism and why it suits the exact fragrance, hero world and target four-second story. Distinguish a liked film's mood from the particular segment proposed for adaptation. Do not condense a minute-long montage mechanically or copy its unrelated scent ingredients. Keep alternative explanations for taste votes until comments or contrasting votes resolve them.
+
+## Generated drafts and final exports
+
+Use the same temporal analysis, but check the **entire short output** at native frames for bottle/cap/label/logo fidelity, hand/nozzle anatomy, flicker, warping, object permanence and transition continuity. Also inspect playback at normal speed for perceptual quality where supported, and audio only when actually available. Verify final duration strictly below five seconds, aspect ratio, codec and exact hash. If a loop is claimed, inspect the join, not just identical-looking endpoints. Flag defects with timestamps. Technical review never supplies human creative or delivery approval.
+
+## Evidence, caching and website
+
+Keep source hash, source URL, viewed intervals, frame timestamps, scene/product map, observations, inferences, limitations and proposed adaptation in a project-local analysis record. Version the method and learned decisions; keep media/contact sheets ignored. Reuse a completed analysis while its source hash is unchanged. Deep-review the active shortlist, not every archived film on every run. A method change does not fabricate completed re-reviews or invalidate user taste votes.
+
+Show a concise evidence status in existing reference details: **Visual screening only**, **Segment assessed** (with interval), or **Full temporal assessment**. Full status requires actual full coverage, not just successful extraction. No new review questionnaire or approval gate. Store assessment separately from the reference/vote identity; never erase votes just to update analysis notes. Motion-ready selection requires temporal assessment of its proposed segment; unassessed references can remain discovery/taste recommendations with an explicit preliminary label.
+
+## Local frame extraction helper
+
+`scripts/video_reference_frames.py INPUT OUTPUT_DIR --every 1` creates chronological overview sheets, timestamps and a source hash. `--start 37.2 --end 39.6 --every 0.04` samples every native frame of a 25fps clip in that interval. Choose cadence for the actual file. Output directories must be new and ignored, under assets or data. The helper never labels extraction as visual review and cannot prove playback quality. It currently supports constant-frame-rate sources only; variable-rate files require actual per-frame timestamps.
+
+The initial application is recorded in `docs/estee-lauder-motion-assessment.md`. Other archived sparse-frame references remain screening-level; reassess their relevant segments before using them to brief generation.

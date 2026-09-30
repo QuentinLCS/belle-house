@@ -43,3 +43,46 @@ class ExceptionTests(unittest.TestCase):
         with self.assertRaises(ValueError): selected_week(date(2026,9,27),[e])
         e=self.exception();e['expires_on']='2026-12-31'
         with self.assertRaises(ValueError): selected_week(date(2026,9,27),[e])
+
+class DailyVideoTests(unittest.TestCase):
+    def candidate(self, ident, day='2026-10-05', **values):
+        return dict(id=ident,date=day,source_revision='r1',source_ready=True,motion_useful=True,
+                    estimate_usd=.756,format='short',**values)
+    def test_one_per_day_boost_wins_and_no_quota(self):
+        from planning import select_daily_videos
+        rows=[self.candidate('am'),self.candidate('pm',boosted=True),self.candidate('next','2026-10-06')]
+        result=select_daily_videos(rows,1)
+        self.assertEqual([x['id'] for x in result if x['format']=='short'],['pm'])
+    def test_feature_uses_daily_slot_and_saved_selection_stays(self):
+        from planning import select_daily_videos
+        a=self.candidate('am'); a['format']='feature';a['estimate_usd']=2.268
+        b=self.candidate('pm',boosted=True)
+        result=select_daily_videos([a,b],20,saved=[a])
+        self.assertEqual([x['format'] for x in result],['feature','still'])
+        b['format']='feature'
+        with self.assertRaises(ValueError):select_daily_videos([a,b],20,saved=[a,b])
+    def test_stale_selection_and_unknown_cost_are_not_silently_replaced(self):
+        from planning import select_daily_videos
+        a=self.candidate('am');old=dict(a);old['source_revision']='old'
+        with self.assertRaises(ValueError):select_daily_videos([a],20,saved=[old])
+        a['estimate_usd']=float('nan')
+        with self.assertRaises(ValueError):select_daily_videos([a],20)
+    def test_source_not_ready_stays_still(self):
+        from planning import select_daily_videos
+        a=self.candidate('am');a['source_ready']=False
+        self.assertEqual(select_daily_videos([a],20)[0]['format'],'still')
+
+    def test_saved_unboosted_pilot_exposes_boost_replanning(self):
+        from planning import select_daily_videos
+        a=self.candidate('am');b=self.candidate('pm',boosted=True)
+        result=select_daily_videos([a,b],20,saved=[a])
+        self.assertEqual(result[1]['allocation']['status'],'replan_required')
+        self.assertEqual(result[1]['allocation']['selected_job'],'am')
+    def test_daily_exception_is_exact_not_a_global_bypass(self):
+        from planning import daily_video_exception
+        e={'id':'request','date':'2026-09-28','jobs':['am','pm'],'source_revisions':{'am':'a','pm':'b'},'authorization':'User asks additional feature','status':'approved'}
+        p={'daily_exceptions':[e]}; selected=[('am','a','short'),('pm','b','feature')]
+        self.assertEqual(daily_video_exception(p,e['date'],selected),'request')
+        self.assertIsNone(daily_video_exception(p,'2026-09-29',selected))
+        self.assertIsNone(daily_video_exception(p,e['date'],selected+[('noon','c','short')]))
+        self.assertIsNone(daily_video_exception(p,e['date'],[('am','changed','short'),selected[1]]))

@@ -1,0 +1,25 @@
+{
+  "revision": "video-shot-contract-r3",
+  "shots": [
+    {
+      "start": 0,
+      "end": 0.5,
+      "product_presence": "absent",
+      "action": "Replace with the evidenced context and one visible environmental movement."
+    },
+    {
+      "start": 0.5,
+      "end": 0.8,
+      "product_presence": "reveal",
+      "action": "Expose the complete supported bottle at fixed medium-wide scale.",
+      "reveal_mechanism": "Replace with a concrete lateral occluder movement or explicit cut; no morph."
+    },
+    {
+      "start": 0.8,
+      "end": 4,
+      "label_facing_camera": true,
+      "product_presence": "visible",
+      "action": "Keep label readable in the final second before outro, with smooth scene/camera motion and intact crop-safe framing; no mandatory static hold."
+    }
+  ]
+}

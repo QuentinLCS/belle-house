@@ -6,6 +6,7 @@ import json
 import os
 import re
 import stat
+import ssl
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -64,7 +65,11 @@ def check_connection(key, opener=None):
     except HTTPError as e:
         # Provider error bodies and request objects may contain sensitive data.
         raise SetupError(f'BytePlus returned HTTP {e.code}; no generation was submitted') from None
-    except (URLError, TimeoutError, OSError, ValueError):
+    except URLError as e:
+        if isinstance(e.reason, ssl.SSLCertVerificationError):
+            raise SetupError('TLS certificate verification failed in this Python runtime; use the documented project runtime. Never disable verification. No generation was submitted') from None
+        raise SetupError('BytePlus connection failed; no generation was submitted') from None
+    except (TimeoutError, OSError, ValueError):
         raise SetupError('BytePlus connection failed; no generation was submitted') from None
     if not isinstance(payload, dict) or not isinstance(payload.get('items'), list):
         raise SetupError('Unexpected BytePlus response; access is not confirmed')

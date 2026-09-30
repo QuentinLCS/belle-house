@@ -1,0 +1,218 @@
+import json
+import sqlite3
+import sys
+import tempfile
+import unittest
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from unittest.mock import patch
+from contextlib import ExitStack
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+import desktop_delivery as desktop
+import delivery_schedule as schedule
+import drive_delivery as dd
+
+class ScheduleTests(unittest.TestCase):
+    def setUp(self):
+        self.c=sqlite3.connect(':memory:');self.c.row_factory=sqlite3.Row;schedule.init(self.c)
+        self.jobs=[{'id':'morning','date':'2026-10-12','source':{'Post Time':'9:00 AM'}}]
+        self.policy={'timezone':'Asia/Ho_Chi_Minh','release_window_local':{'start':'09:00','end':'11:00'}}
+    def test_full_168_hours_and_persisted_random_time(self):
+        a=schedule.release(self.c,self.jobs,self.policy);b=schedule.release(self.c,self.jobs,self.policy)
+        self.assertEqual(a,b)
+        self.assertTrue(a['at'].startswith('2026-10-04'))
+        self.assertLessEqual(datetime.fromisoformat(a['close']),datetime.fromisoformat(a['deadline']))
+    def test_unknown_time_uses_midnight_and_schedule_changes_hold(self):
+        self.jobs[0]['source']['Post Time']=None
+        a=schedule.release(self.c,self.jobs,self.policy)
+        self.assertEqual(datetime.fromisoformat(a['deadline']).hour,0)
+        self.jobs[0]['source']['Post Time']='7:30 PM'
+        self.assertEqual(schedule.release(self.c,self.jobs,self.policy)['status'],'schedule_changed')
+    def test_future_and_missed_windows_never_catch_up(self):
+        cfg={'delivery_policy':self.policy};q={'jobs':self.jobs};a=schedule.release(self.c,self.jobs,self.policy)
+        self.assertEqual(schedule.eligibility(self.c,self.jobs[0],q,cfg,datetime.fromisoformat(a['at'])-timedelta(seconds=1))['status'],'waiting')
+        self.assertEqual(schedule.eligibility(self.c,self.jobs[0],q,cfg,datetime.fromisoformat(a['close'])+timedelta(seconds=1))['status'],'missed_window')
+    def test_exception_is_explicit_job_scoped_and_expires(self):
+        at=datetime(2026,9,28,tzinfo=timezone.utc)
+        cfg={'delivery_policy':self.policy,'desktop_delivery':{'immediate_exceptions':[{'id':'grant','jobs':['morning'],'basis':'User requested','expires_at':(at+timedelta(hours=1)).isoformat()}]}}
+        self.assertEqual(schedule.eligibility(self.c,self.jobs[0],{'jobs':self.jobs},cfg,at)['status'],'due')
+        self.assertNotEqual(schedule.eligibility(self.c,self.jobs[0],{'jobs':self.jobs},cfg,at+timedelta(hours=2))['status'],'due')
+
+class Store:
+    def __init__(self,root):self.root=root;self.db=root/'test.sqlite3'
+    def connect(self):
+        c=sqlite3.connect(self.db);c.row_factory=sqlite3.Row;return c
+
+class IndependentLibraryTests(unittest.TestCase):
+    def test_unavailable_workbook_holds_campaigns_but_runs_checked_library(self):
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as directory:
+            store=Mock(root=Path(directory))
+            cfg={'desktop_delivery':{'enabled':True}}
+            store.inputs.return_value=({'jobs':[]},cfg)
+            with patch.object(desktop.shutil,'which',return_value='/bin/ffprobe'), \
+                 patch.object(desktop,'config_paths',return_value=(Path(directory),Path(directory)/'source.xlsm')), \
+                 patch('read_schedule.read_schedule',side_effect=OSError(11,'Resource deadlock avoided')), \
+                 patch.object(desktop,'reconcile_ids') as reconcile, \
+                 patch('category_delivery.sync',return_value={'cutouts':{'p':'checked'}}) as library, \
+                 patch.object(desktop,'accepted') as accepted:
+                result=desktop.tick(store,dry_run=True)
+            self.assertEqual(result['jobs']['status'],'held_schedule_unavailable')
+            self.assertEqual(result['status'],'partial')
+            library.assert_called_once_with(store,cfg,dry_run=True)
+            reconcile.assert_called_once_with(store)
+            accepted.assert_not_called()
+
+class WriteTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name);self.store=Store(self.root)
+        with self.store.connect() as c:desktop.init(c)
+        self.source=self.root/'output.png';self.source.write_bytes(b'new image')
+        self.dest=self.root/'drive.png';self.dest.write_bytes(b'old image');self.inode=self.dest.stat().st_ino
+        self.body={'job':'j','slot':'hero:feed','asset_id':'a','sha256':desktop.sha(self.source),'source':str(self.source),'destination':str(self.dest),'destination_name':'drive.png','signature':'s','context':'c','parent_id':'parent','remote_id':'same-id','previous':{'sha256':desktop.sha(self.dest)},'bytes':9}
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_revision_preserves_inode_and_does_not_claim_remote_verification(self,_):
+        token=desktop.write_file(self.store,self.body)
+        self.assertEqual(self.dest.stat().st_ino,self.inode);self.assertEqual(self.dest.read_bytes(),b'new image')
+        with self.store.connect() as c:r=c.execute('SELECT * FROM desktop_transfers WHERE id=?',(token,)).fetchone()
+        self.assertEqual(r['status'],'handed_to_drive');self.assertEqual(json.loads(r['body'])['remote_id'],'same-id')
+        self.assertEqual((self.root/'data/state/desktop-staging'/token/'previous-content').read_bytes(),b'old image')
+    @patch.object(desktop,'drive_id',return_value='wrong-id')
+    def test_wrong_remote_identity_cannot_overwrite(self,_):
+        with self.assertRaises(ValueError):desktop.write_file(self.store,self.body)
+        self.assertEqual(self.dest.read_bytes(),b'old image')
+        with self.store.connect() as c:self.assertEqual(c.execute('SELECT status FROM desktop_transfers').fetchone()[0],'needs_attention')
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_second_write_is_never_repeated(self,_):
+        desktop.write_file(self.store,self.body)
+        self.body['previous']['sha256']=desktop.sha(self.dest)
+        with self.assertRaisesRegex(ValueError,'already exists'):desktop.write_file(self.store,self.body)
+    def test_changed_source_and_destination_hold(self):
+        self.source.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError,'Source changed'):desktop.write_file(self.store,self.body)
+        self.source.write_bytes(b'new image');self.dest.write_bytes(b'other edit')
+        with self.assertRaisesRegex(ValueError,'Destination changed'):desktop.write_file(self.store,self.body)
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_new_file_never_overwrites_unrecorded_existing_file(self,_):
+        self.body.update(previous=None,remote_id=None)
+        with self.assertRaises(FileExistsError):desktop.write_file(self.store,self.body)
+        self.assertEqual(self.dest.read_bytes(),b'old image')
+
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_readable_rename_preserves_inode_and_identity(self,_):
+        new=self.root/'03-scent-photo-square.png'
+        self.body.update(rename_from=str(self.dest),destination=str(new),destination_name=new.name)
+        token=desktop.write_file(self.store,self.body)
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(new.stat().st_ino,self.inode)
+        self.assertEqual(new.read_bytes(),b'new image')
+        with self.store.connect() as c:
+            b=json.loads(c.execute('SELECT body FROM desktop_transfers WHERE id=?',(token,)).fetchone()[0])
+        self.assertEqual(b['remote_id'],'same-id')
+        self.assertIn('renamed_at',b)
+
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_readable_rename_stops_on_name_collision(self,_):
+        new=self.root/'03-scent-photo-square.png';new.write_bytes(b'other person file')
+        self.body.update(rename_from=str(self.dest),destination=str(new),destination_name=new.name)
+        with self.assertRaisesRegex(ValueError,'Rename precondition'):desktop.write_file(self.store,self.body)
+        self.assertEqual(new.read_bytes(),b'other person file')
+        self.assertEqual(self.dest.read_bytes(),b'old image')
+
+
+class SourceTests(unittest.TestCase):
+    def test_reconciliation_is_exact_revision_and_export_specific(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=Store(Path(tmp));folder=store.root/'data/state';folder.mkdir(parents=True)
+            job={'id':'a','brief_revision':'old','review_signature':'s'};live={'brief_revision':'new'}
+            self.assertFalse(desktop.source_matches(store,job,live))
+            (folder/'delivery-source-reconciliations.json').write_text(json.dumps([{'job':'a','old_revision':'old','live_revision':'new','signature':'s','basis':'unused prices removed'}]))
+            self.assertTrue(desktop.source_matches(store,job,live))
+            self.assertFalse(desktop.source_matches(store,job,{'brief_revision':'changed-again'}))
+            job['review_signature']='new-image';self.assertFalse(desktop.source_matches(store,job,live))
+
+class CloudTests(WriteTests):
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_remote_metadata_check_is_separate_and_rejects_wrong_parent(self,_):
+        token=desktop.write_file(self.store,self.body)
+        m={'id':'same-id','name':'drive.png','parents':['wrong'],'size':9}
+        with self.assertRaises(ValueError):desktop.verify_cloud(self.store,token,m)
+        m['parents']=['parent'];desktop.verify_cloud(self.store,token,m)
+        with self.store.connect() as c:self.assertEqual(c.execute('SELECT status FROM desktop_transfers').fetchone()[0],'cloud_verified')
+
+class WorkerEnvironmentTests(unittest.TestCase):
+    def test_delivered_day_does_not_starve_next_day_but_only_one_changed_day_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=Store(Path(tmp));state=store.root/'data/state';state.mkdir(parents=True)
+            (state/'folder-routes.json').write_text('{"routes": {}}')
+            jobs=[{'id':str(i),'date':f'2026-09-{28+i:02d}','brief_revision':'r'} for i in range(3)]
+            cfg={'desktop_delivery':{'enabled':True}}
+            store.inputs=lambda:({'jobs':[]},cfg)
+            store.state=lambda:{'jobs':jobs}
+            planned=[]
+            def plan(_store,job,asset,dest):
+                planned.append(job['id'])
+                return None if job['id']=='0' else {'job':job['id']}
+            with ExitStack() as stack:
+                for target,value in [
+                    ('desktop_delivery.shutil.which','ffprobe'),
+                    ('desktop_delivery.config_paths',(store.root,store.root/'schedule.xlsm')),
+                    ('read_schedule.read_schedule',{'jobs':jobs}),
+                    ('desktop_delivery.reconcile_ids',None),
+                    ('desktop_delivery.accepted',True),
+                    ('desktop_delivery.delivery_schedule.eligibility',{'status':'due'}),
+                    ('desktop_delivery.destination',store.root),
+                    ('desktop_delivery.dd.delivery_files',[{'id':'photo'}]),
+                    ('celebrity_library.sync_library',{}),
+                    ('category_delivery.sync',{}),
+                ]:stack.enter_context(patch(target,return_value=value))
+                stack.enter_context(patch.object(desktop,'plan_file',side_effect=plan))
+                result=desktop.tick(store,dry_run=True)
+            self.assertEqual(planned,['0','1'])
+            self.assertEqual(result['jobs']['0']['changed_files'],0)
+            self.assertEqual(result['jobs']['1']['changed_files'],1)
+            self.assertNotIn('2',result['jobs'])
+
+    def test_invalid_destination_does_not_starve_valid_next_day(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=Store(Path(tmp));state=store.root/'data/state';state.mkdir(parents=True)
+            (state/'folder-routes.json').write_text('{"routes": {}}')
+            jobs=[{'id':str(i),'date':f'2026-09-{28+i:02d}','brief_revision':'r'} for i in range(3)]
+            cfg={'desktop_delivery':{'enabled':True}}
+            store.inputs=lambda:({'jobs':[]},cfg)
+            store.state=lambda:{'jobs':jobs}
+            planned=[]
+            def plan(_store,job,asset,dest):
+                planned.append(job['id'])
+                return None if job['id']=='0' else {'job':job['id']}
+            with ExitStack() as stack:
+                for target,value in [
+                    ('desktop_delivery.shutil.which','ffprobe'),
+                    ('desktop_delivery.config_paths',(store.root,store.root/'schedule.xlsm')),
+                    ('read_schedule.read_schedule',{'jobs':jobs}),
+                    ('desktop_delivery.reconcile_ids',None),
+                    ('desktop_delivery.accepted',True),
+                    ('desktop_delivery.delivery_schedule.eligibility',{'status':'due'}),
+                    ('desktop_delivery.destination',store.root),
+                    ('desktop_delivery.dd.delivery_files',[{'id':'photo'}]),
+                    ('celebrity_library.sync_library',{}),
+                    ('category_delivery.sync',{}),
+                ]:stack.enter_context(patch(target,return_value=value))
+                stack.enter_context(patch.object(desktop,'destination',side_effect=[ValueError('Missing first destination'),store.root]))
+                stack.enter_context(patch.object(desktop,'plan_file',side_effect=plan))
+                result=desktop.tick(store,dry_run=True)
+            self.assertEqual(planned,['1'])
+            self.assertEqual(result['jobs']['0']['status'],'held_preflight')
+            self.assertIn('Missing first destination',result['jobs']['0']['reason'])
+            self.assertEqual(result['jobs']['1']['changed_files'],1)
+            self.assertNotIn('2',result['jobs'])
+
+    @patch.object(desktop.shutil,'which',return_value=None)
+    def test_missing_video_probe_reports_block_instead_of_silently_skipping_video_sets(self,_):
+        class FakeStore:
+            def inputs(self):return {'jobs':[]},{'desktop_delivery':{'enabled':True}}
+        result=desktop.tick(FakeStore())
+        self.assertEqual(result['status'],'blocked')
+        self.assertIn('ffprobe',result['reason'])
+
+if __name__=='__main__':unittest.main()

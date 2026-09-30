@@ -1,0 +1,88 @@
+{
+  "revision": "image-direction-r2",
+  "instructions": "Use with scripts/image_set_direction.py; fill per scene before generation and bind in direction_spec. Consult docs/lighting-library.md. Never treat declarations as completed QA.",
+  "lighting_plan": {
+    "recent_set_comparison": "REQUIRED: compare last day and same perfume",
+    "repetition_reason": null,
+    "shots": {
+      "hero": {
+        "setup": "REQUIRED: selected lighting family",
+        "key_direction": "REQUIRED",
+        "hardness": "REQUIRED",
+        "fill": "REQUIRED",
+        "colour": "REQUIRED",
+        "atmosphere": "none",
+        "airborne_beams": false,
+        "reflection": "REQUIRED: observed bottle surface behaviour",
+        "sources": [
+          {
+            "position": "REQUIRED",
+            "visible_or_hidden": "REQUIRED",
+            "colour": "REQUIRED",
+            "dominance": "REQUIRED"
+          }
+        ],
+        "transmission_and_shadow": "REQUIRED: glass/liquid tint, opaque cap/label, receiving surface; no unsupported glow",
+        "realism_checks": [
+          "source-consistent reflections",
+          "shadow/contact and colour",
+          "readable label",
+          "depth and scale",
+          "palette and crop safety"
+        ]
+      },
+      "studio": {
+        "setup": "REQUIRED: selected lighting family",
+        "key_direction": "REQUIRED",
+        "hardness": "REQUIRED",
+        "fill": "REQUIRED",
+        "colour": "REQUIRED",
+        "atmosphere": "none",
+        "airborne_beams": false,
+        "reflection": "REQUIRED: observed bottle surface behaviour",
+        "sources": [
+          {
+            "position": "REQUIRED",
+            "visible_or_hidden": "REQUIRED",
+            "colour": "REQUIRED",
+            "dominance": "REQUIRED"
+          }
+        ],
+        "transmission_and_shadow": "REQUIRED: glass/liquid tint, opaque cap/label, receiving surface; no unsupported glow",
+        "realism_checks": [
+          "source-consistent reflections",
+          "shadow/contact and colour",
+          "readable label",
+          "depth and scale",
+          "palette and crop safety"
+        ]
+      },
+      "extra": {
+        "setup": "REQUIRED: selected lighting family",
+        "key_direction": "REQUIRED",
+        "hardness": "REQUIRED",
+        "fill": "REQUIRED",
+        "colour": "REQUIRED",
+        "atmosphere": "none",
+        "airborne_beams": false,
+        "reflection": "REQUIRED: observed bottle surface behaviour",
+        "sources": [
+          {
+            "position": "REQUIRED",
+            "visible_or_hidden": "REQUIRED",
+            "colour": "REQUIRED",
+            "dominance": "REQUIRED"
+          }
+        ],
+        "transmission_and_shadow": "REQUIRED: glass/liquid tint, opaque cap/label, receiving surface; no unsupported glow",
+        "realism_checks": [
+          "source-consistent reflections",
+          "shadow/contact and colour",
+          "readable label",
+          "depth and scale",
+          "palette and crop safety"
+        ]
+      }
+    }
+  }
+}

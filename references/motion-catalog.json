@@ -1,0 +1,425 @@
+{
+  "revision": "2026-09-27-r5",
+  "created_on": "2026-09-27",
+  "scope": "35 campaign/study entries; evidence status varies. Round 5 adds five references across five creators: four product/world studies and one human narrative.",
+  "references": [
+    {
+      "title": "Maison Margiela — When the Rain Stops",
+      "source_url": "https://www.uzik.com/work/maison-margiela-fragrances/when-the-rain-stops",
+      "creator": "UZIK / Maison Margiela Fragrances",
+      "status": "New: five timestamped frames inspected per cached clip",
+      "cached_clip_ids": [
+        "margiela-rain-1",
+        "margiela-rain-2",
+        "margiela-rain-3",
+        "margiela-rain-4"
+      ],
+      "idea": "Human + forest",
+      "id": "M01",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Bulgari — Le Gemme",
+      "source_url": "https://builders-club.com/projects/bvlgari-perfume",
+      "creator": "Builders Club / Bulgari",
+      "status": "New: five timestamped frames inspected per cached clip",
+      "cached_clip_ids": [
+        "bulgari-gems"
+      ],
+      "idea": "CGI environment reveal",
+      "id": "M02",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Botanica — Spray Fragrance",
+      "source_url": "https://builders-club.com/projects/botanica-spray-fragrance-2",
+      "creator": "Builders Club / Botanica",
+      "status": "New: five timestamped frames inspected per cached clip",
+      "cached_clip_ids": [
+        "botanica"
+      ],
+      "idea": "CGI botanical world",
+      "id": "M03",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Ralph Lauren — Romance Elixir",
+      "source_url": "https://www.found-studio.com/work/ralph-lauren-romance/",
+      "creator": "Found / Ralph Lauren Fragrances",
+      "status": "New: five timestamped frames inspected per cached clip",
+      "cached_clip_ids": [
+        "romance-1",
+        "romance-2",
+        "romance-3",
+        "romance-4"
+      ],
+      "idea": "Landscape + bottle",
+      "id": "M04",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Molton Brown — Wild Mint & Lavandin",
+      "source_url": "https://movingimage.london/productions/molton-brown-wild-mint-lavandin",
+      "creator": "Lux Studio London / Molton Brown",
+      "status": "New: five timestamped frames inspected per cached clip",
+      "cached_clip_ids": [
+        "molton-forest"
+      ],
+      "idea": "Environment + human gesture",
+      "id": "M05",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Burberry — Hero",
+      "source_url": "https://lockmun.com/portfolio/burberry-hero-directed-by-jonathan-glazer",
+      "creator": "Jonathan Glazer / Academy Films; producer Ash Lockmun",
+      "status": "New: five timestamped frames inspected per cached clip",
+      "cached_clip_ids": [
+        "burberry-hero"
+      ],
+      "idea": "Human + cinematic environment",
+      "id": "M06",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Dior — Bois d’Argent",
+      "creator": "Dior",
+      "source_url": "https://www.dior.com/en_int/beauty/page/discover-bestseller-bois-dargent.html",
+      "status": "Previously sampled at ~4s and ~22s; not rewatched in this pass",
+      "idea": "Material tableau and authentic bottle language",
+      "cached_clip_ids": [],
+      "id": "M07",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Chanel — Chance Eau Splendide",
+      "creator": "Chanel",
+      "source_url": "https://www.chanel.com/us/fragrance/chance/eau-splendide/",
+      "status": "Previously sampled around 9s; not rewatched",
+      "idea": "Human performance, reflection and colour motif",
+      "cached_clip_ids": [],
+      "id": "M08",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Hermès — Barénia",
+      "creator": "Hermès",
+      "source_url": "https://www.hermes.com/uk/en/content/335796-homepageseptember2024p1uken/",
+      "status": "Previously sampled around 6s and 19s; not rewatched",
+      "idea": "Human/material contact and tactile close-ups",
+      "cached_clip_ids": [],
+      "id": "M09",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Guerlain — Aqua Allegoria Perle",
+      "creator": "Guerlain",
+      "source_url": "https://www.guerlain.com/uk/en-uk/c/aqua-allegoria-collection.html",
+      "status": "Previously sampled 15s teaser; not rewatched",
+      "idea": "Flowers, optical refraction and a model",
+      "cached_clip_ids": [],
+      "id": "M10",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Jo Malone — English Pear",
+      "creator": "Jo Malone",
+      "source_url": "https://www.jomalone.com/our-stories/english-pear-georgia-may-lizzy-jagger",
+      "status": "Previously sampled inline 15s preview; longer player not verified",
+      "idea": "People in orchard/meadow context",
+      "cached_clip_ids": [],
+      "id": "M11",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Ffern — Winter",
+      "creator": "Claudia Legge",
+      "source_url": "https://claudialegge.com/fferns-winter-campaign/",
+      "status": "Existing playable reference; user disliked motion, reason not supplied",
+      "idea": "Keep as negative taste evidence; do not revive as recommendation",
+      "cached_clip_ids": [],
+      "id": "M12",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Creed — Silver Mountain Water / Simon Beck",
+      "creator": "Creed; Alice Wu / Kin Coedel Chan / Red Ant",
+      "source_url": "https://www.creedfragrances.co.uk/blogs/creed-journal/creed-x-simon-beck",
+      "status": "Primary campaign text checked; film NOT inspected",
+      "idea": "Snow land art linked to alpine positioning; not proof of a bottle-reveal shot",
+      "cached_clip_ids": [],
+      "id": "M13",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Ajmal — A Journey Through Smoke",
+      "creator": "The Company Films / Andrey Gubenko",
+      "source_url": "https://www.thecompanyfilms.com/works/a-journey-through-smoke/",
+      "status": "Primary case-study text checked; film NOT inspected",
+      "idea": "Forest origin, craft and distillation; avoid inventing origin stories for other perfumes",
+      "cached_clip_ids": [],
+      "id": "M14",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Zara — Immersed in the Forest",
+      "creator": "Optical Arts / Joe Jackson",
+      "source_url": "https://opticalarts.studio/work/zara-man-immersed-in-the-forest",
+      "status": "Case-study text checked; media returned HTTP error, skipped; motion NOT inspected",
+      "idea": "Physical liquid-motion rig; not necessarily a literal forest film",
+      "cached_clip_ids": [],
+      "id": "M15",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "YSL — Libre",
+      "creator": "YSL Beauty",
+      "source_url": "https://www.yslbeauty.com.sg/en_SG/libre/libre.html",
+      "status": "Official text checked; direct page request blocked; film NOT inspected",
+      "idea": "Person-led identity; verify exact campaign and cast before using as motion evidence",
+      "cached_clip_ids": [],
+      "id": "M16",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Graham & Pott — Ambre Mielle",
+      "creator": "Story Arc Media",
+      "source_url": "https://storyarcmedia.co.uk/work/ambre-mielle-luxury-fragrance-film",
+      "status": "Primary case-study text checked; film NOT inspected",
+      "idea": "Material-first honey/wood/amber storytelling; promising for structure, no reuse clearance",
+      "cached_clip_ids": [],
+      "id": "M17",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Issey Miyake — Le Sel d’Issey study",
+      "creator": "Stefan Oprea",
+      "source_url": "https://www.stefanoprea.com/fragrance-cgi-animation",
+      "status": "Creator text checked; independent CGI study, NOT commissioned campaign; film NOT inspected",
+      "idea": "Salt/stone/light study",
+      "cached_clip_ids": [],
+      "id": "M18",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Maison Margiela — When the Rain Stops study",
+      "creator": "Stefan Oprea",
+      "source_url": "https://www.stefanoprea.com/fragrance-cgi-animation",
+      "status": "Creator text checked; independent CGI study, NOT commissioned campaign; film NOT inspected",
+      "idea": "Wet shadows and stone",
+      "cached_clip_ids": [],
+      "id": "M19",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "title": "Tom Ford — Grey Vetiver archive study",
+      "creator": "Stefan Oprea",
+      "source_url": "https://www.stefanoprea.com/fragrance-cgi-animation",
+      "status": "Creator text checked; independent CGI study, NOT commissioned campaign; film NOT inspected",
+      "idea": "Dry grass, concrete and product movement",
+      "cached_clip_ids": [],
+      "id": "M20",
+      "checked_on": "2026-09-27",
+      "rights": "Inspiration/research only; republishing and model-input permission not established"
+    },
+    {
+      "id": "motion-r2-estee-worlds",
+      "title": "Estée Lauder · landscapes into scent worlds",
+      "creator": "Builders Club / Estée Lauder",
+      "source_url": "https://builders-club.com/projects/estee-lauder-scents",
+      "category": "World-building / environment reveal",
+      "inspection_status": "six_timestamped_frames_inspected",
+      "reviewed_timestamps_seconds": [
+        1.23,
+        8.22,
+        16.43,
+        24.65,
+        32.87,
+        39.03
+      ],
+      "permitted_use": "Reference viewing only; no republishing or model-input license established.",
+      "feedback_basis": "Round 2: four current motion Likes and six current new passes; reasons not supplied. Hypothesis only.",
+      "local_recommendation_id": "motion-r2-estee-worlds"
+    },
+    {
+      "id": "motion-r2-bulgari-original",
+      "title": "Bulgari Le Gemme · original multi-world film",
+      "creator": "Builders Club / Bulgari",
+      "source_url": "https://builders-club.com/projects/bvlgari-perfume",
+      "category": "Dramatic product worlds",
+      "inspection_status": "six_timestamped_frames_inspected",
+      "reviewed_timestamps_seconds": [
+        1.8,
+        12.01,
+        24.02,
+        36.03,
+        48.04,
+        57.05
+      ],
+      "permitted_use": "Reference viewing only; no republishing or model-input license established.",
+      "feedback_basis": "Round 2: four current motion Likes and six current new passes; reasons not supplied. Hypothesis only.",
+      "local_recommendation_id": "motion-r2-bulgari-original"
+    },
+    {
+      "id": "motion-r2-chanel-1",
+      "title": "Chanel Gabrielle · bottle inside a floral world",
+      "creator": "Builders Club / Chanel",
+      "source_url": "https://builders-club.com/projects/chanel-gabrielle",
+      "category": "Floral world / contrast test",
+      "inspection_status": "six_timestamped_frames_inspected",
+      "reviewed_timestamps_seconds": [
+        0.44,
+        2.92,
+        5.85,
+        8.77,
+        11.69,
+        13.88
+      ],
+      "permitted_use": "Reference viewing only; no republishing or model-input license established.",
+      "feedback_basis": "Round 2: four current motion Likes and six current new passes; reasons not supplied. Hypothesis only.",
+      "local_recommendation_id": "motion-r2-chanel-1"
+    },
+    {
+      "id": "motion-r3-kenzo-water",
+      "title": "Kenzo L’Eau · water movement, clear bottle",
+      "creator": "Marianne Paris / Kenzo",
+      "source_url": "https://marianne.paris/project/kenzo-parfums/",
+      "category": "Water/environment action",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "01a650f625a9da12da82db39f03dfa0d15e54ae9c20e39247082fef1714ebdcb"
+    },
+    {
+      "id": "motion-r3-kenzo-powder",
+      "title": "Kenzo Flower · powder moves, bottle stays clear",
+      "creator": "Marianne Paris / Kenzo",
+      "source_url": "https://marianne.paris/project/kenzo-parfums/",
+      "category": "Product with moving atmosphere",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "ad5754f2434fd26798fe0619e5bd8db3857dfefef692ec1e4ecaa1e2285412b7"
+    },
+    {
+      "id": "motion-r3-lavande",
+      "title": "Sillage concept · person to product (AI study)",
+      "creator": "Paul Stanley — self-directed AI concept",
+      "source_url": "https://www.paulstanley.dev/studio/eclat-de-lavande-campaign",
+      "category": "Human-led showcase / AI comparison",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "f00a0f994b7f03c0b937ac17b4401d05535b6beea148d606dc348d31b056e930"
+    },
+    {
+      "id": "motion-r4-patchouli",
+      "title": "Réminiscence · material becomes a reveal",
+      "creator": "Pimpé Studio / Réminiscence",
+      "source_url": "https://pimpestudio.fr/en/le-patchouli/",
+      "category": "Material transformation",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "a42e319a0c5aa4ba9f3d5c07cf391964b9a9d0b02e1b3e8ecc4862b11bcca025"
+    },
+    {
+      "id": "motion-r4-sauvage-2",
+      "title": "Dior Sauvage · a landscape inside an eye",
+      "creator": "Detroit / Ojaï — hybrid AI/CGI portfolio",
+      "source_url": "https://www.detroit.paris/projects/dior-sauvage",
+      "category": "Optical world reveal",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "a962c20583101d3c9a750247f3dae9743c67fd1093e13322abb8e15ce6d67851"
+    },
+    {
+      "id": "motion-r4-sauvage-3",
+      "title": "Dior Sauvage · a shadow tells the story",
+      "creator": "Detroit / Ojaï — hybrid AI/CGI portfolio",
+      "source_url": "https://www.detroit.paris/projects/dior-sauvage",
+      "category": "Environmental shadow narrative",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "26d40815da1e4382229750a6ffecf0cec3f7799f40718b344759aa00eef7c40e"
+    },
+    {
+      "id": "motion-r4-dior-xmas",
+      "title": "Dior J’adore · product theatre above Paris",
+      "creator": "Detroit / Charlie Faye Mather — hybrid AI/CGI portfolio",
+      "source_url": "https://www.detroit.paris/projects/diorxmas",
+      "category": "Product choreography",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "52e5a9d40dd2e01af43f1f068565d5f3973220a3b46738ba9cdcf3f1425d0b3f"
+    },
+    {
+      "id": "motion-r5-herrera",
+      "title": "Carolina Herrera · a surreal desert journey",
+      "creator": "LaCrapule Studio / Carolina Herrera",
+      "source_url": "https://www.lacrapulestudio.com/projects/carolina-herrera",
+      "category": "Surreal world journey",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "be1d427949cd892c2ef4077373bce3c1d113c68c59c0abfce30566b95a582c73"
+    },
+    {
+      "id": "motion-r5-amouage",
+      "title": "Amouage Overture · the bottle takes the stage",
+      "creator": "Wildvertising / Amouage",
+      "source_url": "https://wildvertising.com/static/amouage-overture/",
+      "category": "Product as performer",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "9f625d7d3ff14981a4e7ded08cb005c90838e0f091446280f0591d6ff19c8cf5"
+    },
+    {
+      "id": "motion-r5-dior-lab",
+      "title": "Dior Collection Privée · reveal through light",
+      "creator": "Zone Studio / Dior research film",
+      "source_url": "https://www.zone-studio.fr/works/collection-privee",
+      "category": "Light-driven reveal",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "fc5bf47fef41891cb31654c0a5dd94310d175bb38ecaec71a04a50081f8312cb"
+    },
+    {
+      "id": "motion-r5-annasui",
+      "title": "Anna Sui · a journey through illustrated layers",
+      "creator": "SWELL / Anna Sui",
+      "source_url": "https://swellny.com/work/mesmerizing-loops-anna-sui",
+      "category": "Illustrated world passage",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "557d25db0696efba5a9cf3b03b0e321b1f152b3cd7d316d60fde512e8f830919"
+    },
+    {
+      "id": "motion-r5-sospiro",
+      "title": "Sospiro Il Padrino · a story crosses into reality",
+      "creator": "Innovex / Sospiro",
+      "source_url": "https://innovexagency.com/work/sospiro",
+      "category": "Story within a story",
+      "inspection_status": "segment_assessed_ordered_stills",
+      "permitted_use": "Local inspiration review only; no republishing or model-input permission established.",
+      "source_sha256": "bae6752970c121a24058b0a2307e4eb3858632a172a0afbce65e34444813c0d6"
+    }
+  ],
+  "review_method": "docs/video-review-method.md",
+  "method_version": 2,
+  "legacy_evidence_status": "Sparse-frame records are visual screening only. No automatic temporal upgrade. See separate timestamped assessments."
+}

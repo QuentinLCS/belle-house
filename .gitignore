@@ -10,7 +10,12 @@ data/review-queue.md
 data/drive-inventory.json
 data/state/
 data/references/
+data/evidence/
 assets/
 outputs/
 references/belle-house/
 references/media/
+# Scratch scripts/renders, raw workbook snapshots and third-party research media stay local.
+tmp/
+data/snapshots/
+references/lighting-*/

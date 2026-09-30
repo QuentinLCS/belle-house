@@ -1,0 +1,480 @@
+{
+  "revision": "2026-09-29-feedback-r38",
+  "scope_note": "Current reusable feedback supplements existing project contracts; absence here does not cancel an earlier applicable rule.",
+  "rules": [
+    {
+      "id": "image-context-studio-campaign",
+      "medium": "image",
+      "applies_to": [
+        "hero"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "evidence": "I want images to look like studio photos, not taken from my apartment ... context studio",
+      "rule": "Create a professionally art-directed studio contextual world. Use scent-appropriate materials, controlled light and believable physical interaction. Avoid casual apartment settings, generic bottle-on-table displays and the rejected hand/lap concepts.",
+      "status": "superseded",
+      "kind": "explicit preference",
+      "superseded_by": "image-context-perfume-world"
+    },
+    {
+      "id": "image-label-facing-not-upright",
+      "medium": "image",
+      "applies_to": [
+        "hero",
+        "studio"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "evidence": "the bottle doesn't need to always be straight ... the label has to stay clear and readable, facing even if not straight",
+      "rule": "Bottle rotation or leaning is allowed, including hero. Keep its label camera-facing, focused, unobstructed and readable, with faithful evidenced geometry. Crop centering is separate from bottle orientation. Snow is an example, not a mandatory setting or scent fact.",
+      "supersedes": "upright-only hero rule",
+      "status": "superseded",
+      "kind": "explicit preference",
+      "superseded_by": "2026-09-28-feedback-r19"
+    },
+    {
+      "id": "image-distinct-roles-shared-palette",
+      "medium": "image",
+      "applies_to": [
+        "hero",
+        "studio",
+        "notes"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Hero establishes context and mood; second image arranges verified scent elements; third lists complete sourced notes. Keep one coherent palette and lighting family within the perfume set without duplicating the hero and studio composition.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "image-context-perfume-world",
+      "medium": "image",
+      "applies_to": [
+        "hero"
+      ],
+      "source": "Quentin chat, 28 September 2026, retracting studio-only requirement",
+      "evidence": "I was wrong about the studio context ... I really want them in a context, nature, or whatever",
+      "rule": "Use a fitting natural, architectural, atmospheric or constructed setting. Studio is optional; context and photographic quality matter. Preserve distinct hero/studio roles and shared palette. Latest Dior wood/sunlight direction is liked; do not turn it into an all-perfume scene or final approval.",
+      "supersedes": "image-context-studio-campaign",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "image-context-recognizable-after-crop",
+      "medium": "image",
+      "applies_to": [
+        "hero"
+      ],
+      "source": "Quentin chat, 28 September 2026: context not understood",
+      "rule": "A material backdrop alone is insufficient context. Make the place or situation recognizable through a small number of clear environmental anchors, visible in the primary portrait crop as well as the wide master. Leave enough setting around/above the bottle. Assess recognition at thumbnail size; avoid arbitrary scenery clutter.",
+      "status": "active",
+      "kind": "explicit complaint with scoped operational interpretation"
+    },
+    {
+      "id": "image-photographic-realism-over-scenery",
+      "medium": "image",
+      "applies_to": [
+        "hero",
+        "studio"
+      ],
+      "source": "Quentin chat, 28 September 2026: both latest Dior woodland and Givenchy theatre images look AI",
+      "rule": "Do not solve context clarity by adding dense scenery or extreme material detail. Ground new scenes in visually inspected real photography, restrained optical detail, believable scale/contact/reflections and coherent natural lighting. Reject plastic product integration, excessive bark/cloth microtexture, uniform golden glow and smeared detail. Evaluate at native size and thumbnail.",
+      "status": "active",
+      "kind": "user rejection with explicit assistant diagnosis; not a ban on nature or warm light",
+      "rejected_attempts": [
+        "2026-09-28-morning/context-hero-r5",
+        "2026-09-28-midday/context-hero-r5"
+      ]
+    },
+    {
+      "id": "shared-living-drive-reference-library",
+      "medium": "shared",
+      "applies_to": [
+        "reference_research",
+        "briefs"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Check Belle House-Graphic References during daily preflight and before new briefs. Detect new/changed media, inspect before use, keep image/video learning separate and bind chosen source revisions in future generation plans. New files are inspiration, not automatic votes or rigid style mandates.",
+      "status": "active",
+      "kind": "explicit workflow preference"
+    },
+    {
+      "id": "celebrity-quality-and-perfume-fit",
+      "medium": "image",
+      "applies_to": [
+        "celebrity",
+        "portrait_selection"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "evidence": "not only ... good quality ... picture that matches the vibe ... previous one ... better match",
+      "rule": "Native quality and crop coverage remain mandatory. Among passing originals, prioritize perfume-specific mood, expression, styling, lighting, palette and composition; do not pick purely by resolution. Compare with the current hero/studio before composing. The earlier low-resolution Pierre Niney photo is a mood benchmark, not a deliverable.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "image-scent-sensory-descriptions",
+      "medium": "image",
+      "applies_to": [
+        "notes"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Scent cards include concise Vietnamese sensory descriptors beside the complete sourced note list, plus a short exact-perfume character summary. Prefer official brand copy; generic accord explanations need identified references and must not be presented as brand-confirmed formula, intensity or prominence. Retain left alignment, transparent cutouts, matching palette, no footer and all five responsive formats.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "image-distinct-notes-photo-and-collage",
+      "medium": "image",
+      "applies_to": [
+        "notes",
+        "extra",
+        "exports"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Generate a separate third photograph for each scent card, matching the scent studio palette and lighting but with a distinct composition. Never reuse hero/studio pixels as its photograph. Export that clean branded third photograph separately in all supported formats. Supply 2:1 collage-wide for the wide top slot and 1:1 square for bottom slots; retain other formats, full-frame crops and complete reflowed text. Arrange narrow/wide sources as needed; never cut the bottle or pad to force a crop. Latest clarification: one landscape master for the third photograph serves all standalone formats AND the card photo panels through scripts. No AI-generated version per format. Plan bottle scale and margins for all required crops before generation; hold an incompatible source rather than automatically generating format variants.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "shared-deliverable-readable-filenames",
+      "medium": "shared",
+      "applies_to": [
+        "delivery"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Use stable human-readable role plus format names: 01-context, 02-scent-studio, 03-scent-photo, 04-scent-list, 05-celebrity, 06-video plus square/feed/feed-4x5/story/landscape/collage-wide and extension. Keep exact hashes in receipts rather than filenames. Migrate existing delivery names only with verified file identity and collision checks.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "notes-fixed-row-spacing",
+      "medium": "image",
+      "applies_to": [
+        "notes"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Fixed per-format row spacing, icon/text slots and section gaps. Never justify sparse notes over the available height; blank trailing space is fine. Verify all disclosed exact-variant notes; do not pad the list.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "boost-video-allocation-audit",
+      "medium": "video",
+      "applies_to": [
+        "intake",
+        "video"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Audit actual Boost flags before choosing daily video. Never silently let an old nonboosted pilot occupy a boosted priority slot. Record explained deferrals; unresolved selection is incomplete. Explicit requested bestseller feature uses a genuine multibeat 10–30s concept within budget. Current Sauvage request authorizes one additional Monday feature, not a universal second daily video.",
+      "status": "active",
+      "kind": "explicit instruction"
+    },
+    {
+      "id": "video-ending-separate-variant-subtitle",
+      "medium": "video",
+      "applies_to": [
+        "scripted_identity_ending"
+      ],
+      "source": "Quentin chat 28 September 2026",
+      "rule": "Separate the verified perfume family name from its variant subtitle. Main name centered; variant directly underneath, close and smaller. Brand above, monochrome Belle House logo below unchanged. Example SAUVAGE / EAU FORTE. Do not split names heuristically or repeat the subtitle in the main title.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "video-automatic-release-advisories",
+      "medium": "video",
+      "status": "active",
+      "kind": "implementation of explicit automatic-delivery request",
+      "source": "Quentin chat 28 September 2026",
+      "evidence": "Why hasn't the video been posted automatically? It should be as part of the automatic script.",
+      "rule": "Automatic release after exact-file technical and actual visual checks; explicitly disclose unavailable listening/real-time perception as advisories. Never manufacture these checks or release known defects. See video_qa_policy and docs/desktop-delivery.md."
+    },
+    {
+      "id": "scent-card-all-photo-pairings",
+      "medium": "image",
+      "applies_to": [
+        "notes"
+      ],
+      "status": "active",
+      "kind": "explicit preference",
+      "source": "Quentin chat 28 September 2026",
+      "rule": "Deliver every scent card in all supported formats paired separately with each current perfume photograph: context hero, scent studio, distinct third photograph. Script reflow from clean existing masters; no extra image generation. Keep complete verified notes, descriptors and fixed spacing. Distinct third photo remains produced and delivered standalone; exclusive use of it within scent cards is superseded. Separate filenames/slots preserve all alternatives without overwriting the default card."
+    },
+    {
+      "id": "video-shot-specific-product-presence",
+      "medium": "video",
+      "applies_to": [
+        "short",
+        "feature",
+        "motion_briefs",
+        "prompts",
+        "visual_qa"
+      ],
+      "status": "active",
+      "kind": "explicit future-production correction",
+      "source": "Quentin chat, 28 September 2026",
+      "evidence": "We do not need to see the perfume in all frames; cap-like object in the opening water scene should not be there. Do not regenerate current Dior video.",
+      "rule": "Plan product presence per shot: absent, reveal or visible. Establishing/context shots may contain no perfume, cap, atomizer, packaging, bottle silhouette, product-shaped reflection or partial product reminder. Remove bottle-shaped foreshadowing from such shots. Apply bottle fidelity and label instructions only where the product is intentionally visible. Reveal at the scripted moment, retain a clear product payoff and shared identity ending, and inspect product-free shots plus transitions for unintended product fragments. Applies to short and long videos without forcing either to start product-free. Current delivered Dior video is retained at user request; no regeneration, spending or retroactive approval changes."
+    },
+    {
+      "id": "shared-bottle-material-optics",
+      "medium": "shared",
+      "applies_to": [
+        "bottle_reference_research",
+        "image_generation",
+        "video_generation",
+        "visual_qa"
+      ],
+      "status": "active",
+      "kind": "explicit future-production correction",
+      "source": "Quentin chat, 28 September 2026",
+      "evidence": "Givenchy Gentleman glass base should show the coloured setting behind it rather than staying white; seek more references to understand transparency, tint, refraction and reflective materials.",
+      "rule": "Before future generation, research and document optical behaviour per visible product region from the exact presentation. Seek complementary original views against coloured/dark backgrounds, backlight and close-ups in addition to neutral packshots. Distinguish transparent/tinted/translucent/frosted glass, liquid, painted/coated opaque areas and reflective metal; do not infer opacity or fixed white colour from white-backdrop photography. Preserve scene-dependent transmission/refraction, reflections, edge thickness, tint and opaque labels. Bind a source-backed material assessment and inspected reference IDs/hashes to new briefs/plans; unresolved observations stay unknown and need targeted research or a supported composition. Review all outputs and product-visible video frames for white matte contamination, incorrect opacity and temporally frozen optics. This is future guidance, not verified new product research or a request to regenerate delivered work."
+    },
+    {
+      "id": "image-scent-category-library-and-roundups",
+      "medium": "image",
+      "status": "active",
+      "kind": "explicit workflow addition",
+      "source": "Quentin chat and IMG_369D28FE8FD9-1.jpeg, 28 September 2026",
+      "applies_to": [
+        "intake",
+        "cutout",
+        "category_roundup"
+      ],
+      "rule": "Source-backed multi-category perfume classification; QA-passed transparent bottle library; weekly exactly-eight-product moodboard with four central scene photographs and a coloured theme-title band with persisted least-used-first random ties and total appearance counts across categories. Reflow same bottles in all six formats, exact brand/name/optional muted-colour subtitle and Belle House logo. Count complete released sets once, not crops or revisions. No invented category, white-matte glass or quota padding; retain supervised hold and release controls.",
+      "updated_by": "2026-09-28-feedback-r17",
+      "superseded_detail": "Earlier 4–6 count is historical only"
+    },
+    {
+      "id": "eight-perfume-category-moodboard",
+      "medium": "image",
+      "applies_to": [
+        "category_roundups"
+      ],
+      "status": "active",
+      "source": "Quentin chat and Instagram examples, 28 September 2026",
+      "rule": "Exactly eight perfumes around four central mood photographs, square primary, theme title on coloured band above; all established derivatives scripted. At least 50 researched category themes; compare only visible source-level metrics. Isolated demo for every category; no fake memberships, QA or uploads."
+    },
+    {
+      "id": "category-fixed-grid-alignment",
+      "medium": "image",
+      "applies_to": [
+        "category_roundups"
+      ],
+      "status": "active",
+      "source": "Quentin test-layout correction, 28 September 2026",
+      "rule": "All eight bottle positions use a fixed three-column/three-row ring: the middle row uses the same left/right column centres as the upper/lower rows. Align the actual alpha-trimmed bottle bottoms to a shared baseline per row, regardless of shape, subtitle or text length. Reserve shared name/brand line slots within each row; never reposition a bottle to fit its labels. Validate these baselines and centres in rendering and delivery receipts."
+    },
+    {
+      "id": "image-coherent-palette-varied-pose-crop-core",
+      "medium": "image",
+      "applies_to": [
+        "all_perfume_photo_sets",
+        "brief",
+        "generation",
+        "set_qa"
+      ],
+      "status": "active",
+      "source": "Quentin chat and five supplied Belle House collages, 28 September 2026",
+      "rule": "For every perfume photo set, bind one shared palette (dominant hues, neutrals, accents and light character) before generation and judge all three photos together. Vary recognizable scent-appropriate context, camera viewpoint, bottle pose and scale: at most one standing-upright shot in the three-photo set, normally one or two deliberate label-facing product views. Other views may be oblique, overhead, lying down or supported/suspended when plausible, using evidenced product geometry. This supersedes universal camera-facing-label instructions, not fidelity: visible lettering cannot be invented, and one clear identity view remains. Context can be playful and imaginative (bag, botanical basket, water, snow, ice, suspended scene) when justified by this exact perfume; these are possibilities, not mandatory props or scent facts. Richer scent studio and distinct third photo share the palette without repeating the composition. Generate fresh landscape masters from original references. Use the script-generated crop guide as a separate non-rendering planning reference: whole bottle and a compact cluster of identifying scene/ingredient cues inside the intersection of all crops. Extend authentic scenery to the edges; no bars, stretched content or blank side panels. Inspect all six actual crops: a guide is not proof. Small peripheral props may trim; complete scent labels reflow separately."
+    },
+    {
+      "id": "image-context-diversity-living-references",
+      "medium": "image",
+      "status": "active",
+      "applies_to": [
+        "brief",
+        "batch_planning",
+        "image_generation"
+      ],
+      "source": "Quentin chat correction after r19 previews",
+      "rule": "Do not replace the old tabletop formula with a basket/bag formula. Before each batch, inspect the living shared Drive reference inventory (complete pagination and descendants; reuse unchanged inspected media) and accessible original photography portfolios when useful. Propose scent-appropriate original situations, compare against recent context families, and deliberately vary hero settings across a day and across recent production. Keep a local context ledger and short reason for selecting or intentionally repeating a context; user praise for a draft is not a mandate to reuse its container. Inspiration is a starting point, not a rigid template or product fact. Preserve set palette, different poses, authentic materials and the compact crop-safe visual core."
+    },
+    {
+      "id": "category-square-scale-flat-delivery",
+      "medium": "image",
+      "status": "active",
+      "applies_to": [
+        "category_collections",
+        "category_examples",
+        "category_delivery"
+      ],
+      "source": "Quentin chat 28 September 2026",
+      "rule": "Eight-perfume theme collections are square only. Fixed outward-spaced column axes, shared bottle height and shared width cap, aligned row bottoms, no position-dependent sizing. Flat Theme Collections folder beside 2026 and Celebrities; explicit labelled demos only in examples. Ordinary perfume format families are unchanged."
+    },
+    {
+      "id": "flat-reusable-bottle-library",
+      "medium": "image",
+      "status": "active",
+      "applies_to": [
+        "product_intake",
+        "category_collections",
+        "category_delivery"
+      ],
+      "source": "Quentin chat 28 September 2026",
+      "rule": "Every produced exact perfume presentation needs an inspected transparent PNG in the flat Perfume Bottles sibling folder. Inventory Drive before preparing or selecting; reuse stable IDs and replace revised bytes, no per-category copies. Track all covered production jobs, source-bound membership, least-used-first selection and persisted weekly plans. Square theme posts need eight distinct suitable products; no quota padding."
+    },
+    {
+      "id": "category-mobile-typography-and-headline",
+      "medium": "image",
+      "status": "active",
+      "applies_to": [
+        "category_collections",
+        "category_examples"
+      ],
+      "source": "Quentin chat 28 September 2026",
+      "rule": "Theme collections use larger mobile-readable typography: on the 1440 px square, perfume names 30 px bold, brands 25 px, variants 22 px, top heading 42 px and central theme up to 38 px. Keep the top question separate from the central coloured theme band. This is an explicit theme-collection exception to the general no-engagement-question rule. Maintain fixed column axes and shared row baselines; bottle target height is 15% with the existing shared 20.5% width cap to reserve label space. Long labels wrap within their column, never shift bottles. Inspect mobile previews; no AI call for layout changes."
+    },
+    {
+      "id": "category-shared-question-series",
+      "medium": "image",
+      "status": "active",
+      "applies_to": [
+        "category_collections",
+        "category_examples",
+        "category_planning"
+      ],
+      "source": "Quentin chat 28 September 2026",
+      "rule": "Treat theme collections as an editorial series: one shared top question can support several central theme titles and several distinct compositions for the same theme/category. Fire Angel, Storm Angel and Mist Angel illustrate sibling answers to the same question. A repeated question is intentional, not a duplicate-post key; there is no one-title or one-image lifetime limit per question/category. Vary supported perfume selections, mood imagery and palette while retaining the eight-perfume square, central four-image mood block, aligned grid, mobile typography and Belle House logo. Preserve least-used-first exposure across the library and avoid duplicate actual compositions. This records the future series direction; the existing one-plan-per-week cadence and delivery timing are unchanged, and no automatic multi-slide batch capability is claimed."
+    },
+    {
+      "id": "theme-collection-question-folders",
+      "medium": "image",
+      "applies_to": [
+        "category_collections",
+        "category_delivery"
+      ],
+      "status": "active",
+      "kind": "explicit preference",
+      "source": "Quentin chat 28 September 2026",
+      "rule": "Deliver real eight-perfume squares in Theme Collections / exact top question. Multiple themes and distinct compositions share one question folder. Examples remain separate. Perfume Bottles stays flat. Historical schedule coverage must be checked explicitly, not inferred from the number of demo layouts."
+    },
+    {
+      "id": "collection-visible-gradient-and-rich-art",
+      "medium": "image",
+      "applies_to": [
+        "theme_collection"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "status": "active",
+      "kind": "explicit preference",
+      "rule": "Use a visibly continuous theme gradient, not flat colour or a barely visible wash. Cormorant Garamond substitutes Giveny only for question/theme/perfume names. Initial interface sign icons rejected; find richer coherent illustrations or 3D artwork before sharing sign examples. Global cadence stays one collection per week across all families."
+    },
+    {
+      "id": "authentic-brand-logos-shared-library",
+      "medium": "shared",
+      "applies_to": [
+        "video_ending",
+        "scent_card",
+        "celebrity_card",
+        "theme_collection"
+      ],
+      "source": "Quentin chat, 28 September 2026",
+      "status": "active",
+      "kind": "explicit preference",
+      "rule": "Use authentic transparent perfume brand logos instead of scripted standalone brand names. Resolve/reuse canonical brand library first, upload black/white variants once to flat Brand Logos library. Keep product name/variant and Belle House distinct; no AI logo generation. Scope excludes text actually printed on product and metadata."
+    },
+    {
+      "id": "brand-logo-optical-size-and-theme-contrast",
+      "medium": "shared",
+      "applies_to": [
+        "brand_logo_placement",
+        "theme_collection"
+      ],
+      "status": "active",
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Balance apparent logo size across brands, preserve proportions, reserve readable logo rows. Central collection theme band must contrast clearly with the gradient; use deep theme colour and white title. Check actual layouts, not only shared box dimensions."
+    },
+    {
+      "id": "original-sign-and-element-artwork",
+      "medium": "image",
+      "applies_to": [
+        "theme_collection"
+      ],
+      "status": "active",
+      "source": "Quentin chat, 28 September 2026",
+      "rule": "Original cohesive dimensional artwork for Chinese/Vietnamese zodiac, Western zodiac and five elements. Supersedes photographs and interface icons. Source references do not become copyright-free by regeneration; use public-domain research or high-level concepts, original compositions, source/prompt/hash evidence. Reuse cached art after actual visual review."
+    },
+    {
+      "id": "distinct-five-element-art-and-title",
+      "medium": "image",
+      "applies_to": [
+        "theme_collection"
+      ],
+      "status": "active",
+      "source": "Quentin chat and supplied title screenshot, 28 September 2026",
+      "rule": "Five elements use independent recognizable artwork and palettes: silver metal, green living wood, blue water, red-orange fire, ochre earth. Supersedes the shared jade/gold style for elements only. Exact headline: Mùi hương nào phù hợp với bản mệnh của bạn? Theme titles KIM, MỘC, THỦY, HỎA, THỔ. Preserve shared square layout and visible gradients."
+    },
+    {
+      "id": "all-sheet-element-collections",
+      "medium": "image",
+      "applies_to": [
+        "category_roundups",
+        "bottle_library",
+        "brand_logos"
+      ],
+      "source": "Quentin chat 29 September 2026",
+      "status": "active",
+      "kind": "explicit preference",
+      "rule": "Full Posting Schedule candidate population, independent of current cutout availability; all resolved bottle and deduplicated brand assets; five real eight-perfume square element layouts as explicit one-time batch. Larger question62px, minimum32px grid gaps, Metal neutral gray. Normalweeklyglobalquota retained."
+    },
+    {
+      "id": "six-perfume-split-layout",
+      "medium": "image",
+      "applies_to": [
+        "category_roundups"
+      ],
+      "source": "Quentin chat29September2026; latest correction six bottles for this alternative",
+      "status": "active",
+      "rule": "Add coexisting square layout with left artwork and exactly six perfume rows right. Question above; theme title at artwork bottom on continuous contrast gradient. Existing8-bottle ring retained. Initialoutputs are examples; no secondproductionquota. Use 32px antialiased rounded corners on the left artwork and its gradient on the 1440px canvas."
+    },
+    {
+      "id": "six-perfume-default-production",
+      "scope": "theme_collections",
+      "status": "active",
+      "rule": "Default real theme collections to six-perfume rounded artwork-left / list-right layout. Retain original eight-bottle renderer explicitly. Replace only existing real collections in place; all examples unchanged. Preserve original release and exposure history, source matching and weekly quota.",
+      "source": "Quentin chat 29 September: adopt this layout as default; replace already produced; keep first script; do not update examples."
+    },
+    {
+      "id": "video-structured-framing-and-timing",
+      "medium": "video",
+      "status": "active",
+      "source": "Quentin chat 29 September 2026",
+      "rule": "Structured contiguous shot plan, conservative whole-bottle central40%-height framing and minimum0.8s product payoff before scripted ending. Compare actual timing and all four crops; no automatic paid retry."
+    },
+    {
+      "id": "video-readable-payoff-flexible-short",
+      "medium": "video",
+      "status": "active",
+      "kind": "explicit preference",
+      "source": "Quentin chat 29 September 2026",
+      "rule": "## Readable product payoff and flexible shorts — latest 29 September 2026\n\nShort videos finish between 4 and 8 seconds inclusive, including the scripted identity ending; choose duration for the concept, not a mandatory eight seconds. This supersedes all historical under-five-second rules. Preserve the existing outro design, spacing and 2.4-second duration. Plan backwards from its dissolve: the final live-action shot must show the authentic front label clearly, unobstructed and facing the camera, with the camera settled and no orbit/rotation/zoom or focus drift, for at least 1.5 continuous seconds BEFORE the outro starts. A visible bottle side/back is not a valid product payoff. Reveal early and continue the label-facing pose through the generated tail.\n\nUse video-shot-contract-r2 with explicit label_facing_camera and camera_settled booleans on the payoff shot; validate before spending. Current native short requests can be 4–7 seconds plus the existing 0.8-second scripted extension (4.8–7.8 seconds). Cost reservations scale with generated duration, not final exports. Inspect dense native frames and all four exports across the hold and dissolve; record observed front-label timing. Failed readability blocks new acceptance, even when timing/decoding pass. No automatic paid retries. Quentin explicitly requests one replacement of Friday Prada after rejecting its uncompleted front-label reveal. Preserve old prompts/assets as rejected history.\n\n"
+    },
+    {
+      "id": "video-flowing-readable-final-second",
+      "medium": "video",
+      "status": "active",
+      "kind": "explicit preference",
+      "source": "Quentin clarification 29 September2026",
+      "rule": "## Flowing readable payoff — latest clarification 29 September 2026\nThe label must be clear, facing the viewer enough to read, sharp and unobstructed during the final approximately one second of live action before the scripted outro. The camera and scene may keep moving smoothly; do not impose a static camera, frozen bottle or1.5-second stop. Avoid turns, motion blur, focus shifts or occlusion that destroy readability. Shorts stay4–8 seconds total, normally as concise as the concept allows. Preserve existing outro style, spacing and duration. This supersedes the camera_settled and1.5-second minimum from the immediately preceding interpretation. Validate one continuous readable final second in actual frames, not merely a visible bottle.\n\n"
+    },
+    {
+      "id": "lighting-diversity-and-photographic-realism",
+      "medium": "image",
+      "applies_to": [
+        "hero",
+        "studio",
+        "extra"
+      ],
+      "source": "Quentin chat 29 September 2026, Coco Noir reference and lighting clarification",
+      "rule": "## Lighting diversity and photographic realism — 29 September 2026\n\nChoose lighting deliberately per scene and perfume. Shared palette does not mean identical illumination. Read `docs/lighting-library.md` before a new brief. Record key direction, source size/hardness, fill/shadow depth, colour temperature or gels, reflection behaviour, atmosphere and label visibility for each photo. Compare recent sets; do not default to golden backlight, diagonal rays, glitter, silk or identical rim lights. A matched set may mix hard raking light, broad soft light and overhead light while retaining its palette. Repetition may be intentional, but needs a reason.\n\nVisible airborne shafts need plausible scattering (subtle haze, mist or dust) and a directional source; projected stripes on a surface and stripbox reflections need no smoke. Haze is optional and must not veil labels or turn every context into a fog scene. Dark, backlit, moonlight-inspired, mixed-colour and multi-source setups are allowed when physically coherent and suitable for the perfume. Opaque bottles do not glow through; clear glass may transmit its surroundings. Preserve authentic colour and readable product identity under creative lighting.\n\nReview realism in actual masters and crops: coherent shadow directions and contact, believable scale, light falloff and reflections, botanical/material irregularity, perspective and restrained depth of field. Avoid repeating ornamental gardens, giant plants, uniformly sharp distant scenery, painted blur, HDR halos and luminous outlines on every edge. Naming an expensive camera/lens is not proof of realism. Save a per-scene diagnosis and fix the concrete cause. Use original product evidence for fresh generation rather than repeatedly editing generated output. The supplied Coco Noir reference informs lighting, not a mandatory rock setting for other perfumes.\n\nCurrent Prada video is retained. Future camera/scene motion may continue smoothly through the final readable second; a static shot is one creative option, never a requirement. Preserve the existing outro.\n\n",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "lighting-neon-hidden-sources-tinted-transmission",
+      "medium": "image_and_video",
+      "source": "Quentin 29 September 2026 follow-up",
+      "status": "active",
+      "rule": "Consider coloured neon, hidden sources behind scenery, multiple uneven coloured sources and bottle-shadow compositions; use source-backed materials to distinguish coloured glass/liquid transmission from opaque shadows and external coloured reflections. No uniform painted shadow or mandatory neon."
+    }
+  ]
+}

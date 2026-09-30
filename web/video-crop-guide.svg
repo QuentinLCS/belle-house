@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-labelledby="title desc">
+<title id="title">Portrait-first video and safe crops</title><desc id="desc">The full portrait master is the story. A central feed crop removes some top and bottom. Square is conditional; landscape may lose essential bottle content.</desc>
+<rect width="640" height="400" rx="16" fill="#f5f3ee"/>
+<rect x="35" y="30" width="180" height="320" rx="3" fill="#e2ded4" stroke="#326949" stroke-width="2"/>
+<rect x="35" y="70" width="180" height="240" fill="#719981" fill-opacity=".18" stroke="#326949" stroke-width="2" stroke-dasharray="5 4"/>
+<rect x="35" y="100" width="180" height="180" fill="#8b6eae" fill-opacity=".10" stroke="#79539a" stroke-dasharray="5 4"/>
+<rect x="103" y="128" width="44" height="127" rx="7" fill="#d5b573" stroke="#78684a"/><rect x="107" y="111" width="36" height="25" rx="3" fill="#302f2a"/><rect x="107" y="170" width="36" height="34" fill="#fffdf6"/>
+<g font-family="sans-serif" fill="#343c32"><text x="250" y="65" font-size="22">9:16 portrait master</text><text x="250" y="98" font-size="16">Story uses the complete frame</text><text x="250" y="146" font-size="16">3:4 feed · trim top and bottom</text><text x="250" y="178" font-size="16">1:1 square · only when safe</text><text x="250" y="228" font-size="14">Keep the bottle prominent.</text><text x="250" y="252" font-size="14">Check action across every crop.</text><text x="250" y="296" font-size="14">No padding. No upscaling.</text><text x="250" y="320" font-size="14">Sound in every finished video.</text><text x="35" y="378" font-size="12">Illustration only — actual reviewed content bounds decide which crops are usable.</text></g></svg>

@@ -2,10 +2,11 @@ import io
 import os
 import sys
 import tempfile
+import ssl
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from byteplus import load_key, check_connection, SetupError, NoRedirect
 
@@ -35,3 +36,12 @@ class BytePlusTests(unittest.TestCase):
         self.assertNotIn('secret',str(e.exception));self.assertIn('403',str(e.exception))
     def test_credentials_cannot_follow_redirect(self):
         self.assertIsNone(NoRedirect().redirect_request(None,None,302,'',{},'https://elsewhere.example'))
+    def test_certificate_failure_is_actionable_without_exposing_provider_error(self):
+        class Fake:
+            def open(self, req, timeout):
+                raise URLError(ssl.SSLCertVerificationError('secret-in-error'))
+        with self.assertRaises(SetupError) as e:
+            check_connection('secret', Fake())
+        self.assertIn('project runtime', str(e.exception))
+        self.assertIn('Never disable verification', str(e.exception))
+        self.assertNotIn('secret', str(e.exception))

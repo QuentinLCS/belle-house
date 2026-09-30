@@ -1,0 +1,74 @@
+{
+  "revision": "2026-09-29-collage-left-r4",
+  "profiles": {
+    "square": {
+      "ratio": "1:1",
+      "size": [
+        1440,
+        1440
+      ]
+    },
+    "feed": {
+      "ratio": "3:4",
+      "size": [
+        1440,
+        1920
+      ]
+    },
+    "feed-4x5": {
+      "ratio": "4:5",
+      "size": [
+        1440,
+        1800
+      ]
+    },
+    "story": {
+      "ratio": "9:16",
+      "size": [
+        1440,
+        2560
+      ]
+    },
+    "landscape": {
+      "ratio": "16:9",
+      "size": [
+        2560,
+        1440
+      ]
+    },
+    "collage-wide": {
+      "ratio": "2:1",
+      "size": [
+        2880,
+        1440
+      ],
+      "optional": true,
+      "roles": [
+        "hero",
+        "detail",
+        "studio",
+        "notes",
+        "extra"
+      ],
+      "purpose": "Wide top tile in the supplied Facebook collage; bottom tiles use square. Facebook layout is not guaranteed."
+    },
+    "collage-left": {
+      "ratio": "2:3",
+      "size": [
+        1440,
+        2160
+      ],
+      "optional": true,
+      "roles": [
+        "hero",
+        "detail",
+        "notes",
+        "extra"
+      ],
+      "purpose": "Large left tile of the supplied four-photo collage; use square for the three right tiles. Facebook presentation may vary."
+    }
+  },
+  "note": "Export presets, not verified placement requirements or native resolution claims. Cropping does not change duration. User selects final exact files before delivery.",
+  "framing_policy": "crop_only_no_padding_or_stretching",
+  "photo_subject_policy": "center_full_bottle_allow_peripheral_props_to_crop"
+}

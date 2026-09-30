@@ -51,3 +51,9 @@ Carry two or three palette anchors, light character and one material/scent motif
 For Bois d’Argent: explore sunlit wood and a subtle iris cue for context; a more controlled close-up with coordinated ivory/lilac/wood colours for the studio image; a clear iris / wood accord / frankincense card. Its checked Dior source does not provide a tiered pyramid. This is a plan for future candidates, not a revision claim about existing assets or approval to generate.
 
 Evidence: ignored `assets/evidence/facebook-creed-{mountain-hero,detail,notes}.png` and `facebook-creed-chanel-set-grid.png`. These are research screenshots, not cleared deliverables.
+
+## Photographic scent-card follow-up
+
+Reopened Prada notes post live on 27 September 2026 (122118314967464999), and inspected cached Creed notes screenshot against our current hero V11, studio V1 and notes V2. Prada uses a central tilted bottle, rose/petal framing, contact shadows and note groups around the product; Creed uses a left product/icy setting with three right-hand note groups. The useful lesson is product presence plus dimensional light/materials, not a flat swatch behind a diagram. Retain clear complete sourced layers and cutouts without circles. Our Notes V2 is readable but too diagrammatic; redesign it. Hero V11 still fits a woody warm mood and need not be regenerated solely because secondary research broadened the list. Studio V1 reads strongly floral from oversized iris and can be rebalanced. Secondary pyramids are not proof of formula proportions. These are assistant assessments, not user selections or reuse permission.
+
+28 September live check: Mango Skin image https://www.facebook.com/photo.php?fbid=122118911997464999 uses per-note sensory cues (mango: juicy/tropical; brown sugar: sweet/gourmand). Borrow the explanatory structure, not its note claims for other perfumes. Prada note card was also inspected and mainly uses ingredient names.

@@ -4,10 +4,51 @@ import json
 import sys
 MONTHS = ('January February March April May June July August September October November December').split()
 DAYS = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split()
+SLOTS = ('morning', 'midday', 'evening')
+def perfume_folder_name(job, product_name):
+    slot=str(job.get('slot','')).lower()
+    if slot not in {'morning','midday','evening'}:
+        raise ValueError('Verified morning/midday/evening posting slot required')
+    name=' '.join(str(product_name or '').split())
+    if not name or any(c in name for c in '/\\\x00'):
+        raise ValueError('Resolved perfume name required without path separators')
+    day=date.fromisoformat(job['date'])
+    return f'{SLOTS.index(slot)+1:02d} - {slot.title()} - {name} - {day:%d-%m-%Y}'
+
+def resolve_route(routes, job, cfg):
+    route=routes.get(job['id'])
+    if cfg.get('folder_policy',{}).get('per_perfume'):
+        return route if route and route.get('level')=='perfume' else None
+    return route or routes.get(job['date'])
+
 def folder_names(day):
     monday = day - timedelta(days=day.weekday())
     sunday = monday + timedelta(days=6)
-    return [str(monday.year), f'{monday.month:02d} - {MONTHS[monday.month-1]} {monday.year}',
-            f'{monday:%d-%m-%Y} to {sunday:%d-%m-%Y}', f'{DAYS[day.weekday()]} {day:%d-%m-%Y}']
+    return ['Facebook Posts', f'{monday.year}-{monday.month:02d} - {MONTHS[monday.month-1]} {monday.year}',
+            f'{monday:%d-%m-%Y} to {sunday:%d-%m-%Y}', f'{day.weekday()+1:02d} - {DAYS[day.weekday()]} {day:%d-%m-%Y}']
+
+def match_day_folder(day, parent_id, folders, known_id=None):
+    """Match current Drive metadata under a verified week ID, without aliases.
+
+    Caller must verify the week belongs to the requested Monday's month/year.
+    A known folder with a different name needs reconciliation, not a duplicate.
+    Missing/ambiguous folders are errors; this helper never creates or renames.
+    """
+    if not parent_id:
+        raise ValueError('Verified week folder ID required')
+    expected = folder_names(day)[-1]
+    def valid(item):
+        return (item.get('name', item.get('title')) == expected
+                and item.get('mimeType', item.get('mime_type')) == 'application/vnd.google-apps.folder'
+                and parent_id in (item.get('parents', item.get('parent_ids')) or [])
+                and not item.get('trashed'))
+    if known_id:
+        known = [item for item in folders if item.get('id') == known_id]
+        if len(known) != 1 or not valid(known[0]):
+            raise ValueError('Saved folder must be reconciled with the current exact name and parent; do not create a duplicate')
+    matches = [item for item in folders if valid(item)]
+    if len(matches) != 1:
+        raise ValueError(f'Expected one folder named {expected!r} under the verified week; found {len(matches)}')
+    return matches[0]
 if __name__ == '__main__':
     print(json.dumps(folder_names(date.fromisoformat(sys.argv[1])), indent=2))

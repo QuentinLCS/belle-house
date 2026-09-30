@@ -1,0 +1,39 @@
+{
+  "id": "brand-exact-perfume-variant-size",
+  "active": false,
+  "brand": null,
+  "name": null,
+  "subtitle": null,
+  "source_url": null,
+  "source_revision": null,
+  "categories": {},
+  "category_entry_example": {
+    "source_url": null,
+    "rationale": null,
+    "basis": "brand_product",
+    "checked_on": null
+  },
+  "cutout": {
+    "path": null,
+    "sha256": null,
+    "source_reference_ids": [],
+    "source_hashes": [],
+    "material_assessment_revision": null,
+    "qa": {
+      "status": "pending",
+      "sha256": null,
+      "native_detail": false,
+      "label_fidelity": false,
+      "clean_edges": false,
+      "glass_on_light_dark_colour": false,
+      "observations": null
+    },
+    "source_assets": [],
+    "material_assessment_path": null,
+    "material_assessment_sha256": null,
+    "prompt_path": null
+  },
+  "size": null,
+  "presentation_key": null,
+  "production_jobs": []
+}

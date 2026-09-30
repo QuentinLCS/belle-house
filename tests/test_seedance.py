@@ -1,0 +1,155 @@
+import sys, tempfile, unittest
+from pathlib import Path
+from datetime import datetime, timezone, timedelta
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+from seedance import reserve, connect
+class Spend(unittest.TestCase):
+ def setUp(self):
+  self.t=tempfile.TemporaryDirectory();self.db=Path(self.t.name)/'spend.db'
+  self.a={'balance_checked_at':datetime.now(timezone.utc).isoformat(),'verified_on':'2026-09-27','expires_at':(datetime.now(timezone.utc)+timedelta(days=30)).isoformat(),'model_activation_verified':True,'pack':'Dreamina-Seedance-2.0-pack-1000ktokens','remaining_pack_tokens':7000000}
+  self.c={'monthly_generation_cap_usd':30,'video_format_policy':{'monthly_planned_allowance_usd':20}}
+ def tearDown(self):self.t.cleanup()
+ def test_six_second_reservation_scales_with_generation(self):
+  self.assertEqual(reserve('six','sixhash',self.a,self.c,self.db,duration=6)['reserved_usd'],1.5)
+ def test_unknown_blocks_duplicate_and_next(self):
+  reserve('one','hash',self.a,self.c,self.db)
+  for ident,h in [('one','hash'),('two','new')]:
+   with self.assertRaises(ValueError):reserve(ident,h,self.a,self.c,self.db)
+ def test_budget_buffer(self):
+  self.c['video_format_policy']['monthly_planned_allowance_usd']=0.5
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
+ def test_quota_and_staleness(self):
+  self.a['remaining_pack_tokens']=1
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
+  self.a['balance_checked_at']=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
+ def test_reconciled_usage_allows_next(self):
+  reserve('one','hash',self.a,self.c,self.db)
+  with connect(self.db) as c:c.execute("UPDATE requests SET status='succeeded',actual_usd=.3")
+  self.assertEqual(reserve('two','new',self.a,self.c,self.db)['reserved_usd'],1)
+ def test_attended_confirmation_is_request_snapshot_and_amount_bound(self):
+  import json,hashlib
+  now=datetime.now(timezone.utc);self.a['balance_checked_at']=(now-timedelta(days=2)).isoformat()
+  confirmation={'request_id':'one','confirmed_at':now.isoformat(),'expires_at':(now+timedelta(hours=1)).isoformat(),
+   'source':'explicit_user_confirmation','basis':'User confirms this attended request has prepaid coverage',
+   'max_reserved_usd':1,'account_snapshot_sha256':hashlib.sha256(json.dumps(self.a,sort_keys=True).encode()).hexdigest()}
+  self.c['attended_quota_confirmation']=confirmation
+  with self.assertRaises(ValueError):reserve('other','hash',self.a,self.c,self.db)
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db,duration=12)
+  self.a['remaining_pack_tokens']+=1
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
+  self.a['remaining_pack_tokens']-=1
+  confirmation['expires_at']=(now-timedelta(seconds=1)).isoformat()
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
+  confirmation['expires_at']=(now+timedelta(hours=1)).isoformat()
+  result=reserve('one','hash',self.a,self.c,self.db)
+  self.assertEqual(result['quota_basis'],'user_confirmation_with_conservative_prior_snapshot')
+  self.assertEqual(result['balance_checked_at'],self.a['balance_checked_at'])
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
+
+class HDSubmission(unittest.TestCase):
+ def setUp(self):
+  import json
+  from PIL import Image
+  from seedance import MODEL, HD_PARAMETERS, sha
+  self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.db=self.root/'spend.db'
+  (self.root/'config').mkdir();(self.root/'data/state/reviews').mkdir(parents=True)
+  (self.root/'prompt.txt').write_text('Original bottle, clear label, visible fabric motion and synchronized fabric sound.')
+  Image.new('RGB',(400,600),'white').save(self.root/'source.jpg')
+  now=datetime.now(timezone.utc)
+  self.plan={'model':MODEL,'parameters':dict(HD_PARAMETERS),'job_id':'pilot','assessment_revision':'15','motion_revision':'r6','prompt_path':'prompt.txt','prompt_sha256':sha(self.root/'prompt.txt'),'references':[{'path':'source.jpg','sha256':sha(self.root/'source.jpg'),'role':'reference_image','source_kind':'official_product'}],'pricing':{'verified':True,'checked_at':now.isoformat(),'model':MODEL,'parameters':dict(HD_PARAMETERS),'usd_per_million_tokens':7,'pack_usd_per_million':4.3,'input_video':False,'audio_included':True,'sources':['https://docs.byteplus.com/en/docs/ModelArk/1544106']}}
+  self.plan['shot_contract']={'revision':'video-shot-contract-r3','shots':[{'start':0,'end':4,'label_facing_camera':True,'camera_settled':True,'product_presence':'visible','action':'Hold supported bottle at fixed scale; fabric moves.'}]}
+  self.path=self.root/'plan.json';self.path.write_text(json.dumps(self.plan))
+  self.cfg={'monthly_generation_cap_usd':30,'video_format_policy':{'monthly_planned_allowance_usd':20,'ending':{'extension_seconds':.8,'short_hold_seconds':2.4,'feature_hold_seconds':3.3}},'pilot_video_authorization':{'enabled':True,'request_id':'one','plan_sha256':sha(self.path),'max_reserved_usd':1}}
+  (self.root/'config/workflow.json').write_text(json.dumps(self.cfg))
+  (self.root/'data/state/reviews/pilot.json').write_text(json.dumps({'scent_assessment':{'revision':'15'},'motion_brief':{'revision':'r6'}}))
+  (self.root/'data/state/byteplus-account.json').write_text(json.dumps({'balance_checked_at':now.isoformat(),'verified_on':now.date().isoformat(),'expires_at':(now+timedelta(days=30)).isoformat(),'model_activation_verified':True,'pack':'Dreamina-Seedance-2.0-pack-1000ktokens','remaining_pack_tokens':6900000}))
+ def tearDown(self):self.tmp.cleanup()
+ def test_crop_guide_in_actual_payload(self):
+  from seedance import prepare_payload
+  payload=prepare_payload(self.plan,self.root)
+  self.assertEqual(len(payload['content']),3)
+  self.assertIn('EVERY product-visible frame',payload['content'][0]['text'])
+  self.assertTrue(payload['content'][-1]['image_url']['url'].startswith('data:image/png;base64,'))
+  self.assertTrue((self.root/'assets/planning/video-crop-guide.json').is_file())
+  import json
+  guide=json.loads((self.root/'assets/planning/video-crop-guide.json').read_text())
+  self.assertEqual(list(guide['crop_boxes']),['story','feed','feed-4x5','square'])
+  self.assertEqual(guide['shared_core'],[0,280,720,1000])
+ def test_unsupported_modes_and_missing_audio_pricing(self):
+  import copy
+  from seedance import prepare_payload
+  for field,value in [('resolution','480p'),('resolution','1080p'),('ratio','16:9'),('generate_audio',False),('duration',5)]:
+   p=copy.deepcopy(self.plan);p['parameters'][field]=value
+   with self.assertRaises(ValueError):prepare_payload(p,self.root)
+  p=copy.deepcopy(self.plan);p['pricing']['audio_included']=False
+  with self.assertRaises(ValueError):prepare_payload(p,self.root)
+ def test_feature_reserves_three_and_posts_twelve_seconds_once(self):
+  import json
+  from unittest.mock import patch
+  from seedance import submit,sha,connect
+  self.plan.update(video_format='feature')
+  self.plan['parameters']['duration']=12;self.plan['pricing']['parameters']['duration']=12
+  self.plan['shot_contract']['shots'][-1]['end']=12
+  self.path.write_text(json.dumps(self.plan))
+  self.cfg['pilot_video_authorization'].update(plan_sha256=sha(self.path),max_reserved_usd=3)
+  (self.root/'config/workflow.json').write_text(json.dumps(self.cfg))
+  (self.root/'data/state/reviews/pilot.json').write_text(json.dumps({'scent_assessment':{'revision':'15'},'motion_brief':{'revision':'r6','format':'feature'}}))
+  def reply(path,payload):
+   self.assertEqual(payload['duration'],12)
+   with connect(self.db) as c:self.assertEqual(c.execute('SELECT reserved_usd FROM requests').fetchone()[0],3)
+   return {'id':'feature-task'}
+  with patch('seedance.api',side_effect=reply) as mocked:
+   self.assertEqual(submit(self.path,'one',self.root,self.db)['reserved_usd'],3)
+   with self.assertRaises(ValueError):submit(self.path,'one',self.root,self.db)
+   self.assertEqual(mocked.call_count,1)
+ def test_feature_cannot_use_short_reservation_or_invade_buffer(self):
+  from seedance import reserve
+  self.c=None
+  cfg={'monthly_generation_cap_usd':30,'video_format_policy':{'monthly_planned_allowance_usd':2.5}}
+  account={'balance_checked_at':datetime.now(timezone.utc).isoformat(),'verified_on':'2026-09-27','expires_at':(datetime.now(timezone.utc)+timedelta(days=1)).isoformat(),'model_activation_verified':True,'pack':'Dreamina-Seedance-2.0-pack-1000ktokens','remaining_pack_tokens':7000000}
+  with self.assertRaises(ValueError):reserve('feature','hash',account,cfg,self.db,duration=12)
+ def test_source_mutation_blocks(self):
+  from seedance import prepare_payload
+  (self.root/'prompt.txt').write_text('Changed after authorization')
+  with self.assertRaises(ValueError):prepare_payload(self.plan,self.root)
+ def test_reservation_precedes_single_post_and_duplicate_is_blocked(self):
+  from unittest.mock import patch
+  from seedance import submit,connect
+  def reply(*args):
+   with connect(self.db) as c:
+    r=c.execute('SELECT * FROM requests').fetchone();self.assertEqual(r['status'],'submission_unknown');self.assertEqual(r['reserved_usd'],1)
+   return {'id':'task-test'}
+  with patch('seedance.api',side_effect=reply) as mocked:
+   result=submit(self.path,'one',self.root,self.db);self.assertEqual(result['status'],'submitted')
+   with self.assertRaises(ValueError):submit(self.path,'one',self.root,self.db)
+   self.assertEqual(mocked.call_count,1)
+ def test_timeout_retains_reservation_without_retry(self):
+  from unittest.mock import patch
+  from seedance import submit,connect
+  with patch('seedance.api',side_effect=TimeoutError) as mocked:
+   with self.assertRaises(ValueError):submit(self.path,'one',self.root,self.db)
+   with self.assertRaises(ValueError):submit(self.path,'one',self.root,self.db)
+   self.assertEqual(mocked.call_count,1)
+  with connect(self.db) as c:
+   row=c.execute('SELECT * FROM requests').fetchone();self.assertEqual(row['status'],'submission_unknown');self.assertEqual(row['reserved_usd'],1)
+ def test_stale_creative_context_never_posts(self):
+  import json
+  from unittest.mock import patch
+  from seedance import submit
+  (self.root/'data/state/reviews/pilot.json').write_text(json.dumps({'scent_assessment':{'revision':'16'},'motion_brief':{'revision':'r6'}}))
+  with patch('seedance.api') as mocked:
+   with self.assertRaises(ValueError):submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+ def test_changed_feedback_blocks_before_spending(self):
+  import json
+  from unittest.mock import patch
+  from seedance import submit
+  (self.root/'memory').mkdir()
+  (self.root/'memory/feedback-rules.json').write_text(json.dumps({'revision':'new'}))
+  with patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'Feedback rules changed'):submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  self.assertFalse(self.db.exists())
+
+if __name__=='__main__':unittest.main()
