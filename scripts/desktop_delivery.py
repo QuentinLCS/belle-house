@@ -40,6 +40,11 @@ def drive_id(path):
         raise OSError('Google Drive file identity unavailable: '+str(path)) from exc
 
 
+def uploads_enabled(cfg):
+    """Both the global master switch and the worker switch must be on."""
+    return cfg.get('automatic_upload_enabled') is True and bool(cfg.get('desktop_delivery',{}).get('enabled'))
+
+
 def init(c):
     delivery_schedule.init(c)
     c.executescript('''CREATE TABLE IF NOT EXISTS desktop_transfers(
@@ -159,7 +164,92 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None):
         'destination_name':name,'rename_from':rename_from,'parent_id':parent_id if library else j['route']['id'],'remote_id':remote,'previous':old,'bytes':source.stat().st_size}
 
 
+def set_phase(store,token,body,phase,**extra):
+    """Persist progress before each destination change so an interrupted run can be recovered."""
+    body.update(phase=phase,**extra)
+    with store.connect() as c:
+        c.execute('UPDATE desktop_transfers SET body=?,updated=? WHERE id=?',(json.dumps(body),dd.stamp(),token))
+
+
+def recover(store,token):
+    """Inspect an interrupted or failed transfer without retrying it.
+
+    A torn in-place replacement is restored from the verified backup into the same
+    file (same inode and Drive ID). Every outcome stays needs_attention for review;
+    Drive may already have synced intermediate bytes.
+    """
+    with store.connect() as c:
+        row=c.execute('SELECT * FROM desktop_transfers WHERE id=?',(token,)).fetchone()
+    if not row or row['status'] not in ('reserved','needs_attention'):return None
+    body=json.loads(row['body'])
+    if body.get('recovery'):return body['recovery']
+    dest=Path(body['destination']);phase=body.get('phase','reserved');previous=body.get('previous')
+    backup=store.root/'data/state/desktop-staging'/token/'previous-content'
+    result={'checked_at':dd.stamp(),'phase':phase}
+    try:
+        if phase=='reserved':
+            result['outcome']='no_destination_change'
+        elif phase in ('renaming','renamed'):
+            result['outcome']='rename_interrupted_needs_review'
+        elif dest.is_symlink() or not dest.is_file():
+            result['outcome']='destination_missing'
+        else:
+            current=sha(dest)
+            if current==body['sha256']:
+                result['outcome']='write_completed_receipt_missing'
+            elif previous and current==previous['sha256']:
+                result['outcome']='destination_unchanged'
+            elif not previous:
+                result['outcome']='partial_new_file_left_for_review'
+            elif (body.get('dest_inode')!=dest.stat().st_ino or drive_id(dest)!=body['remote_id']
+                  or not backup.is_file() or sha(backup)!=previous['sha256']):
+                result['outcome']='torn_file_identity_or_backup_mismatch_not_restored'
+            elif not torn_by_this_write(dest.read_bytes(),snapshot_bytes(store,token,body),backup.read_bytes()):
+                # Unexpected bytes that our interrupted write cannot explain (e.g. a manual edit): never overwrite.
+                result['outcome']='unexplained_destination_bytes_left_for_review'
+            elif not uploads_enabled(store.inputs()[1]):
+                result['outcome']='upload_switch_off_not_restored'
+            else:
+                fd=os.open(dest,os.O_WRONLY|os.O_NOFOLLOW)
+                with os.fdopen(fd,'wb') as out, backup.open('rb') as src:
+                    if os.fstat(out.fileno()).st_ino!=body['dest_inode']:raise ValueError('Destination inode changed')
+                    shutil.copyfileobj(src,out);out.truncate();out.flush();os.fsync(out.fileno())
+                result['outcome']='restored_previous' if sha(dest)==previous['sha256'] else 'restore_failed'
+    except (OSError,ValueError) as exc:
+        result.update(outcome='recovery_error',error=str(exc))
+    body['recovery']=result
+    with store.connect() as c:
+        c.execute("UPDATE desktop_transfers SET status='needs_attention',body=?,updated=? WHERE id=?",(json.dumps(body),dd.stamp(),token))
+    return result
+
+
+def snapshot_bytes(store,token,body):
+    frozen=store.root/'data/state/desktop-staging'/token/'content'
+    data=frozen.read_bytes() if frozen.is_file() else None
+    return data if data is not None and hashlib.sha256(data).hexdigest()==body['sha256'] else None
+
+
+def torn_by_this_write(current,new,old):
+    """True only if `current` is exactly what an interrupted in-place copy of `new` over `old` leaves.
+
+    The copy writes sequentially without truncating first, so a torn file is new[:k] + old[k:].
+    """
+    if new is None:return False
+    k=0;limit=min(len(current),len(new))
+    while k<limit and current[k]==new[k]:k+=1
+    return k>0 and current==new[:k]+old[k:]
+
+
+def recover_interrupted(store):
+    """Called at tick start under the delivery lock: any reserved row belongs to a dead run."""
+    with store.connect() as c:
+        tokens=[r['id'] for r in c.execute("SELECT id FROM desktop_transfers WHERE status='reserved'").fetchall()]
+    return {t:recover(store,t) for t in tokens}
+
+
 def write_file(store,body):
+    # Fresh master-switch check for every family (schedule, celebrity, category, brand logos).
+    if not uploads_enabled(store.inputs()[1]):raise ValueError('Upload master switch is off; nothing written')
     token=dd.digest([body['job'],body['slot'],body['sha256'],body['parent_id'],body['destination_name']])
     with store.connect() as c:
         if c.execute('SELECT 1 FROM desktop_transfers WHERE id=?',(token,)).fetchone():raise ValueError('Transfer already exists; never retry a write blindly')
@@ -171,6 +261,7 @@ def write_file(store,body):
     if body['previous']:
         shutil.copyfile(previous_path,staging/'previous-content')
         if sha(staging/'previous-content')!=body['previous']['sha256']:raise ValueError('Destination changed during backup')
+    body['phase']='reserved'
     with store.connect() as c:
         c.execute('BEGIN IMMEDIATE')
         if c.execute('SELECT 1 FROM desktop_transfers WHERE id=?',(token,)).fetchone():raise ValueError('Transfer already exists; never retry a write blindly')
@@ -179,6 +270,8 @@ def write_file(store,body):
         if body.get('rename_from'):
             if dest.exists() or previous_path.is_symlink() or drive_id(previous_path)!=body['remote_id'] or sha(previous_path)!=body['previous']['sha256']:
                 raise ValueError('Rename precondition changed; stop for reconciliation')
+            if not uploads_enabled(store.inputs()[1]):raise ValueError('Upload master switch turned off before rename; nothing changed')
+            set_phase(store,token,body,'renaming')
             # macOS renamex_np RENAME_EXCL rejects collisions atomically and
             # preserves the original File Provider inode and identity.
             import ctypes
@@ -186,24 +279,40 @@ def write_file(store,body):
             if libc.renamex_np(os.fsencode(previous_path),os.fsencode(dest),4)!=0:
                 raise OSError(ctypes.get_errno(),'Exclusive delivery rename failed')
             if drive_id(dest)!=body['remote_id']:raise ValueError('Drive identity changed during rename')
-            body['renamed_at']=dd.stamp()
-        flags=os.O_WRONLY|os.O_NOFOLLOW|(0 if body['previous'] else os.O_CREAT|os.O_EXCL)
-        fd=os.open(dest,flags,0o600)
+            set_phase(store,token,body,'renamed',renamed_at=dd.stamp())
+        if not uploads_enabled(store.inputs()[1]):raise ValueError('Upload master switch turned off before write; nothing changed')
+        if body['previous']:
+            # Open first, then prove the opened descriptor is the verified Drive file: the path must
+            # still resolve to the descriptor's inode AND carry the expected Drive ID. Writes then go
+            # to that descriptor, so a later path swap cannot redirect them.
+            fd=os.open(dest,os.O_WRONLY|os.O_NOFOLLOW)
+            try:
+                inode=os.fstat(fd).st_ino
+                if dest.is_symlink() or os.stat(dest).st_ino!=inode or drive_id(dest)!=body['remote_id']:
+                    raise ValueError('Drive file identity changed before write')
+            except BaseException:
+                os.close(fd);raise
+            set_phase(store,token,body,'writing',dest_inode=inode)
+        else:
+            set_phase(store,token,body,'writing')
+            fd=os.open(dest,os.O_WRONLY|os.O_NOFOLLOW|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,'wb') as out, frozen.open('rb') as src:
             # Retain the existing file inode and Google Drive ID; no atomic replacement.
-            if body['previous'] and drive_id(dest)!=body['remote_id']:raise ValueError('Drive file identity changed before write')
             shutil.copyfileobj(src,out);out.truncate();out.flush();os.fsync(out.fileno())
         if sha(dest)!=body['sha256']:raise ValueError('Destination readback differs')
         try:current_id=drive_id(dest)
         except OSError:current_id=None
         if body['remote_id'] and current_id!=body['remote_id']:raise ValueError('Drive file ID changed during replacement')
-        body.update(remote_id=current_id,handed_at=dd.stamp(),verification='Local exact-byte readback only; Google Drive desktop manages cloud synchronization')
+        body.update(phase='handed',remote_id=current_id,handed_at=dd.stamp(),verification='Local exact-byte readback only; Google Drive desktop manages cloud synchronization')
         with store.connect() as c:
             c.execute('UPDATE desktop_transfers SET status=?,body=?,updated=? WHERE id=?',('handed_to_drive',json.dumps(body),dd.stamp(),token))
             c.execute('INSERT OR REPLACE INTO desktop_slots VALUES(?,?,?)',(body['job'],body['slot'],token))
+        # Exact bytes now live at the destination and in outputs/; drop the duplicate snapshot.
+        # previous-content (the replaced Drive bytes) is kept for the retention window.
+        frozen.unlink(missing_ok=True)
         return token
     except Exception:
-        with store.connect() as c:c.execute("UPDATE desktop_transfers SET status='needs_attention',updated=? WHERE id=?",(dd.stamp(),token))
+        recover(store,token)
         raise
 
 
@@ -231,7 +340,7 @@ def source_matches(store,job,live):
 
 def tick(store,dry_run=False):
     queue,cfg=store.inputs();d=cfg.get('desktop_delivery',{})
-    if not d.get('enabled') and not dry_run:return {'status':'disabled'}
+    if not uploads_enabled(cfg) and not dry_run:return {'status':'disabled'}
     if not shutil.which('ffprobe'):
         return {'status':'blocked','reason':'Video inspection tool ffprobe is unavailable to the background worker; reinstall its LaunchAgent'}
     migration = store.root / 'data/state/folder-order-migration.json'
@@ -242,6 +351,10 @@ def tick(store,dry_run=False):
         return {'status':'blocked','reason':'Facebook Posts month migration needs completion or reconciliation'}
     if not dry_run and not subprocess.run(['pgrep','-f','/Google Drive.app/Contents/MacOS/Google Drive'],capture_output=True).returncode==0:
         return {'status':'blocked','reason':'Google Drive desktop is not running'}
+    if not dry_run:
+        recovered=recover_interrupted(store)
+        if recovered:
+            return {'status':'blocked','reason':'Interrupted transfer recovered; reconcile before further delivery','recovered':recovered}
     root,source=config_paths(cfg)
     from read_schedule import read_schedule
     try:
@@ -293,7 +406,7 @@ def tick(store,dry_run=False):
         for body in plans:
             if dry_run:continue
             fresh=dd.get_job(store,j['id']);current_cfg=store.inputs()[1]
-            if not current_cfg.get('desktop_delivery',{}).get('enabled') or not accepted(store,fresh) or fresh['review_signature']!=body['signature']:
+            if not uploads_enabled(current_cfg) or not accepted(store,fresh) or fresh['review_signature']!=body['signature']:
                 raise ValueError('Acceptance or feedback changed before delivery')
             with store.connect() as c:
                 if delivery_schedule.eligibility(c,fresh,store.inputs()[0],current_cfg)['status']!='due':raise ValueError('Delivery window closed')
@@ -310,34 +423,111 @@ def tick(store,dry_run=False):
     from category_delivery import sync as sync_categories
     try:category_library=sync_categories(store,cfg,dry_run=dry_run)
     except (ValueError,OSError) as exc:category_library={'held':str(exc)}
-    return {'status':'dry_run' if dry_run else 'running','jobs':results,'celebrity_library':library,'category_library':category_library,'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
+    staging=prune_staging(store,d.get('staging_retention_days',14)) if not dry_run else None
+    return {'status':'dry_run' if dry_run else 'running','jobs':results,'celebrity_library':library,'category_library':category_library,'staging':staging,'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
 
 
-def install(store):
+def prune_staging(store,days,now=None):
+    """Bound local staging. Unresolved transfers are never touched.
+
+    The frozen upload snapshot is removed after handoff (the same bytes are in Drive and
+    outputs/). The backup of replaced Drive bytes is kept for `days` after handoff.
+    """
+    base=store.root/'data/state/desktop-staging'
+    if not base.is_dir():return {'removed_dirs':0,'removed_snapshots':0}
+    now=now or datetime.now(timezone.utc);limit=days*86400
+    with store.connect() as c:
+        rows={r['id']:(r['status'],json.loads(r['body'])) for r in c.execute('SELECT id,status,body FROM desktop_transfers').fetchall()}
+    removed_dirs=removed_snapshots=0
+    for folder in base.iterdir():
+        if folder.is_symlink() or not folder.is_dir():continue
+        status,body=rows.get(folder.name,(None,{}))
+        if status is None:
+            # A snapshot abandoned before its reservation row existed; nothing was written.
+            if now.timestamp()-folder.stat().st_mtime>limit:shutil.rmtree(folder);removed_dirs+=1
+            continue
+        if status not in ('handed_to_drive','cloud_verified'):continue
+        handed=body.get('handed_at')
+        if handed and (now-datetime.fromisoformat(handed)).total_seconds()>limit:
+            shutil.rmtree(folder);removed_dirs+=1;continue
+        snapshot=folder/'content'
+        if snapshot.is_file():snapshot.unlink();removed_snapshots+=1
+    return {'removed_dirs':removed_dirs,'removed_snapshots':removed_snapshots,'retention_days':days}
+
+
+def install(store,python=None,wait_seconds=180):
+    """(Re)install the LaunchAgent without interrupting a transfer, rolling back on failure."""
+    import time
     probe=shutil.which('ffprobe')
     if not probe:raise ValueError('Install ffprobe before enabling background delivery')
+    # Keep the venv path unresolved: resolving its symlink would bypass the venv packages.
+    python=Path(python or sys.executable).absolute()
+    if python.is_relative_to(Path.home()/'.cache'):
+        raise ValueError('Refusing a cache-managed Python runtime; use the project .venv (see README)')
+    check=subprocess.run([str(python),'-c','import PIL,openpyxl,numpy'],capture_output=True,text=True)
+    if check.returncode!=0:raise ValueError('Worker runtime lacks project dependencies: '+check.stderr.strip()[-300:])
     worker_path=os.pathsep.join(dict.fromkeys([str(Path(probe).resolve().parent),str(Path(probe).parent),'/usr/bin','/bin','/usr/sbin','/sbin']))
     path=Path.home()/'Library/LaunchAgents'/f'{LABEL}.plist';path.parent.mkdir(parents=True,exist_ok=True)
     log=store.root/'data/state/desktop-worker.log'
-    payload={'Label':LABEL,'ProgramArguments':[sys.executable,str(store.root/'scripts/desktop_delivery.py'),'tick'],
+    payload={'Label':LABEL,'ProgramArguments':[str(python),str(store.root/'scripts/desktop_delivery.py'),'tick'],
         'WorkingDirectory':str(store.root),'StartInterval':60,'RunAtLoad':True,'ProcessType':'Background',
         'StandardOutPath':str(log),'StandardErrorPath':str(log),'EnvironmentVariables':{'PYTHONUNBUFFERED':'1','PATH':worker_path}}
-    path.write_bytes(plistlib.dumps(payload));os.chmod(path,0o600)
-    subprocess.run(['launchctl','bootout',f'gui/{os.getuid()}/{LABEL}'],capture_output=True)
-    subprocess.run(['launchctl','bootstrap',f'gui/{os.getuid()}',str(path)],check=True,capture_output=True)
-    return {'installed':str(path),'interval_seconds':60}
+    domain=f'gui/{os.getuid()}'
+    with (store.root/'data/state/desktop-delivery.lock').open('a') as lock:
+        # Hold the delivery lock so no tick is mid-write while the agent is replaced.
+        deadline=time.monotonic()+wait_seconds
+        while True:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB);break
+            except BlockingIOError:
+                if time.monotonic()>deadline:raise ValueError('Delivery worker stayed busy; try again later')
+                time.sleep(2)
+        with store.connect() as c:
+            init(c)
+            if c.execute("SELECT 1 FROM desktop_transfers WHERE status='reserved'").fetchone():
+                raise ValueError('An interrupted transfer exists; let the worker recover it before reinstalling')
+        old=path.read_bytes() if path.exists() else None
+        path.write_bytes(plistlib.dumps(payload));os.chmod(path,0o600)
+        subprocess.run(['launchctl','bootout',f'{domain}/{LABEL}'],capture_output=True)
+        result=subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True,text=True)
+        if result.returncode!=0:
+            if old is None:
+                path.unlink(missing_ok=True);rollback='no previous agent existed; new plist removed'
+            else:
+                path.write_bytes(old)
+                back=subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True,text=True)
+                rollback='previous agent restored' if back.returncode==0 else 'previous plist restored but reloading it FAILED: '+back.stderr.strip()[-200:]
+            raise ValueError(f'launchctl bootstrap failed ({result.stderr.strip()[-300:]}); {rollback}')
+    return {'installed':str(path),'python':str(python),'interval_seconds':60}
+
+
+def replan_day(store,day,basis):
+    queue,cfg=store.inputs()
+    jobs=[j for j in queue['jobs'] if j['date']==day]
+    if not jobs:raise ValueError('No scheduled jobs on '+day)
+    with (store.root/'data/state/desktop-delivery.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        with store.connect() as c:
+            c.execute('BEGIN IMMEDIATE')
+            return delivery_schedule.replan(c,jobs,cfg['delivery_policy'],basis)
 
 
 def main():
     from dashboard import Store
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status'])
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day'])
+    parser.add_argument('--python',help='install: worker interpreter (default: the current one)')
+    parser.add_argument('--day',help='replan-day: posting date YYYY-MM-DD');parser.add_argument('--basis',help='replan-day: why the schedule changed')
     args=parser.parse_args();s=Store()
     with s.connect() as c:init(c)
-    if args.command=='install':print(json.dumps(install(s)));return
+    if args.command=='install':print(json.dumps(install(s,args.python)));return
+    if args.command=='replan-day':print(json.dumps(replan_day(s,args.day,args.basis or '')));return
     if args.command=='status':print((s.root/'data/state/desktop-delivery-status.json').read_text());return
     with (s.root/'data/state/desktop-delivery.lock').open('a') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return
+        status_path=s.root/'data/state/desktop-delivery-status.json'
+        try:previous=json.loads(status_path.read_text()) if status_path.exists() else {}
+        except ValueError:previous={}
+        rotate_log(s.root/'data/state/desktop-worker.log')
         try:
             save_status(s.root,{'status':'checking' if args.command=='check' else 'running','trigger':'read_only_check' if args.command=='check' else 'local_scheduled_worker'})
             result=tick(s,dry_run=args.command=='check')
@@ -350,8 +540,24 @@ def main():
                 'upload-blocked:'+dd.digest(result.get('reason','')),
                 'Belle House · Upload needs attention',
                 'Delivery is paused by a check. Open the local studio for details.')
-        save_status(s.root,result);print(json.dumps(result))
+        save_status(s.root,result)
+        # Log only meaningful changes; the status file keeps the per-minute heartbeat.
+        if args.command=='check' or log_signature(result)!=log_signature(previous):print(json.dumps(result))
 
+
+
+def log_signature(value):
+    """Digest of a result without volatile timestamps, so unchanged ticks are not re-logged."""
+    def strip(v):
+        if isinstance(v,dict):return {k:strip(x) for k,x in v.items() if not (k.endswith('_at') or k in ('checked','updated'))}
+        if isinstance(v,list):return [strip(x) for x in v]
+        return v
+    return dd.digest(strip(value))
+
+
+def rotate_log(path,max_bytes=5*1024*1024):
+    # launchd reopens StandardOutPath for every run, so a rename takes effect next tick.
+    if path.exists() and path.stat().st_size>max_bytes:path.replace(path.with_name(path.name+'.1'))
 
 
 def delivery_summary(c,j):

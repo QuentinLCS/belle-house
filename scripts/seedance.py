@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """One-shot, prepaid pilot submission with durable reservations; never retries POST."""
 import argparse, base64, hashlib, json, math, re, sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from PIL import Image
 from urllib.request import Request, build_opener
 from byteplus import ROOT, BASE, MODEL, load_key, NoRedirect
 
 DB = ROOT/'data/state/video-spend.sqlite3'
+BUSINESS_ZONE = ZoneInfo('Asia/Ho_Chi_Minh')
+# Provider-confirmed terminal outcomes; the reservation still counts toward monthly spend.
+RESOLVED = ('succeeded','failed','expired','failed_confirmed')
+# The provider's balance page reconciles usage up to three days late (T+3).
+BALANCE_LAG = timedelta(days=3)
+def budget_month(at=None): return (at or datetime.now(timezone.utc)).astimezone(BUSINESS_ZONE).strftime('%Y-%m')
 def stamp(): return datetime.now(timezone.utc).isoformat()
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def connect(path=DB):
@@ -38,12 +45,18 @@ def reserve(request_id, request_hash, account, config, db=DB, duration=4):
     with connect(db) as c:
         c.execute('BEGIN IMMEDIATE')
         if c.execute('SELECT 1 FROM requests WHERE id=? OR request_hash=?',(request_id,request_hash)).fetchone(): raise ValueError('This request already has a reservation; inspect its status, never resubmit')
-        if c.execute("SELECT 1 FROM requests WHERE status NOT IN ('succeeded','failed_confirmed') OR (status='succeeded' AND actual_usd IS NULL)").fetchone(): raise ValueError('An unresolved request exists; reconcile before further spending')
-        used=c.execute('SELECT COALESCE(SUM(COALESCE(actual_usd,reserved_usd)),0) FROM requests WHERE month=?',(today.strftime('%Y-%m'),)).fetchone()[0]
-        reserved=c.execute('SELECT COALESCE(SUM(pack_reserved),0) FROM requests').fetchone()[0]
+        if c.execute(f"SELECT 1 FROM requests WHERE status NOT IN {RESOLVED} OR (status='succeeded' AND actual_usd IS NULL)").fetchone(): raise ValueError('An unresolved request exists; reconcile before further spending')
+        month=budget_month(today)
+        # Derive the Vietnam month from `created` for every row: older rows carry UTC month labels.
+        used=sum(r[1] for r in c.execute('SELECT created,COALESCE(actual_usd,reserved_usd) FROM requests').fetchall()
+                 if budget_month(datetime.fromisoformat(r[0]))==month)
+        # The balance snapshot already reflects older usage; only subtract requests it may not include yet.
+        reserved=sum(r['usage_tokens'] if r['usage_tokens'] is not None else r['pack_reserved']
+                     for r in c.execute('SELECT created,pack_reserved,usage_tokens FROM requests').fetchall()
+                     if datetime.fromisoformat(r['created'])>=checked-BALANCE_LAG)
         if used+reserved_usd>cap: raise ValueError('Protected monthly budget would be exceeded')
         if reserved+pack>account['remaining_pack_tokens']: raise ValueError('Insufficient verified prepaid tokens')
-        c.execute('INSERT INTO requests VALUES(?,?,?,?,?,?,?,?,?,?)',(request_id,today.strftime('%Y-%m'),stamp(),'submission_unknown',reserved_usd,None,pack,None,request_hash,None))
+        c.execute('INSERT INTO requests VALUES(?,?,?,?,?,?,?,?,?,?)',(request_id,month,stamp(),'submission_unknown',reserved_usd,None,pack,None,request_hash,None))
     return {'reserved_usd':reserved_usd,'estimated_usd':720*1280*24*duration/1024*7/1e6,'protected_buffer_usd':10,
             'quota_basis':'user_confirmation_with_conservative_prior_snapshot' if attended else 'recent_recorded_balance',
             'balance_checked_at':checked.isoformat()}
@@ -126,8 +139,10 @@ def api(path, payload=None):
 
 def submit(plan_path, request_id, root=ROOT, db=DB):
     root=Path(root);p=json.loads(plan_path.read_text())
-    payload=prepare_payload(p,root)
     cfg=json.loads((root/'config/workflow.json').read_text())
+    if cfg.get('paid_generation_enabled') is not True:
+        raise ValueError('Paid generation master switch is off (config paid_generation_enabled)')
+    payload=prepare_payload(p,root)
     authorization=cfg.get('pilot_video_authorization',{})
     if (not authorization.get('enabled') or authorization.get('request_id')!=request_id
         or authorization.get('plan_sha256')!=sha(plan_path)

@@ -15,6 +15,8 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs, quote
 
 import automation_policy
+import delivery_schedule
+from file_cache import FileCache
 import celebrity
 import collection_reuse
 import portrait_quality
@@ -23,6 +25,10 @@ import desktop_delivery
 from folder_names import resolve_route
 
 ROOT = Path(__file__).resolve().parents[1]
+
+def budget_month():
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).strftime('%Y-%m')
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -40,6 +46,7 @@ class Store:
         self.root = Path(root)
         self.db = Path(db) if db else self.root / 'data/state/dashboard.sqlite3'
         self.db.parent.mkdir(parents=True, exist_ok=True)
+        self.files = FileCache(self.db.parent / 'file-cache.sqlite3')
         with self.connect() as c:
             c.executescript('''CREATE TABLE IF NOT EXISTS decisions(job TEXT PRIMARY KEY, version INTEGER NOT NULL, body TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, action TEXT NOT NULL, payload TEXT NOT NULL, created TEXT NOT NULL, handled TEXT);
@@ -87,7 +94,8 @@ class Store:
         allowed=any(p.is_relative_to((self.root/d).resolve()) for d in ['assets','outputs'])
         if not allowed or not p.is_file(): return None
         if p.suffix.lower() not in {'.jpg','.jpeg','.png','.webp','.mp4','.mov'}: return None
-        return {'path':rel,'url':'/media?path='+quote(rel),'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'bytes':p.stat().st_size,**self.probe(p)}
+        # Hash is cached by file identity; the cheap probe always runs fresh.
+        return {'path':rel,'url':'/media?path='+quote(rel),'sha256':self.files.sha256(p),'bytes':p.stat().st_size,**self.probe(p)}
     def signature(self, job, evidence, d, route):
         assets=[]
         for a in evidence.get('assets',[]):
@@ -305,10 +313,18 @@ class Store:
         spend=None
         if spend_db.exists():
             with sqlite3.connect(f'file:{spend_db}?mode=ro',uri=True) as b:
-                row=b.execute('SELECT COALESCE(SUM(actual_usd),0), COALESCE(SUM(CASE WHEN actual_usd IS NULL THEN reserved_usd ELSE 0 END),0) FROM requests WHERE month=?',(datetime.now(timezone.utc).strftime('%Y-%m'),)).fetchone()
-                spend={'usage_usd':row[0],'reserved_usd':row[1],'basis':'prepaid usage equivalent, not new purchases'}
+                from seedance import budget_month as month_of
+                rows=[r for r in b.execute('SELECT created,actual_usd,reserved_usd FROM requests').fetchall()
+                      if month_of(datetime.fromisoformat(r[0]))==budget_month()]
+                spend={'usage_usd':sum(r[1] or 0 for r in rows),'reserved_usd':sum(r[2] or 0 for r in rows if r[1] is None),'basis':'prepaid usage equivalent, not new purchases'}
         return {'spend':spend,'automation':automatic,'jobs':jobs,'recent':recent,'recommendations':recommendations,'config':{k:cfg.get(k) for k in ['monthly_generation_cap_usd','paid_generation_enabled','post_set','pilot_slot']},
                 'delivery_worker':read(self.root/'data/state/desktop-delivery-status.json',{}),
+                'gates':{'automatic_upload_enabled':cfg.get('automatic_upload_enabled') is True,
+                         'desktop_delivery_enabled':bool(cfg.get('desktop_delivery',{}).get('enabled')),
+                         'paid_generation_enabled':cfg.get('paid_generation_enabled') is True,
+                         'pilot_video_authorization_enabled':bool(cfg.get('pilot_video_authorization',{}).get('enabled'))},
+                'timing_exceptions':delivery_schedule.active_grants(cfg),
+                'source_reconciliations':read(self.root/'data/state/delivery-source-reconciliations.json',[]),
                 'logo':self.asset('assets/brand/belle-house-logo-master.jpg'),'schedule':'Daily at 09:00 · Vietnam','saved_at':now()}
     def recommendations(self, c):
         result=[]
@@ -410,6 +426,23 @@ class Store:
 
 def serve(store, port):
     token=secrets.token_urlsafe(32)
+    import threading,time
+    media_lock=threading.Lock();media={'at':0.0,'paths':frozenset()}
+    def known_media(force=False):
+        with media_lock:
+            if force or time.monotonic()-media['at']>30:
+                st=store.state();known={a['path'] for j in st['jobs'] for a in j['assets'] if a.get('path')}
+                known.update(x['path'] for j in st['jobs'] for x in [j['reference'],j['screenshot']] if x)
+                known.update(v['path'] for j in st['jobs']
+                             for v in j['evidence'].get('bottle_references',{}).get('views',[]) if v.get('path'))
+                known.update(n['preview_path'] for j in st['jobs']
+                             if j.get('assessment',{}).get('status')=='available'
+                             for n in j['assessment'].get('notes',[]) if n.get('preview_path'))
+                known.update(r[k] for r in st['recommendations']
+                             for k in ['media_path','poster_path'] if r.get(k))
+                if st['logo']: known.add(st['logo']['path'])
+                media.update(at=time.monotonic(),paths=frozenset(known))
+            return media['paths']
     origins={f'http://127.0.0.1:{port}',f'http://localhost:{port}'}
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
@@ -452,17 +485,9 @@ def serve(store, port):
                 f=store.root/'web'/files[path];return self.reply(200,f.read_bytes(),mimetypes.guess_type(str(f))[0]+'; charset=utf-8')
             if path=='/media':
                 rel=parse_qs(urlparse(self.path).query).get('path',[''])[0]
-                st=store.state();known={a['path'] for j in st['jobs'] for a in j['assets'] if a.get('path')}
-                known.update(x['path'] for j in st['jobs'] for x in [j['reference'],j['screenshot']] if x)
-                known.update(v['path'] for j in st['jobs']
-                             for v in j['evidence'].get('bottle_references',{}).get('views',[]) if v.get('path'))
-                known.update(n['preview_path'] for j in st['jobs']
-                             if j.get('assessment',{}).get('status')=='available'
-                             for n in j['assessment'].get('notes',[]) if n.get('preview_path'))
-                known.update(r[k] for r in st['recommendations']
-                             for k in ['media_path','poster_path'] if r.get(k))
-                if st['logo']: known.add(st['logo']['path'])
-                a=store.asset(rel)
+                known=known_media()
+                if rel not in known:known=known_media(force=True)  # newly registered draft
+                a=store.asset(rel)  # still enforces assets/ or outputs/ containment and file type
                 if rel not in known or not a: return self.json(404,{'error':'Asset not found'})
                 f=(store.root/rel).resolve();return self.reply(200,f.read_bytes(),mimetypes.guess_type(str(f))[0])
             self.json(404,{'error':'Not found'})

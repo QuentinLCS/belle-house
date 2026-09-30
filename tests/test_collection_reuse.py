@@ -28,7 +28,7 @@ class ScheduledCollections(unittest.TestCase):
     def test_five_current_copies_do_not_modify_ledger(self):
         before=copy.deepcopy(self.plans);self.assertEqual(len(self.validate()),5);self.assertEqual(self.plans,before)
         for i,a in enumerate(self.ev['assets']):
-            self.assertEqual(readable_filename(a,'.png'),f'{i+1:02d}-element-{reuse.ELEMENTS[i]}-square.png')
+            self.assertEqual(readable_filename(a,'.png'),f'{i+1:02d}-element-{reuse.ELEMENTS[i]} - Square - 1x1.png')
             self.assertTrue(Store.valid_format(a['role'],{'width':1440,'height':1440}))
             self.assertFalse(Store.valid_format(a['role'],{'width':1440,'height':1920}))
     def test_source_revision_and_changed_file_block(self):

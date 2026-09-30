@@ -34,21 +34,54 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(schedule.eligibility(self.c,self.jobs[0],q,cfg,datetime.fromisoformat(a['close'])+timedelta(seconds=1))['status'],'missed_window')
     def test_exception_is_explicit_job_scoped_and_expires(self):
         at=datetime(2026,9,28,tzinfo=timezone.utc)
-        cfg={'delivery_policy':self.policy,'desktop_delivery':{'immediate_exceptions':[{'id':'grant','jobs':['morning'],'basis':'User requested','expires_at':(at+timedelta(hours=1)).isoformat()}]}}
+        cfg={'delivery_policy':self.policy,'desktop_delivery':{'immediate_exceptions':[{'id':'grant','jobs':['morning'],'basis':'User requested','scope':'all_revisions','expires_at':(at+timedelta(hours=1)).isoformat()}]}}
         self.assertEqual(schedule.eligibility(self.c,self.jobs[0],{'jobs':self.jobs},cfg,at)['status'],'due')
         self.assertNotEqual(schedule.eligibility(self.c,self.jobs[0],{'jobs':self.jobs},cfg,at+timedelta(hours=2))['status'],'due')
+    def test_malformed_or_unscoped_exceptions_never_apply(self):
+        at=datetime(2026,9,28,tzinfo=timezone.utc);later=(at+timedelta(hours=1)).isoformat()
+        good={'id':'g','jobs':['morning'],'basis':'User requested','scope':'all_revisions','expires_at':later}
+        bad=[{**good,'scope':None},{**good,'basis':' '},{**good,'expires_at':'2026-09-28T01:00:00'},
+             {**good,'jobs':[]},{**good,'scope':'exact_signatures'},{**good,'scope':[]},{**good,'scope':{}},{**good,'scope':'exact_signatures','signatures':{'other':'x'}}]
+        for grant in bad:
+            cfg={'delivery_policy':self.policy,'desktop_delivery':{'immediate_exceptions':[grant]}}
+            self.assertNotEqual(schedule.eligibility(self.c,self.jobs[0],{'jobs':self.jobs},cfg,at)['status'],'due',grant)
+            self.assertEqual(schedule.active_grants(cfg,at)[0]['status'],'ignored_malformed')
+    def test_exact_signature_grant_only_covers_the_reviewed_revision(self):
+        at=datetime(2026,9,28,tzinfo=timezone.utc)
+        grant={'id':'g','jobs':['morning'],'basis':'User requested this correction','scope':'exact_signatures',
+               'signatures':{'morning':'sig-1'},'expires_at':(at+timedelta(hours=1)).isoformat()}
+        cfg={'delivery_policy':self.policy,'desktop_delivery':{'immediate_exceptions':[grant]}}
+        job={**self.jobs[0],'review_signature':'sig-1'}
+        self.assertEqual(schedule.eligibility(self.c,job,{'jobs':self.jobs},cfg,at)['status'],'due')
+        self.assertNotEqual(schedule.eligibility(self.c,{**job,'review_signature':'sig-2'},{'jobs':self.jobs},cfg,at)['status'],'due')
+    def test_replan_requires_changed_schedule_and_never_catches_up(self):
+        first=schedule.release(self.c,self.jobs,self.policy)
+        with self.assertRaisesRegex(ValueError,'unchanged'):schedule.replan(self.c,self.jobs,self.policy,'reason')
+        self.jobs[0]['source']['Post Time']='7:30 PM'
+        self.assertEqual(schedule.release(self.c,self.jobs,self.policy)['status'],'schedule_changed')
+        with self.assertRaisesRegex(ValueError,'reason'):schedule.replan(self.c,self.jobs,self.policy,' ')
+        fresh=schedule.replan(self.c,self.jobs,self.policy,'Post time moved in the source schedule')
+        self.assertEqual(fresh['status'],'scheduled')
+        self.assertEqual(schedule.release(self.c,self.jobs,self.policy),fresh)
+        self.assertEqual(self.c.execute('SELECT old_body FROM delivery_release_replans').fetchone()[0],json.dumps(first))
+        # A replanned window that already passed is still missed, never caught up.
+        cfg={'delivery_policy':self.policy}
+        self.assertEqual(schedule.eligibility(self.c,self.jobs[0],{'jobs':self.jobs},cfg,datetime.fromisoformat(fresh['close'])+timedelta(seconds=1))['status'],'missed_window')
 
 class Store:
     def __init__(self,root):self.root=root;self.db=root/'test.sqlite3'
     def connect(self):
         c=sqlite3.connect(self.db);c.row_factory=sqlite3.Row;return c
+    def inputs(self):
+        # Uploads on by default; tests of the master switch override this.
+        return {'jobs':[]},{'automatic_upload_enabled':True,'desktop_delivery':{'enabled':True}}
 
 class IndependentLibraryTests(unittest.TestCase):
     def test_unavailable_workbook_holds_campaigns_but_runs_checked_library(self):
         from unittest.mock import Mock
         with tempfile.TemporaryDirectory() as directory:
             store=Mock(root=Path(directory))
-            cfg={'desktop_delivery':{'enabled':True}}
+            cfg={'automatic_upload_enabled':True,'desktop_delivery':{'enabled':True}}
             store.inputs.return_value=({'jobs':[]},cfg)
             with patch.object(desktop.shutil,'which',return_value='/bin/ffprobe'), \
                  patch.object(desktop,'config_paths',return_value=(Path(directory),Path(directory)/'source.xlsm')), \
@@ -98,6 +131,103 @@ class WriteTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):desktop.write_file(self.store,self.body)
         self.assertEqual(self.dest.read_bytes(),b'old image')
 
+    def _torn_copy(self):
+        real=desktop.shutil.copyfileobj;calls=[]
+        def copy(src,out,*a):
+            calls.append(1)
+            if len(calls)==1:out.write(b'ne');out.flush();raise OSError('disk vanished mid-write')
+            return real(src,out,*a)
+        return copy
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_failed_in_place_write_restores_previous_bytes_into_same_file(self,_):
+        with patch.object(desktop.shutil,'copyfileobj',side_effect=self._torn_copy()):
+            with self.assertRaisesRegex(OSError,'mid-write'):desktop.write_file(self.store,self.body)
+        self.assertEqual(self.dest.read_bytes(),b'old image');self.assertEqual(self.dest.stat().st_ino,self.inode)
+        with self.store.connect() as c:r=c.execute('SELECT status,body FROM desktop_transfers').fetchone()
+        self.assertEqual(r['status'],'needs_attention')
+        self.assertEqual(json.loads(r['body'])['recovery']['outcome'],'restored_previous')
+    def _interrupted(self,dest_bytes):
+        """Simulate a process killed mid-write: reserved row, backup present, no except handler ran."""
+        token='crashed';staging=self.root/'data/state/desktop-staging'/token;staging.mkdir(parents=True)
+        (staging/'previous-content').write_bytes(b'old image');(staging/'content').write_bytes(b'new image')
+        self.dest.write_bytes(dest_bytes)
+        body={**self.body,'phase':'writing','dest_inode':self.inode}
+        with self.store.connect() as c:
+            c.execute('INSERT INTO desktop_transfers VALUES(?,?,?,?,?,?,?,?)',(token,'j','hero:feed',body['sha256'],'s','reserved',json.dumps(body),'t'))
+        return token
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_crash_mid_write_is_restored_on_next_run(self,_):
+        token=self._interrupted(b'ned image')  # 'ne' of the new bytes written over 'old image'
+        self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'restored_previous')
+        self.assertEqual(self.dest.read_bytes(),b'old image');self.assertEqual(self.dest.stat().st_ino,self.inode)
+        self.assertEqual(desktop.recover_interrupted(self.store),{})  # needs_attention now; never re-run
+    @patch.object(desktop,'drive_id',return_value='other-id')
+    def test_recovery_never_overwrites_a_file_with_different_identity(self,_):
+        token=self._interrupted(b'ned image')
+        self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'torn_file_identity_or_backup_mismatch_not_restored')
+        self.assertEqual(self.dest.read_bytes(),b'ned image')
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_recovery_never_overwrites_a_manual_edit_made_after_the_crash(self,_):
+        token=self._interrupted(b'someone fixed this by hand')
+        self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'unexplained_destination_bytes_left_for_review')
+        self.assertEqual(self.dest.read_bytes(),b'someone fixed this by hand')
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_recovery_does_not_write_while_uploads_are_switched_off(self,_):
+        token=self._interrupted(b'ned image')
+        self.store.inputs=lambda:({'jobs':[]},{'automatic_upload_enabled':False,'desktop_delivery':{'enabled':True}})
+        self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'upload_switch_off_not_restored')
+        self.assertEqual(self.dest.read_bytes(),b'ned image')
+    def test_switch_turned_off_during_staging_changes_nothing(self):
+        calls=[]
+        def inputs():
+            calls.append(1)  # on for the entry check, off by the time the destination would change
+            return {'jobs':[]},{'automatic_upload_enabled':len(calls)==1,'desktop_delivery':{'enabled':True}}
+        self.store.inputs=inputs
+        with patch.object(desktop,'drive_id',return_value='same-id'):
+            with self.assertRaisesRegex(ValueError,'turned off'):desktop.write_file(self.store,self.body)
+        self.assertEqual(self.dest.read_bytes(),b'old image')
+    def test_path_swapped_after_open_is_never_overwritten(self):
+        replacement=b'replacement placed by someone else'
+        def swap(path):
+            if Path(path)==self.dest and not self.swapped:
+                self.swapped=True;self.dest.unlink();self.dest.write_bytes(replacement)
+            return 'same-id'
+        self.swapped=False
+        with patch.object(desktop,'drive_id',side_effect=swap):
+            with self.assertRaises(ValueError):desktop.write_file(self.store,self.body)
+        self.assertEqual(self.dest.read_bytes(),replacement)
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_completed_but_unrecorded_write_is_left_alone(self,_):
+        token=self._interrupted(b'new image')
+        self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'write_completed_receipt_missing')
+        self.assertEqual(self.dest.read_bytes(),b'new image')
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_tick_blocks_after_recovering_an_interrupted_transfer(self,_):
+        self._interrupted(b'new')
+        class S(Store):
+            def inputs(s):return {'jobs':[]},{'automatic_upload_enabled':True,'desktop_delivery':{'enabled':True}}
+        with patch.object(desktop.shutil,'which',return_value='/usr/bin/ffprobe'), \
+             patch.object(desktop.subprocess,'run',return_value=type('R',(),{'returncode':0})()):
+            result=desktop.tick(S(self.root))
+        self.assertEqual(result['status'],'blocked');self.assertIn('recovered',result)
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_staging_keeps_backup_for_retention_window_and_never_touches_unresolved(self,_):
+        token=desktop.write_file(self.store,self.body)
+        folder=self.root/'data/state/desktop-staging'/token
+        self.assertFalse((folder/'content').exists());self.assertTrue((folder/'previous-content').exists())
+        unresolved=self._interrupted(b'new')
+        self.assertEqual(desktop.prune_staging(self.store,14)['removed_dirs'],0)
+        later=datetime.now(timezone.utc)+timedelta(days=15)
+        self.assertEqual(desktop.prune_staging(self.store,14,now=later)['removed_dirs'],1)
+        self.assertFalse(folder.exists());self.assertTrue((self.root/'data/state/desktop-staging'/unresolved).exists())
+    def test_log_signature_ignores_timestamps_and_rotation_keeps_one_backup(self):
+        a={'status':'running','checked_at':'1','jobs':{'x':{'inventory':{'checked_at':'1','n':2}}}}
+        b={'status':'running','checked_at':'2','jobs':{'x':{'inventory':{'checked_at':'2','n':2}}}}
+        self.assertEqual(desktop.log_signature(a),desktop.log_signature(b))
+        self.assertNotEqual(desktop.log_signature(a),desktop.log_signature({**a,'status':'blocked'}))
+        log=self.root/'worker.log';log.write_bytes(b'x'*20)
+        desktop.rotate_log(log,max_bytes=10);self.assertFalse(log.exists());self.assertTrue((self.root/'worker.log.1').exists())
+
     @patch.object(desktop,'drive_id',return_value='same-id')
     def test_readable_rename_preserves_inode_and_identity(self,_):
         new=self.root/'03-scent-photo-square.png'
@@ -146,7 +276,7 @@ class WorkerEnvironmentTests(unittest.TestCase):
             store=Store(Path(tmp));state=store.root/'data/state';state.mkdir(parents=True)
             (state/'folder-routes.json').write_text('{"routes": {}}')
             jobs=[{'id':str(i),'date':f'2026-09-{28+i:02d}','brief_revision':'r'} for i in range(3)]
-            cfg={'desktop_delivery':{'enabled':True}}
+            cfg={'automatic_upload_enabled':True,'desktop_delivery':{'enabled':True}}
             store.inputs=lambda:({'jobs':[]},cfg)
             store.state=lambda:{'jobs':jobs}
             planned=[]
@@ -178,7 +308,7 @@ class WorkerEnvironmentTests(unittest.TestCase):
             store=Store(Path(tmp));state=store.root/'data/state';state.mkdir(parents=True)
             (state/'folder-routes.json').write_text('{"routes": {}}')
             jobs=[{'id':str(i),'date':f'2026-09-{28+i:02d}','brief_revision':'r'} for i in range(3)]
-            cfg={'desktop_delivery':{'enabled':True}}
+            cfg={'automatic_upload_enabled':True,'desktop_delivery':{'enabled':True}}
             store.inputs=lambda:({'jobs':[]},cfg)
             store.state=lambda:{'jobs':jobs}
             planned=[]
@@ -210,9 +340,17 @@ class WorkerEnvironmentTests(unittest.TestCase):
     @patch.object(desktop.shutil,'which',return_value=None)
     def test_missing_video_probe_reports_block_instead_of_silently_skipping_video_sets(self,_):
         class FakeStore:
-            def inputs(self):return {'jobs':[]},{'desktop_delivery':{'enabled':True}}
+            def inputs(self):return {'jobs':[]},{'automatic_upload_enabled':True,'desktop_delivery':{'enabled':True}}
         result=desktop.tick(FakeStore())
         self.assertEqual(result['status'],'blocked')
         self.assertIn('ffprobe',result['reason'])
+
+    def test_global_upload_master_switch_stops_worker(self):
+        for cfg in ({'automatic_upload_enabled':False,'desktop_delivery':{'enabled':True}},
+                    {'desktop_delivery':{'enabled':True}},
+                    {'automatic_upload_enabled':True,'desktop_delivery':{'enabled':False}}):
+            class FakeStore:
+                def inputs(self,cfg=cfg):return {'jobs':[]},cfg
+            self.assertEqual(desktop.tick(FakeStore())['status'],'disabled')
 
 if __name__=='__main__':unittest.main()

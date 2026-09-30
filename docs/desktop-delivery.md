@@ -62,17 +62,26 @@ The worker checks the personal account mount and Google Drive item IDs for the d
 
 For an existing delivered slot, the worker verifies file ID and previous exact bytes, creates a local backup, and writes the new bytes into the same file without replacing its inode. Readable role-format filenames are used. A legacy name is migrated with an exclusive rename only after checking the old exact bytes and Drive ID; the same inode/ID must survive. Collisions or uncertain rename state hold for reconciliation. Current hashes live in receipts, not filenames. Files with unknown previous state, concurrent changes, interrupted writes or duplicate receipts stop for reconciliation. No blind retries or deletions.
 
-Before any write, the exact bytes are snapshotted and a reservation is committed. Repeated ticks skip completed identical handoffs. Changed revisions replace the same slot. Old connector receipts remain history; the connector write path is blocked while this transport owns delivery, preventing competing uploaders.
+Before any write, the exact bytes are snapshotted and a reservation is committed. The reservation records each phase (`reserved`, `renaming`, `renamed`, `writing`) and the destination inode before the destination changes.
+
+Recovery: if a write fails, or the process dies mid-write (the next tick finds the `reserved` row under the lock), the worker inspects the destination without retrying. A torn in-place replacement is restored from the verified backup into the same file, only when the inode and Drive ID still match. A completed-but-unrecorded write, an unchanged destination, a partial new file or an interrupted rename is left untouched and described in the receipt's `recovery` field. Every case becomes `needs_attention`, which holds that set until reconciled; Drive may already have synced intermediate bytes.
+
+Timing exceptions (`desktop_delivery.immediate_exceptions`) must have `id`, `jobs`, a `basis` quoting the user instruction, a timezone-aware `expires_at` and `scope`. Use `exact_signatures` (with one review signature per job) for exact reviewed corrections, or `all_revisions` only when the instruction covers later revisions. Malformed grants never apply and are listed as ignored in the dashboard.
+
+Retention: after a verified handoff the duplicate upload snapshot (`content`) is deleted immediately; the backup of the replaced Drive bytes (`previous-content`) is kept for `desktop_delivery.staging_retention_days` (default 14). Unresolved transfers are never pruned. The worker log records only changed results and rotates to `desktop-worker.log.1` above 5 MB; the per-minute heartbeat is in `desktop-delivery-status.json`. Repeated ticks skip completed identical handoffs. Changed revisions replace the same slot. Old connector receipts remain history; the connector write path is blocked while this transport owns delivery, preventing competing uploaders.
 
 ## Status and control
 
 Local exact-byte readback records `handed_to_drive`; this means the Google client owns the upload. It does not falsely claim a cloud checksum/readback. Optional connector/API readback can mark `cloud_verified` when ID/name/parent/size match; these read calls do not perform the upload. New files obtain their Drive ID from the signed-in desktop filesystem on a later tick. Offline/paused Google sync remains Google's queue and can delay upload beyond the planned release; inspect its sync status for cloud completion.
 
-- `python scripts/desktop_delivery.py check`: plans and validates, never writes into Drive.
-- `python scripts/desktop_delivery.py tick`: processes due accepted files.
-- `python scripts/desktop_delivery.py status`: latest worker result.
-- `python scripts/desktop_delivery.py install`: installs/updates the LaunchAgent.
-- Set `desktop_delivery.enabled` to false in `config/workflow.json` to stop releases; existing bytes already handed to Google are not retracted.
+Use the project runtime `.venv/bin/python` (see README).
+
+- `.venv/bin/python scripts/desktop_delivery.py check`: plans and validates, never writes into Drive. It still records acceptance decisions and release-day plans in the local database.
+- `.venv/bin/python scripts/desktop_delivery.py tick`: processes due accepted files.
+- `.venv/bin/python scripts/desktop_delivery.py status`: latest worker result.
+- `.venv/bin/python scripts/desktop_delivery.py install [--python PATH]`: installs/updates the LaunchAgent with that interpreter (default: the one running the command). It waits for the delivery lock so no transfer is interrupted, refuses cache-managed runtimes and interpreters lacking Pillow/openpyxl/numpy, and restores the previous agent if `launchctl bootstrap` fails.
+- `.venv/bin/python scripts/desktop_delivery.py replan-day --day YYYY-MM-DD --basis "why"`: after a posting day's schedule changed (status `schedule_changed`), replaces its release plan. The old plan is kept in `delivery_release_replans`. The new plan follows normal rules, so a window that already passed stays `missed_window`; this is never a catch-up.
+- Stop every upload with the master switch `automatic_upload_enabled: false` in `config/workflow.json` (checked before every single write, for scheduled sets and all libraries). `desktop_delivery.enabled: false` stops the worker as well. Existing bytes already handed to Google are not retracted. The dashboard's Production status panel shows both switches.
 - `launchctl bootout gui/$(id -u)/com.quentin.belle-house-delivery` unloads the local scheduled trigger.
 
 Credentials stay managed by Google Drive desktop. No token extraction or second OAuth grant is used. Local receipts, backups, source reconciliation and logs remain ignored under `data/state/`.

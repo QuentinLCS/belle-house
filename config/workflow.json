@@ -1226,7 +1226,8 @@
           "2026-09-28-evening"
         ],
         "expires_at": "2026-10-04T17:00:00+00:00",
-        "basis": "Existing onboarding timing exception plus Quentin 28 September: automatic upload, everything local should be uploaded; current finished Monday formats and revisions only."
+        "basis": "Existing onboarding timing exception plus Quentin 28 September: automatic upload, everything local should be uploaded; current finished Monday formats and revisions only.",
+        "scope": "all_revisions"
       },
       {
         "id": "onboarding-interactive-tuesday-2026-09-29",
@@ -1236,7 +1237,8 @@
           "2026-09-29-evening"
         ],
         "expires_at": "2026-09-29T00:00:00+07:00",
-        "basis": "Quentin explicitly requested running the workflow for tomorrow (29 September) during the supervised onboarding week, with his existing instructions for automatic acceptance after QA and automatic upload of all finished formats. Limited to these three Tuesday sets; no future timing exception or paid video authorization."
+        "basis": "Quentin explicitly requested running the workflow for tomorrow (29 September) during the supervised onboarding week, with his existing instructions for automatic acceptance after QA and automatic upload of all finished formats. Limited to these three Tuesday sets; no future timing exception or paid video authorization.",
+        "scope": "all_revisions"
       },
       {
         "id": "onboarding-interactive-wednesday-2026-09-30",
@@ -1246,7 +1248,8 @@
           "2026-09-30-evening"
         ],
         "expires_at": "2026-09-30T00:00:00+07:00",
-        "basis": "Quentin explicitly requested running the Wednesday workflow during the already authorized Sep28–Oct4 onboarding timing exception, with standing autoaccept-after-QA and desktop release. Only Wednesday files; no later timing waiver."
+        "basis": "Quentin explicitly requested running the Wednesday workflow during the already authorized Sep28–Oct4 onboarding timing exception, with standing autoaccept-after-QA and desktop release. Only Wednesday files; no later timing waiver.",
+        "scope": "all_revisions"
       },
       {
         "id": "identity-layout-corrections-20260929",
@@ -1261,7 +1264,8 @@
           "2026-09-29-evening": "5b87691d36f3f2318ff12026eb3d5d5dadac7d3e83d2911cdcf71319d78a8773"
         },
         "expires_at": "2026-10-04T17:00:00+00:00",
-        "basis": "Quentin requests completion/upload of the current layout corrections to already delivered Tuesday sets. Exact review signatures only; within existing onboarding week. No new production authorization. User-requested new collage-left crops and clearer format names, 29 September; same onboarding sets only."
+        "basis": "Quentin requests completion/upload of the current layout corrections to already delivered Tuesday sets. Exact review signatures only; within existing onboarding week. No new production authorization. User-requested new collage-left crops and clearer format names, 29 September; same onboarding sets only.",
+        "scope": "exact_signatures"
       },
       {
         "id": "onboarding-interactive-thursday-2026-10-01",
@@ -1271,7 +1275,8 @@
           "2026-10-01-evening"
         ],
         "expires_at": "2026-10-01T00:00:00+07:00",
-        "basis": "Quentin explicitly requests Thursday workflow during already authorized Sep28-Oct4 supervised onboarding, with standing autoaccept after actual QA and background desktop delivery. Scope only these three finished Thursday image sets; normal seven-day rule unchanged."
+        "basis": "Quentin explicitly requests Thursday workflow during already authorized Sep28-Oct4 supervised onboarding, with standing autoaccept after actual QA and background desktop delivery. Scope only these three finished Thursday image sets; normal seven-day rule unchanged.",
+        "scope": "all_revisions"
       },
       {
         "id": "onboarding-interactive-rest-week-2026-10-02",
@@ -1281,7 +1286,8 @@
           "2026-10-02-evening"
         ],
         "expires_at": "2026-10-02T00:00:00+07:00",
-        "basis": "Interactive rest-of-week production requested by Quentin within the previously authorized Sep28-Oct4 onboarding exception; standing automatic acceptance only after actual current QA. Existing worker owns delivery, one posting-day batch at a time. Normal seven-day policy unchanged."
+        "basis": "Interactive rest-of-week production requested by Quentin within the previously authorized Sep28-Oct4 onboarding exception; standing automatic acceptance only after actual current QA. Existing worker owns delivery, one posting-day batch at a time. Normal seven-day policy unchanged.",
+        "scope": "all_revisions"
       },
       {
         "id": "onboarding-interactive-rest-week-2026-10-03",
@@ -1291,7 +1297,8 @@
           "2026-10-03-evening"
         ],
         "expires_at": "2026-10-03T00:00:00+07:00",
-        "basis": "Interactive rest-of-week production requested by Quentin within the previously authorized Sep28-Oct4 onboarding exception; standing automatic acceptance only after actual current QA. Existing worker owns delivery, one posting-day batch at a time. Normal seven-day policy unchanged."
+        "basis": "Interactive rest-of-week production requested by Quentin within the previously authorized Sep28-Oct4 onboarding exception; standing automatic acceptance only after actual current QA. Existing worker owns delivery, one posting-day batch at a time. Normal seven-day policy unchanged.",
+        "scope": "all_revisions"
       },
       {
         "id": "onboarding-interactive-rest-week-2026-10-04",
@@ -1301,7 +1308,8 @@
           "2026-10-04-evening"
         ],
         "expires_at": "2026-10-04T00:00:00+07:00",
-        "basis": "Interactive rest-of-week production requested by Quentin within the previously authorized Sep28-Oct4 onboarding exception; standing automatic acceptance only after actual current QA. Existing worker owns delivery, one posting-day batch at a time. Normal seven-day policy unchanged."
+        "basis": "Interactive rest-of-week production requested by Quentin within the previously authorized Sep28-Oct4 onboarding exception; standing automatic acceptance only after actual current QA. Existing worker owns delivery, one posting-day batch at a time. Normal seven-day policy unchanged.",
+        "scope": "all_revisions"
       }
     ],
     "notifications": {

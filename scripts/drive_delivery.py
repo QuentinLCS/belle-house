@@ -120,12 +120,15 @@ def scope_current(c,j):
 def source_cleared(store,asset):
     path=store.root/'data/state/source-use-audits.json'
     if not path.exists() or not asset.get('file'):return False
-    audit=json.loads(path.read_text()).get(asset['file']['sha256'],{})
+    from file_cache import read_json
+    audit=read_json(path).get(asset['file']['sha256'],{})
     if audit.get('status')!='generated_output_provenance_checked' or audit.get('asset_id') not in {asset['asset_id'],asset.get('alias_of')}:return False
     if not audit.get('evidence') or not audit.get('basis'):return False
     for record in audit['evidence']:
         p=(store.root/record['path']).resolve()
-        if not p.is_relative_to(store.root.resolve()) or not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=record['sha256']:return False
+        if not p.is_relative_to(store.root.resolve()) or not p.is_file():return False
+        files=getattr(store,'files',None)
+        if (files.sha256(p) if files else hashlib.sha256(p.read_bytes()).hexdigest())!=record['sha256']:return False
     return True
 
 def init(c):

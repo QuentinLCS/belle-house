@@ -6,7 +6,7 @@ import drive_reorganize as moves
 class RelocationTests(ReplacementTests):
     def test_observed_move_requires_exact_file_and_records_without_write(self):
         self.delivered_hero()
-        route={'id':'perfume','parent_id':'day','level':'perfume','product_name':'Dior Test','name':'Morning - Dior Test - 28-09-2026'}
+        route={'id':'perfume','parent_id':'day','level':'perfume','product_name':'Dior Test','name':'01 - Morning - Dior Test - 28-09-2026'}
         path=self.root/'data/state/folder-routes.json'
         data=json.loads(path.read_text());data['routes'][self.job['id']]=route;path.write_text(json.dumps(data))
         self.evidence['chain'].append({'id':'perfume','title':route['name'],'parent_ids':['day'],'mime_type':'application/vnd.google-apps.folder'})
@@ -19,7 +19,7 @@ class RelocationTests(ReplacementTests):
         self.assertNotIn('tool',result)
     def test_move_preserves_identity_and_blocks_uncertain_retry(self):
         self.delivered_hero()
-        route={'id':'perfume','parent_id':'day','level':'perfume','product_name':'Dior Test','name':'Morning - Dior Test - 28-09-2026'}
+        route={'id':'perfume','parent_id':'day','level':'perfume','product_name':'Dior Test','name':'01 - Morning - Dior Test - 28-09-2026'}
         path=self.root/'data/state/folder-routes.json'
         data=json.loads(path.read_text());data['routes'][self.job['id']]=route;path.write_text(json.dumps(data))
         self.evidence['chain'].append({'id':'perfume','title':route['name'],'parent_ids':['day'],'mime_type':'application/vnd.google-apps.folder'})

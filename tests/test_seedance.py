@@ -1,4 +1,4 @@
-import sys, tempfile, unittest
+import json, sys, tempfile, unittest
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
@@ -27,6 +27,45 @@ class Spend(unittest.TestCase):
   reserve('one','hash',self.a,self.c,self.db)
   with connect(self.db) as c:c.execute("UPDATE requests SET status='succeeded',actual_usd=.3")
   self.assertEqual(reserve('two','new',self.a,self.c,self.db)['reserved_usd'],1)
+ def test_provider_confirmed_failure_does_not_lock_out_spending(self):
+  reserve('one','hash',self.a,self.c,self.db)
+  for status in ('failed','expired'):
+   with connect(self.db) as c:c.execute("UPDATE requests SET status=?",(status,))
+   reserve('next-'+status,'hash-'+status,self.a,self.c,self.db)
+   with connect(self.db) as c:c.execute("DELETE FROM requests WHERE id=?",('next-'+status,))
+  with connect(self.db) as c:
+   c.execute("UPDATE requests SET status='unknown'")
+  with self.assertRaises(ValueError):reserve('blocked','hash-b',self.a,self.c,self.db)
+ def test_failed_reservation_still_counts_toward_monthly_budget(self):
+  self.c['video_format_policy']['monthly_planned_allowance_usd']=1.5
+  reserve('one','hash',self.a,self.c,self.db)
+  with connect(self.db) as c:c.execute("UPDATE requests SET status='failed'")
+  with self.assertRaises(ValueError):reserve('two','hash2',self.a,self.c,self.db)
+ def test_snapshot_already_includes_older_usage(self):
+  old=(datetime.now(timezone.utc)-timedelta(days=10)).isoformat()
+  with connect(self.db) as c:
+   c.execute('INSERT INTO requests VALUES(?,?,?,?,?,?,?,?,?,?)',('old','2000-01',old,'succeeded',1,.6,9_000_000,'t','h-old',9_000_000))
+  self.a['remaining_pack_tokens']=300_000
+  reserve('one','hash',self.a,self.c,self.db)  # the 10-day-old request is inside the snapshot
+ def test_recent_requests_within_provider_lag_are_subtracted_using_actual_tokens(self):
+  recent=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()
+  with connect(self.db) as c:
+   c.execute('INSERT INTO requests VALUES(?,?,?,?,?,?,?,?,?,?)',('recent','2000-01',recent,'succeeded',1,.6,232559,'t','h-recent',100_000))
+  self.a['remaining_pack_tokens']=332_558
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
+  self.a['remaining_pack_tokens']=332_559
+  reserve('one','hash',self.a,self.c,self.db)
+ def test_existing_utc_labelled_rows_count_in_their_vietnam_month(self):
+  from seedance import budget_month
+  now=datetime.now(timezone.utc);self.c['video_format_policy']['monthly_planned_allowance_usd']=1.5
+  # Old rows were labelled with the UTC month; the created time decides the business month.
+  with connect(self.db) as c:
+   c.execute('INSERT INTO requests VALUES(?,?,?,?,?,?,?,?,?,?)',('old','1999-01',now.isoformat(),'succeeded',1,1,0,'t','h-old',0))
+  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
+ def test_budget_month_uses_vietnam_time(self):
+  from seedance import budget_month
+  self.assertEqual(budget_month(datetime(2026,9,30,18,30,tzinfo=timezone.utc)),'2026-10')
+  self.assertEqual(budget_month(datetime(2026,9,30,16,59,tzinfo=timezone.utc)),'2026-09')
  def test_attended_confirmation_is_request_snapshot_and_amount_bound(self):
   import json,hashlib
   now=datetime.now(timezone.utc);self.a['balance_checked_at']=(now-timedelta(days=2)).isoformat()
@@ -60,11 +99,20 @@ class HDSubmission(unittest.TestCase):
   self.plan={'model':MODEL,'parameters':dict(HD_PARAMETERS),'job_id':'pilot','assessment_revision':'15','motion_revision':'r6','prompt_path':'prompt.txt','prompt_sha256':sha(self.root/'prompt.txt'),'references':[{'path':'source.jpg','sha256':sha(self.root/'source.jpg'),'role':'reference_image','source_kind':'official_product'}],'pricing':{'verified':True,'checked_at':now.isoformat(),'model':MODEL,'parameters':dict(HD_PARAMETERS),'usd_per_million_tokens':7,'pack_usd_per_million':4.3,'input_video':False,'audio_included':True,'sources':['https://docs.byteplus.com/en/docs/ModelArk/1544106']}}
   self.plan['shot_contract']={'revision':'video-shot-contract-r3','shots':[{'start':0,'end':4,'label_facing_camera':True,'camera_settled':True,'product_presence':'visible','action':'Hold supported bottle at fixed scale; fabric moves.'}]}
   self.path=self.root/'plan.json';self.path.write_text(json.dumps(self.plan))
-  self.cfg={'monthly_generation_cap_usd':30,'video_format_policy':{'monthly_planned_allowance_usd':20,'ending':{'extension_seconds':.8,'short_hold_seconds':2.4,'feature_hold_seconds':3.3}},'pilot_video_authorization':{'enabled':True,'request_id':'one','plan_sha256':sha(self.path),'max_reserved_usd':1}}
+  self.cfg={'paid_generation_enabled':True,'monthly_generation_cap_usd':30,'video_format_policy':{'monthly_planned_allowance_usd':20,'ending':{'extension_seconds':.8,'short_hold_seconds':2.4,'feature_hold_seconds':3.3}},'pilot_video_authorization':{'enabled':True,'request_id':'one','plan_sha256':sha(self.path),'max_reserved_usd':1}}
   (self.root/'config/workflow.json').write_text(json.dumps(self.cfg))
   (self.root/'data/state/reviews/pilot.json').write_text(json.dumps({'scent_assessment':{'revision':'15'},'motion_brief':{'revision':'r6'}}))
   (self.root/'data/state/byteplus-account.json').write_text(json.dumps({'balance_checked_at':now.isoformat(),'verified_on':now.date().isoformat(),'expires_at':(now+timedelta(days=30)).isoformat(),'model_activation_verified':True,'pack':'Dreamina-Seedance-2.0-pack-1000ktokens','remaining_pack_tokens':6900000}))
  def tearDown(self):self.tmp.cleanup()
+ def test_master_switch_blocks_submission_before_reservation(self):
+  from unittest.mock import patch
+  from seedance import submit
+  self.cfg['paid_generation_enabled']=False
+  (self.root/'config/workflow.json').write_text(json.dumps(self.cfg))
+  with patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'master switch'):submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  self.assertFalse(self.db.exists() and connect(self.db).execute('SELECT 1 FROM requests').fetchone())
  def test_crop_guide_in_actual_payload(self):
   from seedance import prepare_payload
   payload=prepare_payload(self.plan,self.root)

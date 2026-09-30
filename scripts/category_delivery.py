@@ -16,7 +16,7 @@ def enabled(store):
     config = store.inputs()[1]
     with store.connect() as c:
         policy = automation_policy.settings(c, config)
-    return (config.get('desktop_delivery', {}).get('enabled') and
+    return (desktop.uploads_enabled(config) and
             config.get('category_roundups', {}).get('enabled') and
             policy['enabled'] and policy['workflow_approved'] and policy['acceptance_only'])
 

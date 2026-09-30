@@ -119,7 +119,7 @@ def sync_library(store,cfg,expected,dry_run=False):
             for body in plans:
                 if dry_run:continue
                 fresh=dd.get_job(store,j['id']);current_cfg=store.inputs()[1]
-                if (not current_cfg.get('desktop_delivery',{}).get('enabled')
+                if (not desktop.uploads_enabled(current_cfg)
                     or not current_cfg['desktop_delivery'].get('celebrity_library',{}).get('enabled')
                     or not desktop.accepted(store,fresh) or fresh['review_signature']!=body['signature']):
                     raise ValueError('Acceptance or feedback changed before celebrity library delivery')

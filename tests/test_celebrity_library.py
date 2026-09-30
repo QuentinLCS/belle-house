@@ -64,7 +64,7 @@ class LibraryTests(unittest.TestCase):
         dest=self.parent/'library';dest.mkdir()
         a={'asset_id':'card','role':'celebrity','export_profile':'square','path':'outputs/card.png','file':{'sha256':desktop.sha(source)}}
         j={'id':'j','date':'2026-09-28','slot':'morning','product':'Dior','review_signature':'s','review_context':{},'route':{'id':'dated'}}
-        self.store.inputs=lambda:({}, {'desktop_delivery':{'readable_filenames':True}})
+        self.store.inputs=lambda:({}, {'automatic_upload_enabled':True,'desktop_delivery':{'enabled':True,'readable_filenames':True}})
         # A different original receipt must never be reused for a library copy.
         with self.store.connect() as c:
             c.execute('INSERT INTO desktop_transfers VALUES(?,?,?,?,?,?,?,?)',('original','j','celebrity:square',a['file']['sha256'],'s','cloud_verified',json.dumps({'destination_name':'original.png','remote_id':'original-id'}),'now'))
