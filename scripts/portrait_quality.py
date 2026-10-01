@@ -6,14 +6,37 @@ from export_media import geometry, sha, profile_target
 
 CHECKS=('native_face_detail','no_compression_damage','no_motion_blur','no_artificial_upscale','all_crops_inspected')
 
-def asset_matches(root, asset, source_hash):
+def crops_digest(crops):
+    """Identity of the exact crops a reviewer inspected (box and output size per profile)."""
+    import hashlib
+    value={n:[g['crop_box_pixels'],g['output_size']] for n,g in sorted(crops.items())}
+    return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
+
+
+def asset_matches(root, asset, source_hash, crops=None):
     try:
         receipt=json.loads((Path(root)/asset['export_manifest']).read_text())
         entries=[e for e in receipt['exports'] if e.get('output_sha256')==asset['file']['sha256']]
-        return len(entries)==1 and entries[0].get('source_sha256')==source_hash and not entries[0]['geometry'].get('upscaled')
+        if not (len(entries)==1 and entries[0].get('source_sha256')==source_hash and not entries[0]['geometry'].get('upscaled')):return False
+        profile=entries[0].get('profile',asset.get('export_profile'))
+        # When the inspected crop for this profile is known, the export must use exactly it.
+        if crops and profile in crops and entries[0]['geometry'].get('crop_box_pixels')!=crops[profile]['crop_box_pixels']:return False
+        return True
     except (OSError,ValueError,KeyError,TypeError):return False
 
-def assess(source, portrait, review, profiles):
+
+def fit_receipt(root, asset):
+    """portrait-fit.json written next to a composition (newer cards), or None for older ones."""
+    try:manifest=(Path(root)/asset['export_manifest']).resolve()
+    except (KeyError,TypeError):return None
+    for folder in list(manifest.parents)[:3]:
+        candidate=folder/'portrait-fit.json'
+        if candidate.is_file():
+            try:return json.loads(candidate.read_text())
+            except ValueError:return {'status':'blocked','issues':['Unreadable portrait-fit receipt.']}
+    return None
+
+def assess(source, portrait, review, profiles, require_crop_binding=False):
     source=Path(source);issues=[];crops={}
     if not source.is_file():return {'status':'blocked','issues':['Original portrait is missing.']}
     digest=sha(source)
@@ -30,10 +53,15 @@ def assess(source, portrait, review, profiles):
             if g['upscaled']:issues.append(f'{name}: native crop {g["native_content_size"]} cannot fill {profile["size"]} without enlargement.')
         except ValueError as exc:issues.append(f'{name}: {exc}')
     review=review or {}
+    current=crops_digest(crops) if len(crops)==len(selected) else None
+    if review.get('crops_digest') and review['crops_digest']!=current:
+        issues.append('Crops changed since inspection (focal point, bounds, size or profiles); inspect the new crops.')
+    elif require_crop_binding and not review.get('crops_digest'):
+        issues.append('Record crops_digest of the inspected crops (from this check) in the portrait review.')
     if review.get('source_sha256')!=digest:issues.append('Visual inspection must bind this exact original file.')
     if review.get('status')!='passed' or not review.get('checked_at') or not review.get('notes') or not all(review.get(k) is True for k in CHECKS):
         issues.append('Inspect face detail, compression, blur, authenticity of native detail and every intended crop before use.')
-    return {'status':'passed' if not issues else 'blocked','source_sha256':digest,'native_size':size,'crops':crops,'issues':issues,'visual_review':review}
+    return {'status':'passed' if not issues else 'blocked','source_sha256':digest,'native_size':size,'crops':crops,'crops_digest':current,'issues':issues,'visual_review':review}
 
 
 FIT_FIELDS=('palette','wardrobe_expression','setting','lighting','perfume_mood')
@@ -43,7 +71,8 @@ def assess_fit(source_hash, context, review):
     review=review or {};issues=[]
     if review.get('source_sha256')!=source_hash:
         issues.append('Portrait fit must bind the exact source photograph.')
-    if not context.get('assessment_revision') or review.get('assessment_revision')!=context.get('assessment_revision'):
+    # Revisions are stored as numbers in some files and strings in others; compare their text.
+    if context.get('assessment_revision') in (None,'') or str(review.get('assessment_revision'))!=str(context.get('assessment_revision')):
         issues.append('Portrait fit must bind the current scent assessment revision.')
     if review.get('status')!='passed' or not review.get('checked_at'):
         issues.append('Record completed visual portrait-fit inspection.')

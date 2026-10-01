@@ -172,11 +172,15 @@ def select(products, plans, cfg, seed):
         if frozenset(p['id'] for p in chosen) in previous and len(pool) > n:
             # Choose the least-used alternative; never replace a less-used item
             # with a heavily repeated item merely for visual novelty.
-            for replacement in pool[n:]:
-                proposed = chosen[:-1] + [replacement]
-                if counts[replacement['id']] <= counts[chosen[-1]['id']] and frozenset(p['id'] for p in proposed) not in previous:
-                    chosen = proposed
-                    break
+            def swap():
+                # Most-used slots first, so fairness never gets worse.
+                for slot in sorted(range(n), key=lambda i: -counts[chosen[i]['id']]):
+                    for replacement in pool[n:]:
+                        proposed = chosen[:slot] + [replacement] + chosen[slot+1:]
+                        if counts[replacement['id']] <= counts[chosen[slot]['id']] and frozenset(p['id'] for p in proposed) not in previous:
+                            return proposed
+                return chosen
+            chosen = swap()
         score = (sum(counts[p['id']] for p in chosen) / n, categories[category], -cfg['categories'][category].get('observed_likes_approx', 0), rng.random())
         candidates.append((score, category, chosen))
     if not candidates:
@@ -614,7 +618,7 @@ def render_ring(plan, products, cfg, root=ROOT):
     for export in exports:
         validate_layout(export)
     return {'exports':exports,'logo_sha256':sha(logo_path),'mood_binding':digest(moods),
-            'design_binding':design_binding(cfg,plan['category']),'status':'demo_only' if demo else 'rendered_pending_visual_qa'}
+            'design_binding':design_binding(cfg,plan['category'],layout_name(plan,cfg)),'status':'demo_only' if demo else 'rendered_pending_visual_qa'}
 
 
 def validate_layout(export):

@@ -209,6 +209,7 @@ def scent_card(scene_path, logo_path, layers, size, output, title, subtitle, pal
     col_w=(right-left)/cols
     positioned=[]; y=top_y
     for layer in layers:
+        if d.textlength(layer['label'],font=font(head_size,True))>right-left:raise ValueError(f'Section heading too wide: {layer["label"]}, width {right-left}')
         d.text((left,y),layer['label'],font=font(head_size,True),fill=ink)
         d.line((left,y+heading*.72,right,y+heading*.72),fill=rule,width=1)
         y+=heading
@@ -312,7 +313,9 @@ def celebrity_overlay(spec, profile, bottle_path, logo_path, output):
 def compose_celebrity(spec_path,s):
     base=spec_path.parent; root=(base/s['output_dir']).resolve()
     if root.exists():raise ValueError('Output already exists; use a new revision')
-    quality=portrait_quality.assess((base/s['portrait']['source']).resolve(),s['portrait'],s.get('portrait_quality'),PROFILES)
+    # Every exported profile must be among the inspected crops, bound by crops_digest.
+    if set(s['portrait'].get('profiles',PROFILES))!=set(PROFILES):raise ValueError('Portrait inspection must cover every exported profile')
+    quality=portrait_quality.assess((base/s['portrait']['source']).resolve(),s['portrait'],s.get('portrait_quality'),PROFILES,require_crop_binding=True)
     if quality['status']!='passed':raise ValueError('Portrait quality failed: '+'; '.join(quality['issues']))
     fit=portrait_quality.assess_fit(quality['source_sha256'],s.get('context',{}),s.get('portrait_fit'))
     if fit['status']!='passed':raise ValueError('Portrait fit failed: '+'; '.join(fit['issues']))

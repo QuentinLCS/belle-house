@@ -99,6 +99,12 @@ class CardLayoutTests(unittest.TestCase):
             from portrait_quality import CHECKS
             spec['portrait_quality']={'status':'passed','source_sha256':compose.sha(root/'portrait.jpg'),'checked_at':'2026-09-28','notes':'Synthetic isolated fixture',**{k:True for k in CHECKS}}
             spec['portrait_fit']={'status':'passed','source_sha256':compose.sha(root/'portrait.jpg'),'assessment_revision':'test','checked_at':'2026-09-29',**{k:'Synthetic isolated fit fixture' for k in compose.portrait_quality.FIT_FIELDS}}
+            # A missing crops_digest is refused for a new composition...
+            path.write_text(json.dumps(spec))
+            with self.assertRaisesRegex(ValueError,'crops_digest'):compose.compose(path)
+            # ...and the reviewer records the digest of the crops actually inspected.
+            check=compose.portrait_quality.assess(root/'portrait.jpg',spec['portrait'],spec['portrait_quality'],compose.PROFILES)
+            spec['portrait_quality']['crops_digest']=check['crops_digest']
             path.write_text(json.dumps(spec))
             output=compose.compose(path)
             manifest=json.loads((output/'photos/manifest.json').read_text())

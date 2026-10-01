@@ -49,3 +49,18 @@ class PortraitFitTests(unittest.TestCase):
         self.assertEqual(q.assess_fit('source',{'assessment_revision':16},review)['status'],'blocked')
         review['lighting']=''
         self.assertEqual(q.assess_fit('source',context,review)['status'],'blocked')
+
+
+class CropBindingTests(unittest.TestCase):
+    def test_moving_the_crop_invalidates_an_earlier_inspection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            src=Path(folder)/'p.jpg';Image.new('RGB',(4000,3000),'#556677').save(src)
+            profiles={'story':{'size':[1080,1920]},'square':{'size':[1440,1440]}}
+            portrait={'focal_point':[.3,.5],'protected_box':[.2,.1,.4,.9],'profiles':['story','square']}
+            review={'status':'passed','source_sha256':q.sha(src),'checked_at':'2026-10-01','notes':'n',**{k:True for k in q.CHECKS}}
+            first=q.assess(src,portrait,review,profiles)
+            review['crops_digest']=first['crops_digest']
+            self.assertEqual(q.assess(src,portrait,review,profiles,require_crop_binding=True)['status'],'passed')
+            moved={**portrait,'focal_point':[.7,.5],'protected_box':[.6,.1,.8,.9]}
+            again=q.assess(src,moved,review,profiles)
+            self.assertEqual(again['status'],'blocked');self.assertIn('Crops changed',' '.join(again['issues']))

@@ -8,7 +8,7 @@ from compose_image_set import logo_image
 ROOT=Path(__file__).resolve().parents[1]
 def compose(spec_path):
     spec=json.loads(Path(spec_path).read_text());t=json.loads((ROOT/spec['template']).read_text())
-    w,h=t['canvas'];scene=Image.open(ROOT/spec['scene']);im=scene.convert('RGB').resize((w,h),Image.Resampling.LANCZOS);d=ImageDraw.Draw(im)
+    w,h=t['canvas'];scene=Image.open(ROOT/spec['scene']);im=ImageOps.fit(scene.convert('RGB'),(w,h),Image.Resampling.LANCZOS)  # crop, never stretch;d=ImageDraw.Draw(im)
     fonts=Path('/System/Library/Fonts/Supplemental');ink=spec.get('ink','#302637');muted=spec.get('muted','#625769')
     def font(n,b=False):return ImageFont.truetype(str(fonts/('Arial Bold.ttf' if b else 'Arial.ttf')),n)
     def text(s,x,y,n=25,b=False,fill=ink,anchor='lt'):

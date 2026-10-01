@@ -153,7 +153,14 @@ class Store:
         quality_ok=not quality_required or bool(quality and quality['status']=='passed' and quality.get('crops'))
         for a in assets:
             if a.get('role')=='celebrity':
-                a['portrait_quality_ok']=not quality_required or bool(quality_ok and portrait_quality.asset_matches(self.root,a,quality['source_sha256']))
+                a['portrait_quality_ok']=not quality_required or bool(quality_ok and portrait_quality.asset_matches(self.root,a,quality['source_sha256'],quality.get('crops')))
+                fit=portrait_quality.fit_receipt(self.root,a) if quality_required else None
+                if fit is not None:
+                    # Newer compositions carry fit evidence: it must still bind this portrait and the current assessment.
+                    a['portrait_fit']=portrait_quality.assess_fit(quality and quality.get('source_sha256'),{'assessment_revision':(ev.get('scent_assessment') or {}).get('revision')},fit.get('visual_review'))
+                    a['portrait_quality_ok']=a['portrait_quality_ok'] and a['portrait_fit']['status']=='passed'
+                elif quality_required:
+                    a['portrait_fit']={'status':'not_recorded','note':'Composed before portrait-fit evidence was required (29 Sep 2026); advisory.'}
         story_format=ev.get('story_plan',{}).get('format',ev.get('motion_brief',{}).get('format',cfg.get('video_format_policy',{}).get('default_story_format','short')))
         story_role='story' if story_format=='still' else 'video'
         def chosen(role):

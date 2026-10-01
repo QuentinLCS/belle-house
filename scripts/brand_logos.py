@@ -37,7 +37,9 @@ def paste(canvas,brand,box,color='black',root=ROOT,align='center'):
     factor=min(optical_scale,fit_scale)
     im=im.resize((max(1,round(im.width*factor)),max(1,round(im.height*factor))),Image.Resampling.LANCZOS)
     left=x+({'left':0,'center':(w-im.width)//2,'right':w-im.width}[align]);top=y+(h-im.height)//2
-    canvas.paste(im,(left,top),im)
+    im=im.convert('RGBA')
+    if canvas.mode=='RGBA':canvas.alpha_composite(im,(left,top))  # paste(im,pos,im) would apply alpha twice
+    else:canvas.paste(im,(left,top),im)
     return {'id':b['id'],'brand':b['brand'],'sha256':v['sha256'],'path':v['path'],'variant':variant,'bounds':[left,top,left+im.width,top+im.height],'source_url':b['source_url'],'sizing':{'mode':'visible-ink-area-r1','target_ink_area':round(target_area,2),'actual_ink_area':round(ImageStat.Stat(im.getchannel('A')).sum[0]/255,2),'limited_by_bounds':fit_scale<optical_scale}}
 
 def split_label(label,root=ROOT):

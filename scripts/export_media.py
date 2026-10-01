@@ -187,6 +187,8 @@ def build_plan(spec_path):
                 geom.update(scaled_content_size=target, output_size=target,
                             offset=[0, 0], upscaled=False)
             if meta['kind'] == 'video':
+                if any(v % 2 for v in target):
+                    raise ValueError(f'{name}: video output {target} must have even dimensions for H.264')
                 geom['requested_output_size'] = requested_target
                 geom['resolution_policy'] = 'no_upscale_after_crop'
             entry = {'asset_id': asset_id, 'profile': name, 'source': str(source),
@@ -237,8 +239,12 @@ def render(entry, dest):
                     canvas.alpha_composite(layer)
             canvas.convert('RGB').save(dest)
     else:
-        if g['upscaled'] or any(o > n for o, n in zip(g['output_size'], g['native_content_size'])):
+        box = g['crop_box_pixels']; native = (box[2] - box[0], box[3] - box[1])
+        # Measure the real crop: recorded native size/upscaled flags are not trusted.
+        if g['upscaled'] or any(o > n for o, n in zip(g['output_size'], native)):
             raise ValueError('Video upscaling is disabled; rebuild the export plan at native crop resolution')
+        if any(v % 2 for v in g['output_size']):
+            raise ValueError('Video output dimensions must be even for H.264')
         x, y, right, bottom = g['crop_box_pixels']
         rw, rh = g['scaled_content_size']; tw, th = g['output_size']; px, py = g['offset']
         vf = f'crop={right-x}:{bottom-y}:{x}:{y},scale={rw}:{rh}:flags=lanczos,setsar=1'
