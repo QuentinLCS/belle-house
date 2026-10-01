@@ -6,6 +6,20 @@ The uploader must handle completed videos without an extra approval or an unavai
 
 The current one-shot adapter accepts exactly 4-second shorts or explicitly planned 12-second features, Seedance 2.0 / 720p / 9:16 / synchronized audio / one or two official product images / no input video. Reservations are $1 or $3 respectively, within the $20 planned budget; $10 remains protected. Current feedback, assessment, motion brief, exact plan and references bind the request. Unknown submissions cannot retry. The older four-second-only limitation below is historical. The Sauvage feature succeeded with 260,100 usage tokens, $1.8207 prepaid equivalent; submission authorization is consumed. Generation success is not completed sound or delivery QA.
 
+## Automatic short video — latest 1 October 2026
+
+At Quentin's request the day's selected short generates automatically. `scripts/seedance.py submit` accepts, besides an exact attended `pilot_video_authorization`, the `video_automation` policy in `config/workflow.json`. All of these must hold:
+- the plan's job is the `video_job` of `data/state/day-plans/<date>.json`;
+- the request id is `auto-<job>-<first 12 hex of plan sha256>`;
+- the video is a 4–7 s short;
+- at most $1.75 is reserved;
+- no other automatic request exists for that posting day;
+- the master switch is on.
+
+The monthly cap, the reservation before the single POST, no retries and the uncertain-outcome rules are unchanged, and all of these are rechecked immediately before the POST.
+
+A prepaid snapshot older than 24 hours is usable for up to 14 days only when the snapshot minus every request since it (actual tokens, or the full reservation when unknown) stays above 1,000,000 tokens. The receipt records `quota_basis: ledger_projected_prior_snapshot`. Refresh the snapshot from the BytePlus console when it falls short. Pricing evidence may be up to 7 days old in automatic mode.
+
 ## Attended HD/audio pilot — latest 27 September 2026
 
 The one-shot submitter now supports exactly Seedance 2.0, four seconds, 720p, 9:16, synchronized audio, one or two original product image references, and no input video. Exact prompt/reference/plan hashes and current assessment/motion revisions are checked. One $1 reservation is committed before POST; duplicates and uncertain outcomes cannot retry. Fresh exact-mode pricing and prepaid evidence are required. Nine focused tests cover spending, unsupported modes, changed inputs/context, duplicate prevention and uncertain submission retention.

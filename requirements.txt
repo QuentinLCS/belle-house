@@ -5,3 +5,4 @@ pillow==12.3.0
 numpy==2.5.3
 # openpyxl uses defusedxml automatically when installed (hardened XML parsing).
 defusedxml==0.7.1
+truststore==0.10.4

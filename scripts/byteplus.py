@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 'https://ark.ap-southeast.bytepluses.com/api/v3'
@@ -25,6 +25,17 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         # Do not forward credentials to a redirect destination.
         return None
+
+def opener():
+    """HTTPS opener that refuses redirects and verifies certificates against the macOS
+    system trust store (truststore) when installed: python.org builds otherwise lack the
+    keychain roots and fail verification. Verification is never disabled."""
+    try:
+        import truststore
+        return build_opener(NoRedirect(), HTTPSHandler(context=truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)))
+    except ImportError:
+        return build_opener(NoRedirect())
+
 
 def load_key(path=KEY_FILE):
     key = os.environ.get('BELLE_HOUSE_ARK_API_KEY')
@@ -58,7 +69,7 @@ def check_connection(key, opener=None):
     query = urlencode({'page_size':1, 'filter.model':MODEL})
     req = Request(BASE + '/contents/generations/tasks?' + query,
                   headers={'Authorization':'Bearer ' + key, 'Accept':'application/json'}, method='GET')
-    opener = opener or build_opener(NoRedirect())
+    opener = opener or globals()['opener']()
     try:
         with opener.open(req, timeout=20) as response:
             payload = json.loads(response.read(1024 * 1024))

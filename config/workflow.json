@@ -6,7 +6,7 @@
   "drive_root_id": "1WLJzQRwxq2w7FCY8HsXDjRIMOriXJVCY",
   "monthly_generation_cap_usd": 30,
   "monthly_generation_cap_scope": "video_only_images_use_chatgpt_no_image_reserve",
-  "paid_generation_enabled": false,
+  "paid_generation_enabled": true,
   "automatic_upload_enabled": true,
   "pilot_product": "Bois D'argent Christian Dior Paris",
   "pilot_slot": "2026-09-28-morning",
@@ -1213,6 +1213,94 @@
         {
           "id": "1OJQEm0iy1y4KnbeCvM_98_O-nwt31jod",
           "name": "03 - Evening - Creed Aventus & Aventus for Her - 04-10-2026"
+        }
+      ],
+      "2026-10-05-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "05-10-2026 to 11-10-2026",
+          "id": "1E95wtoaaaxI7bAGnO09ZJRNfpc4gTfpG"
+        },
+        {
+          "name": "01 - Monday 05-10-2026",
+          "id": "14ktpIbZ7jiu2jWO5VDygUk52xnBIQguR"
+        },
+        {
+          "name": "01 - Morning - Lancôme Miracle - 05-10-2026",
+          "id": "1jNBKMb6MD6A_E_zAqL1iFq5oDQDZ3wPe"
+        }
+      ],
+      "2026-10-05-evening": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "05-10-2026 to 11-10-2026",
+          "id": "1E95wtoaaaxI7bAGnO09ZJRNfpc4gTfpG"
+        },
+        {
+          "name": "01 - Monday 05-10-2026",
+          "id": "14ktpIbZ7jiu2jWO5VDygUk52xnBIQguR"
+        },
+        {
+          "name": "03 - Evening - Dior Jasmin des Anges Esprit de Parfum - 05-10-2026",
+          "id": "1X6YYpTNrp--rdC_KZAq4SK90qVpBv5Wa"
+        }
+      ],
+      "2026-10-06-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "05-10-2026 to 11-10-2026",
+          "id": "1E95wtoaaaxI7bAGnO09ZJRNfpc4gTfpG"
+        },
+        {
+          "name": "02 - Tuesday 06-10-2026",
+          "id": "14o0YEj1p7ciEaeZiPkwlPFKvCYdm-w9S"
+        },
+        {
+          "name": "01 - Morning - Maison Margiela REPLICA Celestial Whispers - 06-10-2026",
+          "id": "1evM6L7Ff0jjDDKtSOUJ5YS9kGvK9TZEX"
+        }
+      ],
+      "2026-10-11-evening": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "05-10-2026 to 11-10-2026",
+          "id": "1E95wtoaaaxI7bAGnO09ZJRNfpc4gTfpG"
+        },
+        {
+          "name": "07 - Sunday 11-10-2026",
+          "id": "1z86JEJcx4Z9Bx8STLXca9OKsuAqagPXd"
+        },
+        {
+          "name": "03 - Evening - Creed Queen of Silk - 11-10-2026",
+          "id": "18poqQLBeCGar-uVQALlL3uqhNaU1o29C"
         }
       ]
     },
@@ -4905,5 +4993,16 @@
     "subtitle_smaller": true,
     "celebrity_alignment": "left",
     "video_alignment": "center"
+  },
+  "video_automation": {
+    "enabled": true,
+    "requested_by": "Quentin, 1 October 2026: \"everytime I run the workflow it says that the video won't generate automatically, it should\"",
+    "scope": "One 4–7 s short per posting day, for the job the orchestrator's day plan names as video_job. 12 s features still need an exact attended pilot_video_authorization.",
+    "max_reserved_usd_per_request": 1.75,
+    "balance_snapshot_max_age_days": 14,
+    "min_projected_pack_tokens": 1000000,
+    "pricing_max_age_hours": 168,
+    "request_id_format": "auto-<job id>-<first 12 hex of plan sha256>",
+    "unchanged_limits": "Monthly cap $30 = $20 planned + $10 protected buffer, reservation committed before the single POST, no automatic retries, uncertain outcomes never resubmitted."
   }
 }

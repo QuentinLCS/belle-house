@@ -329,7 +329,8 @@ class Store:
                 'gates':{'automatic_upload_enabled':cfg.get('automatic_upload_enabled') is True,
                          'desktop_delivery_enabled':bool(cfg.get('desktop_delivery',{}).get('enabled')),
                          'paid_generation_enabled':cfg.get('paid_generation_enabled') is True,
-                         'pilot_video_authorization_enabled':bool(cfg.get('pilot_video_authorization',{}).get('enabled'))},
+                         'pilot_video_authorization_enabled':bool(cfg.get('pilot_video_authorization',{}).get('enabled')),
+                         'video_automation_enabled':(cfg.get('video_automation') or {}).get('enabled') is True},
                 'timing_exceptions':delivery_schedule.active_grants(cfg),
                 'source_reconciliations':read(self.root/'data/state/delivery-source-reconciliations.json',[]),
                 'logo':self.asset('assets/brand/belle-house-logo-master.jpg'),'schedule':'Daily at 09:00 · Vietnam','saved_at':now()}
