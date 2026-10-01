@@ -113,6 +113,35 @@ class HDSubmission(unittest.TestCase):
    with self.assertRaisesRegex(ValueError,'master switch'):submit(self.path,'one',self.root,self.db)
    mocked.assert_not_called()
   self.assertFalse(self.db.exists() and connect(self.db).execute('SELECT 1 FROM requests').fetchone())
+ def test_switch_turned_off_during_preparation_sends_nothing(self):
+  from unittest.mock import patch
+  import seedance
+  real=seedance.prepare_payload
+  def prepare_then_switch_off(plan,root):
+   payload=real(plan,root)
+   self.cfg['paid_generation_enabled']=False;(self.root/'config/workflow.json').write_text(json.dumps(self.cfg))
+   return payload
+  with patch('seedance.prepare_payload',side_effect=prepare_then_switch_off),patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'nothing was sent'):seedance.submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  with connect(self.db) as c:r=c.execute('SELECT status,actual_usd FROM requests').fetchone()
+  self.assertEqual((r['status'],r['actual_usd']),('not_submitted',0))
+ def test_lowered_spending_limit_after_reservation_sends_nothing_and_releases_tokens(self):
+  from unittest.mock import patch
+  import seedance
+  real=seedance.prepare_payload
+  def prepare_then_revoke(plan,root):
+   payload=real(plan,root)
+   self.cfg['pilot_video_authorization']['max_reserved_usd']=0;(self.root/'config/workflow.json').write_text(json.dumps(self.cfg))
+   return payload
+  with patch('seedance.prepare_payload',side_effect=prepare_then_revoke),patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'nothing was sent'):seedance.submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  with connect(self.db) as c:r=c.execute('SELECT status,actual_usd,usage_tokens FROM requests').fetchone()
+  self.assertEqual(tuple(r),('not_submitted',0,0))
+  # The cancelled request no longer consumes prepaid quota.
+  account=json.loads((self.root/'data/state/byteplus-account.json').read_text());account['remaining_pack_tokens']=300_000
+  seedance.reserve('two','hash-two',account,self.cfg,self.db)
  def test_crop_guide_in_actual_payload(self):
   from seedance import prepare_payload
   payload=prepare_payload(self.plan,self.root)

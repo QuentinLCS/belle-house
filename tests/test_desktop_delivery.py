@@ -177,6 +177,25 @@ class WriteTests(unittest.TestCase):
         self.store.inputs=lambda:({'jobs':[]},{'automatic_upload_enabled':False,'desktop_delivery':{'enabled':True}})
         self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'upload_switch_off_not_restored')
         self.assertEqual(self.dest.read_bytes(),b'ned image')
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_recovery_never_overwrites_an_edit_made_while_it_is_checking(self,_):
+        token=self._interrupted(b'ned image')
+        real=self.store.inputs
+        def edit_then_inputs():
+            self.dest.write_bytes(b'someone fixed this by hand')  # same inode, same Drive ID
+            return real()
+        self.store.inputs=edit_then_inputs
+        self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'unexplained_destination_bytes_left_for_review')
+        self.assertEqual(self.dest.read_bytes(),b'someone fixed this by hand')
+    @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_recovery_rechecks_upload_switch_right_before_restoring(self,_):
+        token=self._interrupted(b'ned image');calls=[]
+        def inputs():
+            calls.append(1)  # on at the first check, off by the moment of writing
+            return {'jobs':[]},{'automatic_upload_enabled':len(calls)==1,'desktop_delivery':{'enabled':True}}
+        self.store.inputs=inputs
+        self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'upload_switch_off_not_restored')
+        self.assertEqual(self.dest.read_bytes(),b'ned image')
     def test_switch_turned_off_during_staging_changes_nothing(self):
         calls=[]
         def inputs():
@@ -352,5 +371,41 @@ class WorkerEnvironmentTests(unittest.TestCase):
             class FakeStore:
                 def inputs(self,cfg=cfg):return {'jobs':[]},cfg
             self.assertEqual(desktop.tick(FakeStore())['status'],'disabled')
+
+
+class InstallTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
+        (self.root/'data/state').mkdir(parents=True);self.store=Store(self.root)
+        self.home=self.root/'home';(self.home/'Library/LaunchAgents').mkdir(parents=True)
+        self.plist=self.home/'Library/LaunchAgents'/f'{desktop.LABEL}.plist';self.plist.write_bytes(b'previous-agent')
+        self.calls=[];real=desktop.subprocess.run
+        def run(cmd,*a,**k):
+            if cmd[0]=='launchctl':
+                self.calls.append(cmd);return type('R',(),{'returncode':0,'stderr':'','stdout':''})()
+            return real(cmd,*a,**k)
+        for p in (patch.object(desktop.Path,'home',return_value=self.home),patch.object(desktop.subprocess,'run',side_effect=run),
+                  patch.object(desktop.shutil,'which',return_value='/usr/bin/true')):
+            p.start();self.addCleanup(p.stop)
+    def test_failed_drive_probe_leaves_the_live_worker_untouched(self):
+        with self.assertRaisesRegex(ValueError,'left untouched'):
+            desktop.install(self.store,sys.executable,probe=lambda *a:{'ok':False,'error':'Google Drive file identity unavailable'})
+        self.assertEqual(self.plist.read_bytes(),b'previous-agent');self.assertEqual(self.calls,[])
+    def test_verified_runtime_replaces_the_worker_under_the_lock(self):
+        def probe(*a):return {'ok':True}
+        result=desktop.install(self.store,sys.executable,probe=probe)
+        self.assertEqual(result['drive_access'],'verified_under_launchd')
+        self.assertIn(sys.executable,self.plist.read_bytes().decode())
+        self.assertEqual([c[1] for c in self.calls],['bootout','bootstrap'])
+    def test_probe_runner_creates_launchagents_dir_and_always_cleans_up(self):
+        import shutil as sh;sh.rmtree(self.home/'Library/LaunchAgents')
+        r=desktop.run_access_probe(self.store,Path(sys.executable),'/usr/bin',timeout=0)
+        self.assertFalse(r['ok'])  # no launchd here: times out honestly
+        probe=self.home/'Library/LaunchAgents'/f'{desktop.PROBE_LABEL}.plist'
+        self.assertFalse(probe.exists());self.assertIn('bootstrap',[c[1] for c in self.calls])
+    def test_probe_reports_failure_honestly(self):
+        self.store.inputs=lambda:({'jobs':[]},{'desktop_delivery':{'account_root':'/nowhere','delivery_root':'/nowhere/x','source_workbook':'/nowhere/y'}})
+        r=desktop.probe_access(self.store,'n1')
+        self.assertFalse(r['ok']);self.assertEqual(json.loads((self.root/'data/state/runtime-access-probe.json').read_text())['nonce'],'n1')
 
 if __name__=='__main__':unittest.main()

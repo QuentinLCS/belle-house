@@ -11,6 +11,7 @@ import json
 import os
 import plistlib
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -204,17 +205,30 @@ def recover(store,token):
             elif (body.get('dest_inode')!=dest.stat().st_ino or drive_id(dest)!=body['remote_id']
                   or not backup.is_file() or sha(backup)!=previous['sha256']):
                 result['outcome']='torn_file_identity_or_backup_mismatch_not_restored'
-            elif not torn_by_this_write(dest.read_bytes(),snapshot_bytes(store,token,body),backup.read_bytes()):
-                # Unexpected bytes that our interrupted write cannot explain (e.g. a manual edit): never overwrite.
-                result['outcome']='unexplained_destination_bytes_left_for_review'
             elif not uploads_enabled(store.inputs()[1]):
                 result['outcome']='upload_switch_off_not_restored'
             else:
-                fd=os.open(dest,os.O_WRONLY|os.O_NOFOLLOW)
-                with os.fdopen(fd,'wb') as out, backup.open('rb') as src:
-                    if os.fstat(out.fileno()).st_ino!=body['dest_inode']:raise ValueError('Destination inode changed')
-                    shutil.copyfileobj(src,out);out.truncate();out.flush();os.fsync(out.fileno())
-                result['outcome']='restored_previous' if sha(dest)==previous['sha256'] else 'restore_failed'
+                old_bytes=backup.read_bytes()
+                if hashlib.sha256(old_bytes).hexdigest()!=previous['sha256']:raise ValueError('Backup changed')
+                # Open once; prove identity and the torn content through this descriptor, then
+                # restore through the same descriptor, so nothing unverified is overwritten.
+                with os.fdopen(os.open(dest,os.O_RDWR|os.O_NOFOLLOW),'r+b') as f:
+                    st=os.fstat(f.fileno())
+                    if st.st_ino!=body['dest_inode'] or os.stat(dest).st_ino!=st.st_ino or drive_id(dest)!=body['remote_id']:
+                        result['outcome']='torn_file_identity_or_backup_mismatch_not_restored'
+                    else:
+                        seen=f.read()
+                        if not torn_by_this_write(seen,snapshot_bytes(store,token,body),old_bytes):
+                            # Unexpected bytes our interrupted write cannot explain (e.g. a manual edit).
+                            result['outcome']='unexplained_destination_bytes_left_for_review'
+                        elif (os.fstat(f.fileno()).st_mtime_ns,os.fstat(f.fileno()).st_size)!=(st.st_mtime_ns,st.st_size):
+                            result['outcome']='destination_changed_during_check_left_for_review'
+                        elif not uploads_enabled(store.inputs()[1]):
+                            result['outcome']='upload_switch_off_not_restored'
+                        else:
+                            f.seek(0);f.write(old_bytes);f.truncate();f.flush();os.fsync(f.fileno())
+                            result['outcome']='restored_previous'
+                if result['outcome']=='restored_previous' and sha(dest)!=previous['sha256']:result['outcome']='restore_failed'
     except (OSError,ValueError) as exc:
         result.update(outcome='recovery_error',error=str(exc))
     body['recovery']=result
@@ -455,11 +469,54 @@ def prune_staging(store,days,now=None):
     return {'removed_dirs':removed_dirs,'removed_snapshots':removed_snapshots,'retention_days':days}
 
 
-def install(store,python=None,wait_seconds=180):
-    """(Re)install the LaunchAgent without interrupting a transfer, rolling back on failure."""
+PROBE_LABEL=LABEL+'.access-probe'
+
+
+def probe_access(store,nonce):
+    """Run under launchd by install(): can THIS interpreter read the Drive mount identities?"""
+    out=store.root/'data/state/runtime-access-probe.json'
+    result={'nonce':nonce,'python':sys.executable,'checked_at':dd.stamp()}
+    try:
+        config_paths(store.inputs()[1]);result['ok']=True
+    except (OSError,ValueError) as exc:
+        result.update(ok=False,error=str(exc))
+    tmp=out.with_suffix('.tmp');tmp.write_text(json.dumps(result,indent=2));tmp.replace(out)
+    return result
+
+
+def run_access_probe(store,python,worker_path,timeout=120):
+    """Verify Drive access for `python` in launchd's context without touching the live worker."""
     import time
-    probe=shutil.which('ffprobe')
-    if not probe:raise ValueError('Install ffprobe before enabling background delivery')
+    nonce=secrets.token_hex(8);out=store.root/'data/state/runtime-access-probe.json'
+    path=Path.home()/'Library/LaunchAgents'/f'{PROBE_LABEL}.plist';domain=f'gui/{os.getuid()}'
+    log=store.root/'data/state/desktop-worker.log'
+    payload={'Label':PROBE_LABEL,'ProgramArguments':[str(python),str(store.root/'scripts/desktop_delivery.py'),'probe-access','--nonce',nonce],
+        'WorkingDirectory':str(store.root),'RunAtLoad':True,'ProcessType':'Background',
+        'StandardOutPath':str(log),'StandardErrorPath':str(log),'EnvironmentVariables':{'PYTHONUNBUFFERED':'1','PATH':worker_path}}
+    subprocess.run(['launchctl','bootout',f'{domain}/{PROBE_LABEL}'],capture_output=True)
+    try:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(plistlib.dumps(payload));os.chmod(path,0o600)
+        started=subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True,text=True)
+        if started.returncode!=0:return {'ok':False,'error':'probe bootstrap failed: '+started.stderr.strip()[-200:]}
+        deadline=time.monotonic()+timeout
+        while time.monotonic()<deadline:
+            time.sleep(2)
+            try:result=json.loads(out.read_text())
+            except (OSError,ValueError):continue
+            if result.get('nonce')==nonce:return result
+        return {'ok':False,'error':'probe did not report within %ds'%timeout}
+    finally:
+        try:subprocess.run(['launchctl','bootout',f'{domain}/{PROBE_LABEL}'],capture_output=True)
+        finally:path.unlink(missing_ok=True)
+
+
+def install(store,python=None,wait_seconds=180,probe=run_access_probe):
+    """(Re)install the LaunchAgent. The live worker is replaced only after the new interpreter
+    has proven, under launchd, that it can read Google Drive; the swap holds the delivery lock."""
+    import time
+    probe_bin=shutil.which('ffprobe')
+    if not probe_bin:raise ValueError('Install ffprobe before enabling background delivery')
     # Keep the venv path unresolved: resolving its symlink would bypass the venv packages.
     python=Path(python or sys.executable).absolute()
     warnings=[]
@@ -467,7 +524,11 @@ def install(store,python=None,wait_seconds=180):
         warnings.append('Cache-managed runtime: an update or cache cleanup can stop the worker. Prefer the project .venv once macOS grants it Google Drive access (see README).')
     check=subprocess.run([str(python),'-c','import PIL,openpyxl,numpy'],capture_output=True,text=True)
     if check.returncode!=0:raise ValueError('Worker runtime lacks project dependencies: '+check.stderr.strip()[-300:])
-    worker_path=os.pathsep.join(dict.fromkeys([str(Path(probe).resolve().parent),str(Path(probe).parent),'/usr/bin','/bin','/usr/sbin','/sbin']))
+    worker_path=os.pathsep.join(dict.fromkeys([str(Path(probe_bin).resolve().parent),str(Path(probe_bin).parent),'/usr/bin','/bin','/usr/sbin','/sbin']))
+    access=probe(store,python,worker_path)
+    if not access.get('ok'):
+        raise ValueError('New runtime cannot read Google Drive under launchd; the current worker was left untouched. '
+                         'Grant it access in System Settings › Privacy & Security, then retry. Detail: '+str(access.get('error'))[:300])
     path=Path.home()/'Library/LaunchAgents'/f'{LABEL}.plist';path.parent.mkdir(parents=True,exist_ok=True)
     log=store.root/'data/state/desktop-worker.log'
     payload={'Label':LABEL,'ProgramArguments':[str(python),str(store.root/'scripts/desktop_delivery.py'),'tick'],
@@ -498,27 +559,7 @@ def install(store,python=None,wait_seconds=180):
                 back=subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True,text=True)
                 rollback='previous agent restored' if back.returncode==0 else 'previous plist restored but reloading it FAILED: '+back.stderr.strip()[-200:]
             raise ValueError(f'launchctl bootstrap failed ({result.stderr.strip()[-300:]}); {rollback}')
-    # Only a launchd run proves the interpreter may read the Drive mount (macOS privacy
-    # permissions are per binary). Watch the first tick and roll back if it cannot.
-    first=first_tick_result(store,started=datetime.now(timezone.utc))
-    if first is None or 'identity unavailable' in str(first.get('reason','')):
-        if old is not None:
-            subprocess.run(['launchctl','bootout',f'{domain}/{LABEL}'],capture_output=True)
-            path.write_bytes(old);subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True)
-        raise ValueError('New worker runtime could not read Google Drive (grant it access in System Settings › Privacy & Security, or it timed out); previous agent restored. First result: '+json.dumps(first)[:300])
-    return {'installed':str(path),'python':str(python),'interval_seconds':60,'first_tick':first.get('status'),'warnings':warnings}
-
-
-def first_tick_result(store,started,timeout=240):
-    import time
-    status=store.root/'data/state/desktop-delivery-status.json';deadline=time.monotonic()+timeout
-    while time.monotonic()<deadline:
-        time.sleep(5)
-        try:body=json.loads(status.read_text())
-        except (OSError,ValueError):continue
-        # The interim record written at tick start carries 'trigger'; the final result does not.
-        if 'trigger' not in body and datetime.fromisoformat(body['checked_at'])>started:return body
-    return None
+    return {'installed':str(path),'python':str(python),'interval_seconds':60,'drive_access':'verified_under_launchd','warnings':warnings}
 
 
 def replan_day(store,day,basis):
@@ -534,12 +575,14 @@ def replan_day(store,day,basis):
 
 def main():
     from dashboard import Store
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day'])
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access'])
     parser.add_argument('--python',help='install: worker interpreter (default: the current one)')
+    parser.add_argument('--nonce',help=argparse.SUPPRESS)
     parser.add_argument('--day',help='replan-day: posting date YYYY-MM-DD');parser.add_argument('--basis',help='replan-day: why the schedule changed')
     args=parser.parse_args();s=Store()
     with s.connect() as c:init(c)
     if args.command=='install':print(json.dumps(install(s,args.python)));return
+    if args.command=='probe-access':print(json.dumps(probe_access(s,args.nonce or '')));return
     if args.command=='replan-day':print(json.dumps(replan_day(s,args.day,args.basis or '')));return
     if args.command=='status':print((s.root/'data/state/desktop-delivery-status.json').read_text());return
     with (s.root/'data/state/desktop-delivery.lock').open('a') as lock:

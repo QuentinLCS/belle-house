@@ -11,7 +11,7 @@ from byteplus import ROOT, BASE, MODEL, load_key, NoRedirect
 DB = ROOT/'data/state/video-spend.sqlite3'
 BUSINESS_ZONE = ZoneInfo('Asia/Ho_Chi_Minh')
 # Provider-confirmed terminal outcomes; the reservation still counts toward monthly spend.
-RESOLVED = ('succeeded','failed','expired','failed_confirmed')
+RESOLVED = ('succeeded','failed','expired','failed_confirmed','not_submitted')
 # The provider's balance page reconciles usage up to three days late (T+3).
 BALANCE_LAG = timedelta(days=3)
 def budget_month(at=None): return (at or datetime.now(timezone.utc)).astimezone(BUSINESS_ZONE).strftime('%Y-%m')
@@ -169,6 +169,13 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
         'guide_sha256':sha(guide_path),'guide_revision':guide_record['revision'],
         'crop_boxes':guide_record['crop_boxes'],'product_safe_box':guide_record['product_safe_box'],
         'product_references':p.get('references',[])},indent=2)+'\n')
+    # Last gate before spending: the switch or authorization may have changed during preparation.
+    fresh=json.loads((root/'config/workflow.json').read_text());auth=fresh.get('pilot_video_authorization',{})
+    if (fresh.get('paid_generation_enabled') is not True or not auth.get('enabled') or auth.get('request_id')!=request_id
+        or auth.get('plan_sha256')!=sha(plan_path) or auth.get('max_reserved_usd')!=reservation_for(payload['duration'])):
+        # Proven non-submission: release both the dollar and the prepaid-token reservation (row kept for audit).
+        with connect(db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0,usage_tokens=0 WHERE id=?",(request_id,))
+        raise ValueError('Paid generation was switched off or the authorization changed before submission; nothing was sent')
     # Reservation is committed BEFORE the sole POST; network/error/unknown responses retain it.
     try: reply=api('/contents/generations/tasks',payload)
     except Exception as e:
