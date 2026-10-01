@@ -188,6 +188,17 @@ class WriteTests(unittest.TestCase):
         self.assertEqual(desktop.recover_interrupted(self.store)[token]['outcome'],'unexplained_destination_bytes_left_for_review')
         self.assertEqual(self.dest.read_bytes(),b'someone fixed this by hand')
     @patch.object(desktop,'drive_id',return_value='same-id')
+    def test_recovery_never_overwrites_an_edit_made_during_the_final_switch_check(self,_):
+        token=self._interrupted(b'ned image');calls=[];real=self.store.inputs
+        def inputs():
+            calls.append(1)
+            if len(calls)==2:self.dest.write_bytes(b'manual edit, same inode')  # during the last switch read
+            return real()
+        self.store.inputs=inputs
+        outcome=desktop.recover_interrupted(self.store)[token]['outcome']
+        self.assertNotEqual(outcome,'restored_previous')
+        self.assertEqual(self.dest.read_bytes(),b'manual edit, same inode')
+    @patch.object(desktop,'drive_id',return_value='same-id')
     def test_recovery_rechecks_upload_switch_right_before_restoring(self,_):
         token=self._interrupted(b'ned image');calls=[]
         def inputs():

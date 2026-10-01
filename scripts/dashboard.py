@@ -489,7 +489,7 @@ def serve(store, port):
                 if rel not in known:known=known_media(force=True)  # newly registered draft
                 a=store.asset(rel)  # still enforces assets/ or outputs/ containment and file type
                 if rel not in known or not a: return self.json(404,{'error':'Asset not found'})
-                f=(store.root/rel).resolve();return self.reply(200,f.read_bytes(),mimetypes.guess_type(str(f))[0])
+                f=(store.root/rel).resolve();return self.reply(200,f.read_bytes(),mimetypes.guess_type(str(f))[0] or 'application/octet-stream')
             self.json(404,{'error':'Not found'})
         def do_POST(self):
             if not self.valid_host() or self.headers.get('Origin') not in origins or self.headers.get('X-Belle-Token')!=token:

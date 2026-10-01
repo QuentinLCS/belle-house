@@ -221,10 +221,11 @@ def recover(store,token):
                         if not torn_by_this_write(seen,snapshot_bytes(store,token,body),old_bytes):
                             # Unexpected bytes our interrupted write cannot explain (e.g. a manual edit).
                             result['outcome']='unexplained_destination_bytes_left_for_review'
-                        elif (os.fstat(f.fileno()).st_mtime_ns,os.fstat(f.fileno()).st_size)!=(st.st_mtime_ns,st.st_size):
-                            result['outcome']='destination_changed_during_check_left_for_review'
                         elif not uploads_enabled(store.inputs()[1]):
                             result['outcome']='upload_switch_off_not_restored'
+                        elif (os.fstat(f.fileno()).st_mtime_ns,os.fstat(f.fileno()).st_size)!=(st.st_mtime_ns,st.st_size):
+                            # Last check before writing: any change since the bytes were read wins.
+                            result['outcome']='destination_changed_during_check_left_for_review'
                         else:
                             f.seek(0);f.write(old_bytes);f.truncate();f.flush();os.fsync(f.fileno())
                             result['outcome']='restored_previous'
@@ -477,7 +478,12 @@ def probe_access(store,nonce):
     out=store.root/'data/state/runtime-access-probe.json'
     result={'nonce':nonce,'python':sys.executable,'checked_at':dd.stamp()}
     try:
-        config_paths(store.inputs()[1]);result['ok']=True
+        # Prove what the worker really needs: identities, folder listing and file content.
+        root,source=config_paths(store.inputs()[1])
+        result['delivery_root_entries']=len(os.listdir(root))
+        with source.open('rb') as f:result['workbook_bytes_read']=len(f.read(4096))
+        if not result['workbook_bytes_read']:raise OSError('Source workbook is empty or unreadable')
+        result['ok']=True
     except (OSError,ValueError) as exc:
         result.update(ok=False,error=str(exc))
     tmp=out.with_suffix('.tmp');tmp.write_text(json.dumps(result,indent=2));tmp.replace(out)

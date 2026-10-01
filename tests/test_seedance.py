@@ -142,6 +142,18 @@ class HDSubmission(unittest.TestCase):
   # The cancelled request no longer consumes prepaid quota.
   account=json.loads((self.root/'data/state/byteplus-account.json').read_text());account['remaining_pack_tokens']=300_000
   seedance.reserve('two','hash-two',account,self.cfg,self.db)
+ def test_plan_swapped_after_preparation_is_never_sent(self):
+  from unittest.mock import patch
+  import seedance
+  real=seedance.prepare_payload
+  def prepare_then_swap(plan,root):
+   payload=real(plan,root)
+   from seedance import sha;swapped=dict(self.plan,motion_note='different plan');self.path.write_text(json.dumps(swapped))
+   self.cfg['pilot_video_authorization']['plan_sha256']=sha(self.path);(self.root/'config/workflow.json').write_text(json.dumps(self.cfg))
+   return payload
+  with patch('seedance.prepare_payload',side_effect=prepare_then_swap),patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'nothing was sent'):seedance.submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
  def test_crop_guide_in_actual_payload(self):
   from seedance import prepare_payload
   payload=prepare_payload(self.plan,self.root)

@@ -1,3 +1,7 @@
-openpyxl>=3.1,<4
-Pillow>=10,<13
-numpy>=1.26,<3
+# Exact versions tested with the suite (.venv/bin/python -m unittest discover -s tests).
+openpyxl==3.1.5
+et_xmlfile==2.0.0
+pillow==12.3.0
+numpy==2.5.3
+# openpyxl uses defusedxml automatically when installed (hardened XML parsing).
+defusedxml==0.7.1

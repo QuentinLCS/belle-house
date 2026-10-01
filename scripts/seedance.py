@@ -138,17 +138,20 @@ def api(path, payload=None):
     with build_opener(NoRedirect()).open(req,timeout=60) as r: return json.loads(r.read(2_000_000))
 
 def submit(plan_path, request_id, root=ROOT, db=DB):
-    root=Path(root);p=json.loads(plan_path.read_text())
+    # Read the plan once: the payload and both authorization checks bind to these exact bytes.
+    root=Path(root);plan_bytes=plan_path.read_bytes();plan_hash=hashlib.sha256(plan_bytes).hexdigest();p=json.loads(plan_bytes)
     cfg=json.loads((root/'config/workflow.json').read_text())
     if cfg.get('paid_generation_enabled') is not True:
         raise ValueError('Paid generation master switch is off (config paid_generation_enabled)')
     payload=prepare_payload(p,root)
     authorization=cfg.get('pilot_video_authorization',{})
     if (not authorization.get('enabled') or authorization.get('request_id')!=request_id
-        or authorization.get('plan_sha256')!=sha(plan_path)
+        or authorization.get('plan_sha256')!=plan_hash
         or authorization.get('max_reserved_usd')!=reservation_for(payload['duration'])):
         raise ValueError('Exact one-shot authorization and duration-matched reservation required')
-    job=p.get('job_id');ev=json.loads((root/f'data/state/reviews/{job}.json').read_text())
+    job=p.get('job_id')
+    if not isinstance(job,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',job):raise ValueError('Invalid job_id')
+    ev=json.loads((root/f'data/state/reviews/{job}.json').read_text())
     rules=root/'memory/feedback-rules.json'
     if rules.exists() and p.get('feedback_binding',{}).get('revision')!=json.loads(rules.read_text()).get('revision'):
         raise ValueError('Feedback rules changed; refresh the generation plan')
@@ -172,7 +175,7 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
     # Last gate before spending: the switch or authorization may have changed during preparation.
     fresh=json.loads((root/'config/workflow.json').read_text());auth=fresh.get('pilot_video_authorization',{})
     if (fresh.get('paid_generation_enabled') is not True or not auth.get('enabled') or auth.get('request_id')!=request_id
-        or auth.get('plan_sha256')!=sha(plan_path) or auth.get('max_reserved_usd')!=reservation_for(payload['duration'])):
+        or auth.get('plan_sha256')!=plan_hash or sha(plan_path)!=plan_hash or auth.get('max_reserved_usd')!=reservation_for(payload['duration'])):
         # Proven non-submission: release both the dollar and the prepaid-token reservation (row kept for audit).
         with connect(db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0,usage_tokens=0 WHERE id=?",(request_id,))
         raise ValueError('Paid generation was switched off or the authorization changed before submission; nothing was sent')
