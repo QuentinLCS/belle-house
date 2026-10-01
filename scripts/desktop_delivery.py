@@ -473,6 +473,20 @@ def prune_staging(store,days,now=None):
 PROBE_LABEL=LABEL+'.access-probe'
 
 
+def launchd_reload(domain,label,path,attempts=3):
+    """Unload then load an agent. launchctl bootout returns before the job is gone, so
+    wait for it to disappear and retry a transient bootstrap failure (e.g. error 5)."""
+    import time
+    subprocess.run(['launchctl','bootout',f'{domain}/{label}'],capture_output=True)
+    for _ in range(20):
+        if subprocess.run(['launchctl','print',f'{domain}/{label}'],capture_output=True).returncode!=0:break
+        time.sleep(.5)
+    for attempt in range(attempts):
+        result=subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True,text=True)
+        if result.returncode==0 or attempt==attempts-1:return result
+        time.sleep(1+attempt)
+
+
 def probe_access(store,nonce):
     """Run under launchd by install(): can THIS interpreter read the Drive mount identities?"""
     out=store.root/'data/state/runtime-access-probe.json'
@@ -555,14 +569,13 @@ def install(store,python=None,wait_seconds=180,probe=run_access_probe):
                 raise ValueError('An interrupted transfer exists; let the worker recover it before reinstalling')
         old=path.read_bytes() if path.exists() else None
         path.write_bytes(plistlib.dumps(payload));os.chmod(path,0o600)
-        subprocess.run(['launchctl','bootout',f'{domain}/{LABEL}'],capture_output=True)
-        result=subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True,text=True)
+        result=launchd_reload(domain,LABEL,path)
         if result.returncode!=0:
             if old is None:
                 path.unlink(missing_ok=True);rollback='no previous agent existed; new plist removed'
             else:
                 path.write_bytes(old)
-                back=subprocess.run(['launchctl','bootstrap',domain,str(path)],capture_output=True,text=True)
+                back=launchd_reload(domain,LABEL,path)
                 rollback='previous agent restored' if back.returncode==0 else 'previous plist restored but reloading it FAILED: '+back.stderr.strip()[-200:]
             raise ValueError(f'launchctl bootstrap failed ({result.stderr.strip()[-300:]}); {rollback}')
     return {'installed':str(path),'python':str(python),'interval_seconds':60,'drive_access':'verified_under_launchd','warnings':warnings}

@@ -393,7 +393,8 @@ class InstallTests(unittest.TestCase):
         self.calls=[];real=desktop.subprocess.run
         def run(cmd,*a,**k):
             if cmd[0]=='launchctl':
-                self.calls.append(cmd);return type('R',(),{'returncode':0,'stderr':'','stdout':''})()
+                # 'print' fails once the job is unloaded, as on a real system.
+                self.calls.append(cmd);return type('R',(),{'returncode':1 if cmd[1]=='print' else 0,'stderr':'','stdout':''})()
             return real(cmd,*a,**k)
         for p in (patch.object(desktop.Path,'home',return_value=self.home),patch.object(desktop.subprocess,'run',side_effect=run),
                   patch.object(desktop.shutil,'which',return_value='/usr/bin/true')):
@@ -407,13 +408,23 @@ class InstallTests(unittest.TestCase):
         result=desktop.install(self.store,sys.executable,probe=probe)
         self.assertEqual(result['drive_access'],'verified_under_launchd')
         self.assertIn(sys.executable,self.plist.read_bytes().decode())
-        self.assertEqual([c[1] for c in self.calls],['bootout','bootstrap'])
+        self.assertEqual([c[1] for c in self.calls],['bootout','print','bootstrap'])
     def test_probe_runner_creates_launchagents_dir_and_always_cleans_up(self):
         import shutil as sh;sh.rmtree(self.home/'Library/LaunchAgents')
         r=desktop.run_access_probe(self.store,Path(sys.executable),'/usr/bin',timeout=0)
         self.assertFalse(r['ok'])  # no launchd here: times out honestly
         probe=self.home/'Library/LaunchAgents'/f'{desktop.PROBE_LABEL}.plist'
         self.assertFalse(probe.exists());self.assertIn('bootstrap',[c[1] for c in self.calls])
+    def test_transient_bootstrap_failure_is_retried_after_unload_completes(self):
+        results=iter([1,0])  # 'launchctl print' still sees the old job once, then it is gone
+        boots=iter([5,0])    # first bootstrap hits the race, the retry succeeds
+        def run(cmd,*a,**k):
+            self.calls.append(cmd)
+            code={'print':lambda:next(results,1),'bootstrap':lambda:next(boots,0)}.get(cmd[1],lambda:0)()
+            return type('R',(),{'returncode':code,'stderr':'Bootstrap failed: 5','stdout':''})()
+        with patch.object(desktop.subprocess,'run',side_effect=run),patch('time.sleep'):
+            self.assertEqual(desktop.launchd_reload('gui/1','label',self.plist).returncode,0)
+        self.assertEqual([c[1] for c in self.calls].count('bootstrap'),2)
     def test_probe_reports_failure_honestly(self):
         self.store.inputs=lambda:({'jobs':[]},{'desktop_delivery':{'account_root':'/nowhere','delivery_root':'/nowhere/x','source_workbook':'/nowhere/y'}})
         r=desktop.probe_access(self.store,'n1')
