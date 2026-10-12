@@ -1,0 +1,72 @@
+{
+  "revision": "inspiration-selection-r1",
+  "run_id": "REQUIRED: active reference_run",
+  "batch_id": "REQUIRED: durable batch identity",
+  "generation_event_id": "REQUIRED: unique event identity at least12chars",
+  "job": "REQUIRED",
+  "role": "REQUIRED: unique photograph/card/video generation role",
+  "reviewed_at": "REQUIRED: after listing and this candidate inspection",
+  "category_folder_ids": [
+    "REQUIRED: matching category folder ID"
+  ],
+  "candidate_reviews": [
+    {
+      "file_id": "REQUIRED: EVERY relevant category image",
+      "sha256": "REQUIRED: original",
+      "reviewed_at": "REQUIRED: this generation inspection",
+      "observation": "REQUIRED: concrete visual observation",
+      "suitable": true,
+      "unsuitable_reason": "ONLY if unsuitable: concrete role/physical exclusion, at least25chars"
+    }
+  ],
+  "selected": {
+    "file_id": "REQUIRED: ONE original ID",
+    "original_sha256": "REQUIRED",
+    "source_sha256": "REQUIRED: original or declared inspected source"
+  },
+  "selection_reason": "REQUIRED: why suitable for this scene",
+  "scene": "REQUIRED: concrete adaptation",
+  "light": "REQUIRED: scene-specific lighting adaptation",
+  "support_viewpoint": "REQUIRED: physical adaptation",
+  "palette_preservation": "REQUIRED: product set palette retained",
+  "identity_preservation": "REQUIRED: exact original product facts preserved",
+  "planned_generations": [
+    {
+      "job": "REQUIRED",
+      "role": "REQUIRED: every batch generation"
+    }
+  ],
+  "comparisons": [
+    {
+      "job": "REQUIRED: each other planned generation",
+      "role": "REQUIRED",
+      "physical_differences": {
+        "construction_support": "REQUIRED: concrete substantial difference",
+        "viewpoint_depth": "REQUIRED: second substantial difference"
+      },
+      "palette_coherence": "REQUIRED: concrete shared palette"
+    }
+  ],
+  "usage_policy": "product-reference-variety-r1",
+  "reuse": {
+    "preference_reason": "OPTIONAL: at least40chars explaining role or set variety if choosing a more-used suitable original"
+  },
+  "recent_category_scenes": {
+    "inspected": [
+      {
+        "week": "ONLY with creative-adaptation-r1 (AGENTS r117): current | previous, relative to this job's ISO week",
+        "product": "REQUIRED: product actually shown, any product",
+        "product_type": "REQUIRED: this contract's product_type; other categories do not count",
+        "role": "REQUIRED",
+        "source": "request | visual_library | cloud",
+        "source_id": "REQUIRED: request path or Drive/cloud file ID actually opened",
+        "observation": "REQUIRED: what was physically seen, at least25chars"
+      }
+    ],
+    "physical_differences": {
+      "construction_support": "REQUIRED with inspected scenes: concrete new support/construction, never palette",
+      "viewpoint_depth": "REQUIRED: second concrete non-palette difference"
+    },
+    "none_reason": "ONLY with an empty inspected list (then omit physical_differences): at least25chars"
+  }
+}

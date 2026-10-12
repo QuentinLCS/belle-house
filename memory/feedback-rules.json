@@ -1,5 +1,5 @@
 {
-  "revision": "2026-09-29-feedback-r38",
+  "revision": "2026-10-06-feedback-r88",
   "scope_note": "Current reusable feedback supplements existing project contracts; absence here does not cancel an earlier applicable rule.",
   "rules": [
     {
@@ -438,7 +438,8 @@
       "medium": "video",
       "status": "active",
       "source": "Quentin chat 29 September 2026",
-      "rule": "Structured contiguous shot plan, conservative whole-bottle central40%-height framing and minimum0.8s product payoff before scripted ending. Compare actual timing and all four crops; no automatic paid retry."
+      "rule": "Structured contiguous shot plan, conservative whole-bottle central40%-height framing and minimum 1 s continuous readable front-label payoff under video-shot-contract-r3 before scripted ending. Compare actual timing and all four crops; no automatic paid retry.",
+      "superseded_detail": "Earlier 0.8-second visible-product minimum superseded by video-flowing-readable-final-second."
     },
     {
       "id": "video-readable-payoff-flexible-short",
@@ -446,7 +447,8 @@
       "status": "active",
       "kind": "explicit preference",
       "source": "Quentin chat 29 September 2026",
-      "rule": "## Readable product payoff and flexible shorts — latest 29 September 2026\n\nShort videos finish between 4 and 8 seconds inclusive, including the scripted identity ending; choose duration for the concept, not a mandatory eight seconds. This supersedes all historical under-five-second rules. Preserve the existing outro design, spacing and 2.4-second duration. Plan backwards from its dissolve: the final live-action shot must show the authentic front label clearly, unobstructed and facing the camera, with the camera settled and no orbit/rotation/zoom or focus drift, for at least 1.5 continuous seconds BEFORE the outro starts. A visible bottle side/back is not a valid product payoff. Reveal early and continue the label-facing pose through the generated tail.\n\nUse video-shot-contract-r2 with explicit label_facing_camera and camera_settled booleans on the payoff shot; validate before spending. Current native short requests can be 4–7 seconds plus the existing 0.8-second scripted extension (4.8–7.8 seconds). Cost reservations scale with generated duration, not final exports. Inspect dense native frames and all four exports across the hold and dissolve; record observed front-label timing. Failed readability blocks new acceptance, even when timing/decoding pass. No automatic paid retries. Quentin explicitly requests one replacement of Friday Prada after rejecting its uncompleted front-label reveal. Preserve old prompts/assets as rejected history.\n\n"
+      "rule": "## Readable product payoff and flexible shorts — latest 29 September 2026\n\nShort videos finish between 4 and 8 seconds inclusive, including the scripted identity ending; choose duration for the concept, not a mandatory eight seconds. This supersedes all historical under-five-second rules. Preserve the existing outro design, spacing and 2.4-second duration. Plan backwards from its dissolve: the final live-action shot must show the authentic front label clearly, unobstructed and facing the camera, for at least one continuous readable second BEFORE the outro starts; smooth camera motion may continue without blur, focus drift or occlusion. A visible bottle side/back is not a valid product payoff. Reveal early and continue the label-facing pose through the generated tail.\n\nUse video-shot-contract-r3 with explicit label_facing_camera on the payoff shot; camera_settled is not required; validate before spending. Current native short requests can be 4–7 seconds plus the existing 0.8-second scripted extension (4.8–7.8 seconds). Cost reservations scale with generated duration, not final exports. Inspect dense native frames and all four exports across the hold and dissolve; record observed front-label timing. Failed readability blocks new acceptance, even when timing/decoding pass. No automatic paid retries. Quentin explicitly requests one replacement of Friday Prada after rejecting its uncompleted front-label reveal. Preserve old prompts/assets as rejected history.\n\n",
+      "superseded_detail": "Settled camera, 1.5-second hold and r2 fields superseded by video-flowing-readable-final-second; duration and outro rules remain active."
     },
     {
       "id": "video-flowing-readable-final-second",
@@ -475,6 +477,496 @@
       "source": "Quentin 29 September 2026 follow-up",
       "status": "active",
       "rule": "Consider coloured neon, hidden sources behind scenery, multiple uneven coloured sources and bottle-shadow compositions; use source-backed materials to distinguish coloured glass/liquid transmission from opaque shadows and external coloured reflections. No uniform painted shadow or mandatory neon."
+    },
+    {
+      "id": "video-motion-intent-and-feedback-precedence",
+      "medium": "video",
+      "status": "active",
+      "kind": "workflow correction",
+      "source": "Quentin chat 1 October 2026: Not a prompt issue? Due to our iterations of feedbacks?; Let’s work on a fix and regenerate.",
+      "rule": "Before each new request, explicitly choose the camera path, product movement and environmental action separately, and explain the opening: a physical reveal/discovery or a direct product view. A direct opening or restrained camera can be intentional; neither is the default consequence of label fidelity, material fidelity or product-free-shot safeguards. Retain meaningful contextual motion rather than relying only on a tiny digital zoom. This does not require a reveal or camera movement in every video.\n\nUse `video-shot-contract-r3`: 4–8 s total for shorts, normally 4–7 s generated plus the 0.8 s scripted extension; preserve the 2.4 s ending. Plan the final continuous readable second before the dissolve without requiring the camera to stop. Smooth lateral travel/parallax can continue while the label stays sharp, facing the viewer and unobstructed. Preserve the existing no-forward-dolly/zoom/scale-growth guard during that payoff and the all-format whole-bottle framing bounds; these are not a ban on all camera movement.\n\nReview the actual compiled prompt before spending. Check its shot contract and free-form copy together for conflicting static/visible-from-opening demands, stale under-five-second limits, r1/r2 or settled-camera requirements, and timing that hides the payoff behind the outro. Scope absent-shot exclusions to those shots and product-fidelity instructions to product-visible shots. Bind the corrected prompt and current feedback revision; keep executed prompts and earlier outputs unchanged. QA must check the intended motion and reveal as well as the readable payoff, not just technical validity.",
+      "scope_note": "Reconcile accumulated video constraints; no universal requirement for camera motion or reveal. Specific Dior replacement separately authorized by the quoted regeneration request."
+    },
+    {
+      "id": "multi-perfume-normal-individual-sets",
+      "medium": "shared",
+      "applies_to": [
+        "schedule_intake",
+        "production",
+        "folder_routing"
+      ],
+      "source": "Quentin chat, 1 October 2026",
+      "evidence": "When there are multiple perfumes mentioned, we just keep what we do as usual. We just do it for the 2 perfumes for the same day and therefore we create subfolders with the name of the perfumes because we already have this query format for our Instagram.",
+      "rule": "Expand each explicitly named perfume in one schedule row into a normal individual perfume set on the same day and slot. Each gets its own resolved-perfume folder under the existing day, using normal slot/name/date naming. Preserve every named perfume; two is an example, not a cap. Do not substitute a comparison-only card or teaser-only set. Preserve source row read-only, stable child identity and ordinary exact-file QA; at most one new video per posting day remains.",
+      "status": "active",
+      "kind": "explicit workflow correction"
+    },
+    {
+      "id": "usable-base-with-disclosed-visual-issues",
+      "medium": "shared",
+      "source": "Quentin chat, 1 October 2026",
+      "evidence": "Still upload the osmanthe, I want you to still upload even if there’s an issue to have a base version ready in case we don’t have the time to rework it, otherwise we have nothing",
+      "rule": "Preserve a usable base under explicit fallback delivery authorization even if reviewed visual defects remain. Retain exact failed QA and known issues; never claim a QA pass. Current explicit scope is Osmanthe Yunnan; source, destination, feedback and exact-file safeguards remain.",
+      "status": "active"
+    },
+    {
+      "id": "celebrity-native-base-before-no-options",
+      "medium": "image",
+      "source": "Quentin chat, 1 October 2026",
+      "evidence": "Same for celebrities, how is it possible that we couldn’t find a single picture that passed the conditions? Is it a problem on our side or there’s really no option ?",
+      "rule": "Usable-base preference also applies to celebrity work. Investigate original sources and native reduced-size export options before reporting no usable portrait. Separate resolution, per-format fit, actual visual quality, subjective mood and search coverage; retain honest limitations and no manufactured QA pass.",
+      "status": "active"
+    },
+    {
+      "id": "image-week-wide-concept-diversity-and-lv-realism",
+      "medium": "image",
+      "status": "active",
+      "source": "Quentin chat 1 October 2026",
+      "evidence": "Many perfume images look similar in idea, setup, position and lighting; Louis Vuitton bottles look unrealistic; one Versace folder empty. References include bags, pockets, water; underwater/ocean unexplored. Looping on same ideas.",
+      "rule": "Before new or replacement perfume photographs, compare actual current week masters side by side. Require substantive differences in physical scenario, bottle interaction/pose, viewpoint/framing and lighting across sets, beyond swapping bottles, notes or palette. Select distinct source-informed concepts including underwater/ocean where suitable, alongside bags/pockets/water and other references; these are examples, not a universal theme or checklist. Diagnose bottle-specific geometry, materials, labels, light/reflection/contact against authentic source photographs, with special review of current Louis Vuitton outputs. Repair affected current deliverables and verify folder contents; do not declare delivery complete from local QA. Keep existing usable deliveries until reviewed replacements are ready. Judge whether the chosen light visibly shapes contrast, form, atmosphere, shadows and reflections in the generated image. Do not fix this by appending more effect keywords or requiring every named effect. Treat attractive harmless creative variation separately from material defects, repeated staging or generic/artificial backgrounds. Preserve existing concrete light options including physically motivated beams/dust, colored sources, spotlight, back/contrasting viewpoints and source-correct tinted transmission.",
+      "scope_note": "Applies to perfume product photographs and their paired scent cards. Does not reject authentic celebrity portrait selections or require underwater celebrity cards. No blanket paid-video retry authorization.",
+      "clarification": "Quentin: lighting prompts already exist but actual generations remain generic or ignore/develop them insufficiently; audit and fix prompts/workflows for better consistent results later."
+    },
+    {
+      "id": "video-shot-plan-deviations-advisory",
+      "medium": "video",
+      "status": "active",
+      "source": "Quentin chat 1 October 2026",
+      "evidence": "It’s fine let’s not be so strict about videosc those are prompts not strict failures",
+      "rule": "Planned opening concealment and precise reveal timing are creative targets, not automatic release failures. Record observed differences honestly as creative_deviations. Accept usable actual videos when exact-file technical QA, product identity/material continuity, label-readable payoff, crop integrity and required ending pass. Do not relabel observed deviations as achieved shots or rewrite executed prompts. Real defects such as malformed product fragments, unstable labels, unsafe crops or failed readable payoff remain defects; an attached genuine bottle partially visible during a planned hidden opening is not itself a malformed artifact. This changes review classification, not generation duration/spend limits or paid retry authorization."
+    },
+    {
+      "id": "image-studio-roles-varied-execution",
+      "medium": "image",
+      "status": "active",
+      "source": "Quentin chat 1 October 2026",
+      "evidence": "Having a studio photo for the second and third pics is normal that was requested but within the studio we can vary everything the same way as well. To avoid repetition",
+      "applies_to": [
+        "studio",
+        "extra",
+        "brief",
+        "week_review"
+      ],
+      "rule": "The second and third product photographs are intentionally studio photographs, as requested. Keep those roles. Studio is not itself a repeated concept or a reason to regenerate. Create diversity within studio work through set construction, materials, bottle support/interaction and pose, camera angle and scale, depth, negative space, ingredient arrangement, lighting direction/hardness/colour, shadow design and reflections. Preserve the shared palette and exact product; keep the second photograph focused on the verified scent composition and the third a distinct studio treatment. Judge repetitive execution, not the fact that both use a studio. Do not force outdoor/lifestyle settings or a fixed overhead/leaning recipe into either role."
+    },
+    {
+      "id": "image-observed-arrangement-clusters",
+      "medium": "image",
+      "applies_to": [
+        "studio",
+        "extra",
+        "brief",
+        "week_review"
+      ],
+      "source": "Quentin chat 2 October 2026",
+      "evidence": "The third picture is often the same in those examples on the drive, but maybe you’ve not uploaded yet. A perfume on a round support …",
+      "rule": "Compare visible arrangements, including retained and legacy masters: pose, viewpoint, framing and physical interaction. A bowl-to-wedge change, a new support material or a new palette is insufficient when the dominant arrangement stays the same. Group the full current week by observed arrangement, count the clusters and inspect a third-photo-only contact sheet. Include available recent delivered examples as a separately identified comparison scope; state unavailable coverage. Keep studio roles and allow round supports when the overall photographic execution is distinct; impose no numerical quota or universal ban.",
+      "status": "active",
+      "kind": "explicit repetition feedback; workflow implementation",
+      "supersedes": "Support-shape/material-only justification of studio_construction_variation; retains r46 studio roles"
+    },
+    {
+      "id": "scent-card-square-continuous-short-blur",
+      "medium": "image",
+      "applies_to": [
+        "scent_card",
+        "scent_card_extension"
+      ],
+      "status": "active",
+      "source": "Quentin chat 2 October 2026",
+      "evidence": "One square format; keep content; no tint first; gradual blur on a small part and fully readable under content. Do not modify base generations; extend existing images on the right during scent-list creation; one variant per generated image, currently three and more when available.",
+      "rule": "New scent-card design square-blur-r1 uses one square variant per selected existing product photograph (dynamic N). Preserve original post masters and base generation prompts. At card creation only, generate a continuous right-side scene extension, retain available original pixels deterministically, then apply untinted strong background blur with a short transition completed before content. Preserve all sourced notes, group labels, sensory descriptions, ingredient illustrations, exact brand and Belle House artwork and identity hierarchy. Reflow content for readability; inspect actual native and 360px outputs and contrast against actual blurred background. First pilot has no tint. Keep original photo provenance separate from the card extension chain. Existing delivered historical cards remain until deliberately replaced; no deletion or automatic retrospective regeneration.",
+      "supersedes": "Opaque scent-card panel and seven-format/fixed-three pairing requirements for new square-blur-r1 cards only; historical rendering remains reproducible."
+    },
+    {
+      "id": "scent-card-preserve-original-content-layout-wider-blur",
+      "medium": "image",
+      "applies_to": [
+        "scent_card"
+      ],
+      "status": "active",
+      "source": "Quentin chat 2 October 2026",
+      "evidence": "The progressive blur can be bigger, it’s too tight. And I preferred the original list style, I told you not to change the content layout. Clarification: Keep the original typography, larger ingredient images and grouped columns, arranged beside the photo on the right. The originals for this perfume were wrong as well. Look at other perfumes. Supplied Prada Infusion de Rose card.",
+      "rule": "Use the user-supplied Prada Infusion de Rose card as the authoritative scent-list style, not the earlier Baccarat cards. Preserve the large Belle House logo above product-brand/name/variant, summary, group heading and separator, and spacious three-column ingredient grid with large images above bold labels and smaller descriptions. Content stays beside the photograph on the right. Keep all actual perfume notes/groups and copy. Widen the progressive blur compared with the first 44px ramp at1086 while maintaining readable content and untinted scenery. Preserve square-only, dynamic N variants, card-stage right extension and unchanged base photo masters. Do not redesign as tiny inline icons/single-column list or reuse incorrect Baccarat top-photo layouts. Match reference proportions; do not impose conflicting typography-floor-driven layout redesigns.",
+      "supersedes": "r48 implementation assumption that arbitrary content reflow was permitted; preserves square-only, original base-photo integrity, N variants, and initial untinted background.",
+      "reference": {
+        "path": "outputs/scent-blur-r1/user-reference-prada.png",
+        "sha256": "7f2be7bf9bd0e3ab3f03bc748c0953c61c5ad1430d47626bd5aeea2a2577351d"
+      }
+    },
+    {
+      "id": "scent-card-approved-style-rollout",
+      "medium": "image",
+      "applies_to": [
+        "scent_card",
+        "delivery"
+      ],
+      "status": "active",
+      "source": "Quentin chat2October2026",
+      "evidence": "Let’s change them all to that new design",
+      "rule": "Apply the approved Prada-reference square-blur design shown in pilot-render-r4 to all current5–11October perfume scent-list variants. Preserve original photo masters and all sourced content. One square card per current photograph, dynamic N. Generate only missing card-stage scene continuations; inspect native and360px and replace current square cards through desktop worker. Existing old non-square Drive files are retained unless separately authorized for removal. This lifts the prior Baccarat-only pilot scope; earlier current-week immediate replacement instruction remains applicable."
+    },
+    {
+      "id": "scent-card-minimal-header-large-reflected-ingredients",
+      "medium": "image",
+      "applies_to": [
+        "scent_card"
+      ],
+      "status": "active",
+      "source": "Quentin chat2October2026 with Creed reference",
+      "evidence": "Remove wholeheaderexceptourbrandlogo; perfume nameandall/bigsentence removed. Onlyscentlistandbrandlogo. BrandlogoTOPLEFTcornerlikeotherimages notcontent. Bigger scents, removecontentundernameof scent; stylecategoriesbetter;reflectionunderscents.",
+      "rule": "For the entire approved current-week rollout, show only the complete source-verified scent labels and ingredient images grouped under their sourced categories, plus the authentic Belle House logo at the overall image top-left. Remove visual perfume-brand logo, perfume name, variant, summary and sensory descriptions; preserve these as local research metadata. Enlarge ingredients, add subtle fading mirrored reflections beneath them, and use elegant category headings with fine adjacent rules following the supplied Creed reference. Do not invent a top/heart/base pyramid where unsourced. Keep square cards, existing photographs unmodified, continuous right-side scene extensions, wider progressive blur, no tint and full text readability. This supersedes prior header/description retention and the rigid three-column reference layout for scent cards only; choose columns to keep ingredients large and the complete actual notes readable.",
+      "reference": {
+        "path": "outputs/scent-blur-r1/user-reference-creed-r53.png",
+        "sha256": "4616caf32359f1456f00eefa0a55dbf5596c5927c133b8e0ba8bf73ff6202c60"
+      }
+    },
+    {
+      "id": "scent-card-natural-reflections-centered-labels-visible-blur",
+      "medium": "image",
+      "applies_to": [
+        "scent_card"
+      ],
+      "status": "active",
+      "source": "Quentin chat 2 October 2026 follow-up to Creed reference",
+      "evidence": "Logo not well positioned; labels centered under scent image; taller gradient disappearing reflections, not flattened; larger category gaps; no colour background, blur. Reflection is not part of image layout: text may be above it, reflection begins directly under base image without gap. Blur can be reduced a little.",
+      "rule": "Keep the r53 minimal sourced scent list and authentic Belle House logo only. Anchor the logo consistently at the actual overall top-left corner with a modest inset; do not move it into the middle of the photograph to satisfy contrast. Center every wrapped scent-name line under its ingredient image. Reflections start directly at the visible ingredient base without a gap, extend downward at a natural taller proportion, and fade progressively to transparency. Render reflections behind labels as a background effect, not a separate image row or vertical spacer; labels may overlap the fading reflection. Increase the breathing room between sourced categories. Reduce blur strength while retaining the broader transition: the continuous photograph must remain visibly photographic beneath the list, without tint, opaque backing or extreme blur that becomes a flat colour wash. Preserve readability through plain typography and ink choice, without added shadows, outlines or backings (latest r62 correction); retain the photographed scene. Inspect native and actual 360px outputs against the supplied Creed reference before rollout. Preserve all source notes, square dynamic-N variants, original photo masters and existing source provenance.",
+      "supersedes": "r53 implementation of floating logo anchors, left-aligned labels, flattened spacer reflections and excessive contrast-driven blur; retains minimal content and all source facts."
+    },
+    {
+      "id": "scent-card-layout-one-confirmed-surround-option-exploration",
+      "medium": "image",
+      "applies_to": [
+        "scent_card"
+      ],
+      "status": "active",
+      "source": "Quentin chat 2 October 2026",
+      "evidence": "That's way better. We can confirm this one. Then requested a second layout option in the script and a preview, copying only the position of the scent items.",
+      "rule": "Option 1 is the confirmed r55 Miracle design: broader smoother photographic blur, corner logo, centered scent names, taller fading reflections touching meaningful visible ingredient bases. Preserve that renderer and exact approved preview. Add option 2 separately and experimentally: centered bottle, sourced scent groups at left/right/bottom following supplied positional reference only. Preserve actual product, actual complete sourced note list, source-supported categories, square format, authentic logo and original photo masters. Try current photography with local feathered blur away from bottle. Show a preview before converting other cards. Do not copy the reference perfume, ingredients, ornate frame, palette or artwork. This is not approval of option 2 or other unrendered files.",
+      "approved_preview": {
+        "path": "outputs/scent-blur-r55/user-preview-r1/miracle-context.png",
+        "sha256": "fdfe7e33f584be6e14559c9542c47038f943c3306796214d4d81abc38e2d65e8"
+      },
+      "placement_reference": "outputs/scent-surround-r1/user-placement-reference.jpg"
+    },
+    {
+      "id": "scent-card-surround-no-blur-centered-logo",
+      "medium": "image",
+      "applies_to": [
+        "scent_card_option_2"
+      ],
+      "status": "active",
+      "source": "Quentin chat 2 October 2026",
+      "evidence": "We probably want no blur for this type of image and we probably want the logo of the brand to be top centered.",
+      "rule": "For experimental surround layout option 2 only, use the existing photograph without added blur, tint or opaque panels and center the authentic Belle House logo at the top. Keep the sourced scent groups around the bottle, all verified notes, centered labels and fading attached reflections. Preserve the confirmed option 1 design unchanged. Show the revised option 2 preview before any wider conversion.",
+      "supersedes": "Local feathered blur and corner logo for option 2 only."
+    },
+    {
+      "id": "scent-card-both-layouts-from-october3",
+      "medium": "image",
+      "applies_to": [
+        "scent_card",
+        "delivery",
+        "future_production"
+      ],
+      "status": "active",
+      "source": "Quentin chat 2 October 2026",
+      "evidence": "Let’s post for all perfumes ... in the future ... from Saturday tomorrow. Clarification: Both layouts.",
+      "rule": "From Saturday 3 October 2026 onward, deliver BOTH scent-list layouts for every perfume and every selected current photograph (dynamic N). Option 1 uses the confirmed r55 side-list design, smooth moderate photographic blur, top-left logo and visible-base fading reflections. Option 2 uses a centered bottle with complete source-supported scent groups around it, no added blur and a top-centered Belle House logo. Preserve complete verified notes, centered labels and attached fading reflections in both. Original photography and other format families remain unchanged; only card-stage extensions may be generated where geometry needs space. Upgrade current produced sets dated October3–11 and use both layouts for future production; unproduced future posts are not claimed complete. Keep historical non-square files remotely, replace existing layout1 squares in place and add distinctly named layout2 squares through the desktop worker after exact independent QA. User selected Both layouts. This supersedes preview-only rollout holds, while failed prior r53 bytes remain failed and new files require fresh QA.",
+      "effective_from": "2026-10-03",
+      "required_layouts": [
+        "square-blur-r1",
+        "square-surround-r1"
+      ]
+    },
+    {
+      "id": "content-only-padding-and-complete-dual-rollout",
+      "medium": "image",
+      "applies_to": [
+        "scent_card",
+        "photo_logo_overlay",
+        "celebrity_card",
+        "collection",
+        "delivery",
+        "future_production"
+      ],
+      "status": "active",
+      "source": "Quentin latest direct chat 2 October 2026",
+      "evidence": [
+        "Use this position",
+        "remove shadow behind the brand logo and category titles",
+        "get back the content of the layout to the previous padding",
+        "only change we keep: bottle moved"
+      ],
+      "rule": "Restore the previous 6.5% short-edge content inset and plain ink; remove added shadows/outlines/backings behind the Belle House logo and category titles. Retain only the explicitly approved layout1 bottle move to the right, reusing its exact authenticated photographic scene. Keep complete sourced notes, smooth photographic blur and top-left logo in layout1, and original no-added-blur/top-centred logo in layout2. Do not use the superseded 10% bulk overlay candidates. Ordinary photos retain their prior content geometry. Both scent layouts remain authorized from 3 October onward and as the future standard, with fresh exact-file independent QA and desktop-worker delivery.",
+      "supersedes": "r61 10%content padding and added glyph support"
+    },
+    {
+      "id": "deliver-finished-images-visual-qa-advisory",
+      "medium": "image",
+      "applies_to": [
+        "delivery",
+        "scent_card",
+        "future_production"
+      ],
+      "status": "active",
+      "source": "Quentin direct chat 2 October 2026",
+      "evidence": "They all should be uploaded, no matter what. Tests should just help us to rework on it. Just upload and you keep me informed. Ideally automated.",
+      "rule": "Deliver every existing finished campaign image through the desktop worker, even with failed or incomplete visual review; deliver existing members of incomplete scent-card families. Preserve exact QA failures and limitations as advisory rework items, never fabricate a pass or claim missing images exist. Report usable base delivery and outstanding defects separately. Enable this as the future automated policy without per-version approval. Keep exact byte/source/provenance/destination/switch/feedback/timing controls, and no automatic paid retries. Current new-layout corrections are explicitly authorized for immediate upload.",
+      "supersedes": "Visual-QA delivery holds and complete-family-only release for finished campaign images; historical exact one-off fallback requirement."
+    },
+    {
+      "id": "retire-remote-old-scent-layouts",
+      "medium": "image",
+      "applies_to": [
+        "scent_card",
+        "delivery"
+      ],
+      "status": "active",
+      "source": "Quentin direct chat 3 October 2026 Vietnam time",
+      "evidence": "Also, the old layout designs should be removed not kept I see them all in the drive",
+      "rule": "Remove superseded old scent-card designs and their obsolete non-square exports from managed schedule Drive folders through exact worker-owned retirement. Keep the current two square layouts and ordinary photos/videos/celebrity/collection families. Missing new square outputs do not justify retaining an old design: remove that old square and report the new card missing. Keep local historical QA/source evidence; exact file ID/hash/parent/destination/switch checks and removal receipts apply.",
+      "supersedes": "Keeping historical non-square scent cards remotely."
+    },
+    {
+      "id": "fresh-campaign-visuals-per-schedule-row",
+      "medium": "image",
+      "applies_to": [
+        "hero",
+        "studio",
+        "extra",
+        "scent_card",
+        "future_production"
+      ],
+      "status": "active",
+      "source": "Quentin direct chat 3 October 2026 Vietnam time",
+      "evidence": "For the perfumes that we have already generated, we always want to regenerate new visuals for each new row. Currently we reuse.",
+      "rule": "Every new source schedule row needs fresh campaign photograph masters even if the perfume was produced earlier. Do not reuse finished hero/studio/third photographs from another row. Authentic product references, bottle cutouts, logos, sourced scent facts and reusable ingredient assets may be reused, but finished campaign photographs must be new compositions. Generate both scent-card layouts from that row’s own fresh photographs and retain exact row/source/provenance bindings. Audit existing reused rows and track required replacements; do not claim policy updates or card rerenders regenerated the underlying photographs. Existing budget, preflight, generation and desktop-delivery controls still apply.",
+      "supersedes": "Reusing already-produced finished campaign photographs for later schedule rows of the same perfume."
+    },
+    {
+      "id": "scent-card-uniform-scripted-ink-r66",
+      "medium": "image",
+      "applies_to": [
+        "notes"
+      ],
+      "source": "Quentin chat, 3 October 2026",
+      "evidence": "All texts should be the same color, when we pick a color, all should be the same",
+      "rule": "Choose exactly one color per scent card for all scripted category headings, rules, ingredient labels and Belle House logo lettering. Never switch ink by individual label or region. Select global ink against actual text regions; preserve plain typography without outlines, shadows or backing panels. Authentic bottle labels stay unchanged. Apply both layouts to current rendered cards and future renders.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "consistent-scent-card-template-image-repair-r67",
+      "medium": "image",
+      "applies_to": [
+        "notes",
+        "studio",
+        "extra"
+      ],
+      "source": "Quentin chat 3 October 2026",
+      "evidence": "When it fails regenerate if it’s an image. Fix the image. The scent list layout should be consistent and have a consistent width. Latest clarification: Keep the current surrounding layout.",
+      "rule": "Layout 1 uses a fixed 50% photograph / 50% scent-list container shared across photos and perfumes, with consistent padding; reflow all verified notes inside that fixed list width. Layout 2 retains the current scent groups surrounding the centered bottle, as Quentin explicitly confirmed on 3 October 2026. Do not impose the provisional fixed side columns on Layout 2. Correct deterministic wrapping defects; repair incompatible photographic compositions from verified original references with actual measured bounds, at most two targeted image repair rounds. Preserve complete notes, readable floors and one scripted ink. No external paid API/video retry authorization.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "set-palette-blocking-r68",
+      "medium": "image",
+      "applies_to": [
+        "hero",
+        "studio",
+        "extra",
+        "notes",
+        "delivery",
+        "future_production"
+      ],
+      "status": "active",
+      "source": "Quentin direct chat 3 October 2026",
+      "evidence": "Imagination from Louis Vuitton: the 3 pictures do not have the same color palette. Add it as a test that invalidates an image generation. If invalidated, generated images should be regenerated before Google Drive.",
+      "rule": "Independently compare all actual current photograph masters (four for new sets under feedback r69; three for retained existing sets) for each perfume as a set before validation and delivery. Their scenes must share one coherent color palette while retaining distinct photographic roles; differing light or small sourced ingredient accents alone are not a mismatch. Record observed colors and cross-set comparison bound to all exact current master hashes. A failed or missing palette check blocks validation/upload of new or revised product photographs and their derived scent cards and still stories, including advisory-QA or manual/fallback routes. Regenerate the offending photograph from authenticated product references, then re-review against retained siblings and rebuild its derivatives before desktop-worker replacement. Audit Imagination and the other current sets. Existing files already uploaded remain historical until exact corrected replacements are ready. This palette criterion supersedes advisory visual-QA delivery only for palette consistency; unrelated advisory defects retain their current policy. At most two targeted repair rounds; no external paid/video retry authorization."
+    },
+    {
+      "id": "celebrity-photographic-blur-r68",
+      "medium": "image",
+      "applies_to": [
+        "celebrity"
+      ],
+      "status": "active",
+      "source": "Quentin direct chat 3 October 2026",
+      "evidence": "Update the celebrity layout to use blur rather than gradient to match the new style, just replace by blur for now; we will iterate if needed.",
+      "rule": "Replace the celebrity card gradient with progressive photographic blur over the same lower content area. Retain the authentic original portrait and sharp facial detail, native crop quality, existing layout, product/text/brand/Belle House geometry and contents. No tint or opaque backing. Rerender current eligible cards nondestructively, inspect actual exports for readability and original portrait quality, replace exact files through desktop worker. Use this style for future celebrity cards; historical gradient bytes/QA remain evidence."
+    },
+    {
+      "id": "four-product-photographs-r69",
+      "medium": "image",
+      "applies_to": [
+        "hero",
+        "studio",
+        "extra",
+        "studio_alt",
+        "future_production"
+      ],
+      "status": "active",
+      "source": "Quentin direct chat 3 October 2026",
+      "evidence": "From now on, let’s generate a 4th image for each perfume, another studio photo but different from the two others",
+      "rule": "Every newly produced perfume set contains four product photographs: one recognizable context hero and three distinct studio photographs. Keep studio as the scent composition and extra as the existing alternate studio; add studio_alt as the fourth photograph. Differentiate actual construction, interaction/pose, viewpoint/framing/depth and light/shadow; a palette or small support swap alone is insufficient. All four share the exact product and coherent palette and receive ordinary exports plus both approved scent-card layouts. Latest explicit scope update: also generate the fourth studio photograph for every already-produced perfume scheduled from 3 October 2026 onward. Preserve its three existing selected photographs and add the distinct fourth; review all four together. Earlier scheduled sets remain historical. Record incomplete backfill clearly until the new photo, exports and both cards are delivered. New rows for repeat perfumes still require fresh photographs.",
+      "supersedes": "Three-photo cap and instruction not to generate a fourth photograph.",
+      "scope_update": "Quentin: The 4th picture should be generated for all already generated perfumes, from today. So that we can start using it soon."
+    },
+    {
+      "id": "prominent-product-scale-r69",
+      "medium": "image",
+      "applies_to": [
+        "hero",
+        "studio",
+        "extra",
+        "studio_alt",
+        "notes",
+        "future_production"
+      ],
+      "status": "active",
+      "source": "Quentin direct chat 3 October 2026",
+      "evidence": "Why is the bottle in the context image for today midday so small? Shouldn’t happen.",
+      "rule": "Correct the small bottle in the 3 October midday Prada Luna Rossa Black context photograph. Keep the bottle visually prominent and recognizable in actual master and exports, with enough context to read the scene. Never deliberately shrink the native product to solve scent-card width constraints; correct framing, supported camera angle or card source construction separately. Validate measured whole-bottle scale in each actual crop and photograph panel and inspect perceptual dominance/readability independently. Preserve authentic geometry, full bottle, palette and truthful measured bounds; do not pass a tiny product merely because it is whole and centered. Existing exact failed draft and earlier QA remain historical, not proof of current acceptance."
+    },
+    {
+      "id": "handbag-reference-first-category-workflow",
+      "medium": "image_and_video",
+      "applies_to": [
+        "future_handbag_production",
+        "hero",
+        "studio",
+        "extra",
+        "studio_alt",
+        "verified_product_detail_cards",
+        "future_handbag_video",
+        "video"
+      ],
+      "status": "active",
+      "source": "Quentin handbag workflow request relayed by orchestrator, 3 October 2026",
+      "evidence": "Paraphrase: future handbags in the read-only Posting Schedule should receive the same workflow as perfumes, including reference research.",
+      "rule": "Future handbag rows in the read-only **Posting Schedule** follow the same evidence-first campaign workflow as perfumes, with explicit `product_type: \"handbag\"`. New intake distinguishes `perfume` and `handbag`; a shared luxury brand alone does not establish the category. Unresolved categories stay visible for research. Existing records without a category keep their historical perfume behavior without writing a default or changing their approved fingerprints.\n\nResolve the exact brand, model, variant, size, material, color, hardware finish, branding, straps, handles and construction from original product references. Capture the front reference and every additional view required by the planned photographs of that same configuration; back, side, interior and detail views are required when those views or details will be shown. Each fact binds its reference IDs; retain original URL, creator, permitted use, local path and hash. Research images are not reuse permission, and generated campaign photographs are not identity evidence. Do not invent unseen interiors, closures, stitching, pockets, hardware, detachable straps or alternate configurations. Missing optional evidence remains explicitly unknown; do not convert it into a visible claim or an invented view. Critical brand/model/variant/material/color facts must be sourced.\n\nProduce four fresh 4:3 masters for each new handbag row: recognizable context `hero`, product-detail studio `studio` (exported as `detail`), and two further distinct studio photographs `extra` and `studio_alt`. Each studio differs in at least two physical aspects of construction/support, pose/interaction, viewpoint/depth or lighting. All four retain the same exact bag identity and coherent palette. Show authentic full silhouette, including attached visible handles and straps, natural structure and believable contact. Measure the actual product independently in each crop and inspect native/mobile prominence and each card panel; never hide handles, trim declared bounds or shrink the product solely for a card template.\n\nFor every selected photograph, produce both square **verified product-detail cards**: `square-blur-r1` retains 50% photo / 50% list; `square-surround-r1` retains groups around the centered product. Use only sourced bag details and corresponding authentic detail imagery, with source-bound labels. Fragrance notes, scent tiers, concentration and perfume-use claims do not apply to bags. Keep one global ink color, plain typography, current logo placement, 6.5% content inset and readable complete labels; preserve the actual source photograph. Celebrity use is optional only when applicable and evidenced for the exact bag; no invented ownership or endorsement.\n\nHandbag video uses the same daily selection and current shot contract through its category-aware branch: exact supported views, verified readable branding for the final live-action second, full bag/handle/strap containment and independently prominent body throughout actual motion. Preserve the 4–8-second short including current outro, single daily video, budget and no automatic paid retries; implementation support does not claim a new video was generated.\n\nExisting reference research, permissions, exact-byte provenance, fresh independent QA, palette mismatch regeneration before upload, explicit missing-member reporting, advisory visual rework, desktop-worker delivery, destination/timing checks, monthly budget and bounded/no-automatic-retry controls remain. Do not modify the source workbook or write source comments. Claude review remains temporarily disabled at Quentin’s request; use an independent Codex pass. This section extends future category behavior only: do not rewrite historical perfume prompts, source evidence, active delivery fingerprints or perfume-specific rules below.",
+      "scope": "Future explicitly classified handbag jobs; preserve historical perfume requests, evidence and active delivery fingerprints."
+    },
+    {
+      "id": "fourth-photo-bottle-and-box-r72",
+      "medium": "image",
+      "applies_to": [
+        "future_perfume_studio_alt",
+        "delivered_studio_alt_replacement_from_2026-10-03"
+      ],
+      "status": "active",
+      "source": "Quentin chat, 3 October 2026",
+      "evidence": "Maybe the 4th should be with the perfume’s box",
+      "kind": "confirmed user direction",
+      "rule": "For future perfume studio_alt briefs and replacements of all32 delivered fourth-photo sets scheduled from3 October2026 onward, use a studio photograph of the bottle outside and next to its fully closed matching retail box. Feedback r75 requires inspected exact assembled-closed reference evidence and forbids open/base/split packaging. Quentin explicitly confirmed replacement of the delivered fourth photographs; authentic packaging evidence remains required. Verify the exact fragrance, concentration, bottle size and packaging edition from original references, including every visible box face; bind reference IDs and hashes. Keep the bottle prominent and its label unobstructed, preserve authentic packaging colors, and harmonize the set/background/light with the other three photographs. The composition must still differ from both existing studios in at least two physical aspects; adding a box alone is insufficient. Inspect bottle and box identity, actual crop/card-panel visibility and four-photo palette together. If matching packaging evidence is unavailable, record the gap and keep that replacement pending while research continues; never fabricate a box or call a box-free image the requested replacement. This image-only perfume preference does not require handbag boxes or alter video direction. Replace the matching fourth-photo derivatives through the desktop worker after exact-source QA, preserving the other three masters and their derivatives. Retain old fourth-photo bytes and executed prompts locally as history; keep current delivered versions available until corrected replacements are ready.",
+      "confirmation": "Replace the delivered fourth photos too",
+      "clarified_by": "fourth-photo-beside-closed-retail-box-r75"
+    },
+    {
+      "id": "unique-products-schedule-replacement-r74",
+      "medium": "shared",
+      "status": "active",
+      "source": "Quentin chat3October2026",
+      "evidence": [
+        "Source is Belle_House_Marketing_Schedule_Unique_Products",
+        "Use the newly scheduled products",
+        "4th should be with the box, in a studio, same color palette as the other studios and context"
+      ],
+      "rule": "Bind the verified replacement read-only source workbook1K8D0ueQWN1WY_ZV1ZSI1z_Q7DEeyhwSk, Posting Schedule. For19unchanged product jobs retain previous three photos and replace studio_alt with bottle plus matching box in studio and coherent four-photo palette.13old product sets across8source rows changed; preserve their historical evidence and prepare complete fresh four-photo sets for newly scheduled products rather than replacing the obsolete perfumes. Resolve ambiguous new products from researched consistent candidates and persist editorial selections. No oldQA orsourceapprovals transfer to changedproducts. Exactnewroutes/sourcebindings/independentQA remainrequired. Source workbook unchanged; no promotionalclaims derivedfromprices. Extra Reel rows stayvisible with unsupported production categories held; no extra automatic video spending."
+    },
+    {
+      "id": "fourth-photo-beside-closed-retail-box-r75",
+      "medium": "image",
+      "applies_to": [
+        "future_perfume_studio_alt",
+        "current_studio_alt_replacements_from_2026-10-03"
+      ],
+      "status": "active",
+      "source": "Quentin direct chat relayed by orchestrator, 4 October 2026",
+      "evidence": "Paraphrase: fourth photo must show perfume bottle outside and next to its fully closed recognizable exact retail box, same studio palette; not inside/open/base/split packaging.",
+      "rule": "The fourth perfume photograph (`studio_alt`) must show the authentic bottle **outside and next to its fully closed, recognizable matching retail box** in a studio, with the same coherent palette as the context hero and both other studio photographs. Preserve authentic packaging colors. The bottle must not be inside packaging, seated in an opened packaging base, or shown with an open, disassembled or split box. A detached lid, exposed inner tray or open cylinder/base arrangement does not satisfy this photograph. This clarifies and supersedes the looser “bottle with its box” wording in r73/r74; those revisions’ schedule scope remains unchanged. It does not impose boxes on handbag photographs or change video direction.\n\nRequire actual original reference evidence of the exact retail packaging assembled and fully closed, matching fragrance, concentration, size and packaging edition. Inspect every visible face and closure that the planned view requires; retain source URL, creator, reference-only/permission status, local original and hash. An open-box reference does not prove the assembled closed shape or closure, and a generated photograph is not identity evidence. Record missing closed-box views explicitly and research them; do not guess, fabricate a closure or claim reference availability from an uninspected link.\n\nBefore generation, bind the actual closed-box references and this rule into the current scene contract and final prompt. Independently inspect the resulting native photograph and mobile exports: the entire bottle is outside the packaging, the separate box is visibly fully closed and recognizable, identities match, the bottle is prominent, support/contact is believable and all four photographs retain their palette. Keep the existing requirement for substantial differences from both other studios; adding packaging alone is insufficient. Preserve exact observations, hashes and missing members. Existing palette/diversity reviews do not establish that this new criterion passed.\n\nFor current corrections, preserve the other three selected masters and their derivatives; regenerate only affected fourth photographs and rebuild their dependent exports/cards. Audit existing fourths against actual references before deciding which need replacement; keep affected replacements pending and release stopped until the new requirement has been checked. Preserve all executed prompts, old fourth-photo bytes, earlier QA and delivery evidence as history. Saving this rule does not claim generation, QA completion or delivery; root alone applies shared-state changes and the desktop worker remains the delivery path.",
+      "supersedes": "Open or disassembled packaging interpretations of r73/r74; preserves replacement schedule scope and other three selected photos."
+    },
+    {
+      "id": "photo-logo-clear-space-r76",
+      "medium": "image",
+      "applies_to": [
+        "ordinary_perfume_photographs",
+        "ordinary_handbag_photographs",
+        "future_image_briefs"
+      ],
+      "status": "active",
+      "source": "Quentin chat and Poppy & Barley screenshot, 4 October 2026",
+      "evidence": "User requests placing the logo in an area with less background noise; box makes logo unclear.",
+      "rule": "Ordinary perfume and handbag photographs need a readable Belle House logo on quiet background, with no box edge, ribbon, product, prop or busy texture crossing the mark or its immediate clear space. For newly composed ordinary exports, compare top-left and top-right on the actual final crop, retaining the authentic logo, plain black/white ink, current size and 6.5% inset (including story top-safe space). Prefer top-left when both corners pass. Preserve the photograph; do not add backing panels, shadows or outlines. Existing explicit anchors remain explicit and must report failure when unsuitable.\n\nThe shared compositor now screens actual logo-ink contrast at native/360px and texture in an expanded region, and excludes measured bottle bounds plus supplied `logo_exclusion_boxes` for packaging/other subjects. Additional boxes are inspected normalized source coordinates, never guessed to obtain a pass. A noise score is diagnostic, not object detection or visual approval. Inspect every crop natively and at mobile size, including product/packaging overlap. If neither corner works, retain `needs_rework` and prepare a source composition with genuine clear space; do not shrink the bottle or claim the least-bad corner passed. Existing advisory delivery and exact-file review controls remain.\n\nNew briefs should reserve quiet upper-corner space throughout planned crops without reducing product prominence. Keep the approved scent-card top-left and celebrity layouts separate; their photographs must provide suitable clear space for those layouts. Executed prompts, existing masters, approvals and delivered bytes remain historical. The Poppy & Barley correction is an overlay-only local preview until independently reviewed and separately promoted through the desktop delivery workflow.",
+      "scope_interpretation": "Ordinary-photo top-corner selection; scent-card and celebrity anchors remain separate."
+    },
+    {
+      "id": "scent-completeness-exact-variant-r79",
+      "medium": "image",
+      "applies_to": [
+        "notes",
+        "scent_assessment"
+      ],
+      "source": "Quentin chat, 4 October 2026",
+      "evidence": "some perfumes have the wrong scents; Fragrantica is a nice website to have the list of scents; we probably have issues with many others",
+      "rule": "Read the complete official description, perfumer quote and note pyramid, and cross-check Fragrantica for the exact fragrance, concentration and edition. Inventory all supported notes against the assessment and rendered labels. Preserve source differences and variant uncertainty explicitly; never combine variants, main accords or INCI lists into invented note pyramids. Correct confirmed omissions with bound sources and rebuild affected cards while preserving historical evidence.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "fifth-box-free-studio-r80",
+      "medium": "image",
+      "applies_to": [
+        "studio_fifth"
+      ],
+      "source": "Quentin chat, 4 October 2026",
+      "evidence": "A last agent should generate a 5th studio image this time with no box but just for perfumes starting on monday; Every scheduled perfume from October 5 onward now",
+      "rule": "Every perfume in the current read-only Posting Schedule from 5 October 2026 onward requires a fresh fifth studio photograph without a box or retail packaging. Preserve the four existing selected masters where available, including the required boxed fourth. All five share authentic identity and a coherent palette. Fifth studio must differ substantially in at least two physical aspects from each other studio and avoid repeated weekly recipes. Keep complete prominent bottle, quiet logo space, source/request bindings, both square scent-card layouts, independent native/mobile review and truthful missing outputs. This expands perfume scope only; handbag and jewelry categories are not included.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "sequential-photo-naming-r80",
+      "medium": "image",
+      "applies_to": [
+        "delivery"
+      ],
+      "source": "Quentin chat, 4 October 2026",
+      "evidence": "Also take the opportunity to rename them rather than using 3b.",
+      "rule": "Use clear sequential photograph naming for the expanded five-photo sets instead of suffixes such as 3b. Migrate existing cloud filenames through the desktop worker with exact same file ID and parent, collision checks, retained historical receipts and fresh readback. Naming preparation alone is not a completed rename.",
+      "status": "active",
+      "kind": "explicit preference"
+    },
+    {
+      "id": "per-generation-distinct-inspected-inspiration-r88",
+      "medium": "shared",
+      "applies_to": [
+        "all_new_ai_generations",
+        "all_item_categories"
+      ],
+      "source": "Quentin chat, 6 October 2026",
+      "evidence": "take a look at the references for each generation and pick one for each generation ... avoid repetition ... same rules for any type ... palette ... item should not be corrupt",
+      "rule": "Reinspect current relevant category images for each generation, select one unique original inspiration per generation/run/batch, record adapted scene/light/support/viewpoint and at least two physical difference axes against peers. Preserve shared palette and authentic product identity. Research inspiration is never identity authority. Bind active Drive inventory, exclusive generation event and durable immutable usage. Deterministic derivatives keep original photograph binding. See docs/per-generation-reference-framing.md.",
+      "status": "active",
+      "kind": "explicit workflow correction"
+    },
+    {
+      "id": "actual-guide-and-complete-item-framing-r88",
+      "medium": "shared",
+      "applies_to": [
+        "future_images",
+        "future_card_ai",
+        "future_videos",
+        "new_derivatives"
+      ],
+      "source": "Quentin chat and cropped Sycomore screenshot, 6 October 2026",
+      "evidence": "bottle ... cut above and under ... layout ... send every time ... ensure all items ... correct location ... same bags ... videos and images",
+      "rule": "Send the authoritative full-product framing guide as an actual final nonidentity input on each future generation, then inspect actual complete silhouette/native/mobile/crop/video frames against authentic originals. New exports/cards must not clip cap/base/handles/straps/chain/clasp or blur protected item through advisory authorization. Composition repair preserves fixed layouts, prominent intact item and current delivered versions. No invented bounds/filler/parts, no retroactive relabeling and no automatic paid regeneration of discarded masters. Required slots remain required.",
+      "status": "active",
+      "kind": "explicit workflow correction"
     }
   ]
 }

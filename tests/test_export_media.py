@@ -14,6 +14,32 @@ spec.loader.exec_module(export)
 
 
 class GeometryTests(unittest.TestCase):
+    def test_box_union_centering_preserves_actual_bottle_and_carton(self):
+        size=[1448,1086]
+        bottle=[244/1448,296/1086,799/1448,901/1086]
+        union=[244/1448,140/1086,1305/1448,901/1086]
+        with self.assertRaisesRegex(ValueError,'protected content'):
+            export.geometry(size,[1440,1440],union,subject_box=bottle)
+        g=export.geometry(size,[1440,1440],union,subject_box=bottle,center_protected_union=True)
+        export.require_full_frame(g,size,media_kind='image')
+        self.assertEqual([round(x) for x in g['subject_centering']['source_box_pixels']],[244,296,799,901])
+        self.assertEqual([round(x) for x in g['subject_centering']['centering_box_pixels']],[244,140,1305,901])
+        self.assertFalse(export.clipped_subject_edges(g['crop_box_pixels'],[244,140,1305,901]))
+        from bottle_scale_qa import require_prominence
+        require_prominence(size,bottle,g,{'revision':'bottle-scale-r1'})
+        with self.assertRaisesRegex(ValueError,'protected content'):
+            export.geometry(size,[1440,2560],union,subject_box=bottle,center_protected_union=True)
+
+    def test_union_centering_rejects_reduced_union_and_crop_override(self):
+        for kw in [{'allow_peripheral_crop':True},{'allow_subject_crop_advisory':True}]:
+            with self.assertRaisesRegex(ValueError,'strict measured'):
+                export.geometry([1448,1086],[1440,1440],[.1,.1,.9,.9],subject_box=[.2,.2,.5,.8],center_protected_union=True,**kw)
+        with self.assertRaisesRegex(ValueError,'excludes measured'):
+            export.geometry([1448,1086],[1440,1440],[.3,.1,.9,.9],subject_box=[.2,.2,.5,.8],center_protected_union=True)
+        g=export.geometry([1448,1086],[1440,1440],[.15,.1,.85,.9],subject_box=[.2,.2,.5,.8],center_protected_union=True)
+        with self.assertRaisesRegex(ValueError,'Invalid or clipped'):
+            export.require_full_frame(g,[1448,1086],media_kind='video')
+
     def test_portrait_crop_from_landscape(self):
         g = export.geometry([1920, 1080], [1440, 2560], [.4, .1, .6, .9])
         self.assertEqual(g['fit'], 'crop')
@@ -47,6 +73,46 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual((.475*1672-x)/(r-x),.5,delta=.01)
         self.assertEqual((r-x)*1440,(b-y)*2560)
 
+    def test_wide_crop_uses_existing_center_tolerance_when_exact_center_clips(self):
+        # Actual first-wave bounds: exact-center widths yield heights 710/700,
+        # clipping these 713/712px bottles. Both fit within the existing 1% rule.
+        for pixels, expected in [([545,190,928,903], [0,180,1448,904]),
+                                 ([421,179,982,891], [0,178,1428,892])]:
+            with self.subTest(pixels=pixels):
+                subject=[pixels[0]/1448,pixels[1]/1086,pixels[2]/1448,pixels[3]/1086]
+                g=export.geometry([1448,1086],[2880,1440],subject,subject_box=subject)
+                self.assertEqual(g['crop_box_pixels'],expected)
+                for actual,measured in zip(g['subject_centering']['source_box_pixels'],pixels):
+                    self.assertAlmostEqual(actual,measured)
+                self.assertEqual(g['offset'],[0,0])
+                self.assertEqual(g['subject_centering']['centering_mode'],'tolerance_fallback')
+                self.assertAlmostEqual(g['subject_centering']['horizontal_actual'],.5,delta=.01)
+                self.assertTrue(g['upscaled'])  # Larger export canvas is not native detail.
+                export.require_full_frame(g,[1448,1086])
+
+    def test_center_tolerance_cannot_rescue_off_center_or_too_tall_bottles(self):
+        # First needs more than 1% horizontal drift at the only height that fits;
+        # second is genuinely taller than any 2:1 crop of this source (835>724).
+        for pixels in ([559,180,941,904], [545,90,928,925]):
+            with self.subTest(pixels=pixels):
+                subject=[pixels[0]/1448,pixels[1]/1086,pixels[2]/1448,pixels[3]/1086]
+                with self.assertRaisesRegex(ValueError,'protected content'):
+                    export.geometry([1448,1086],[2880,1440],subject,subject_box=subject)
+
+    def test_center_tolerance_does_not_shrink_unwaived_protected_bounds(self):
+        subject=[545/1448,190/1086,928/1448,903/1086]
+        with self.assertRaisesRegex(ValueError,'protected content'):
+            export.geometry([1448,1086],[2880,1440],[0,0,1,1],subject_box=subject)
+
+    def test_center_tolerance_records_explicit_peripheral_crop(self):
+        subject=[545/1448,190/1086,928/1448,903/1086]
+        g=export.geometry([1448,1086],[2880,1440],[0,0,1,1],
+                          subject_box=subject,allow_peripheral_crop=True)
+        self.assertEqual(g['crop_box_pixels'],[0,180,1448,904])
+        self.assertEqual(g['peripheral_crop']['original_arrangement_box'],[0,0,1,1])
+        self.assertTrue(g['peripheral_crop']['arrangement_trimmed'])
+        export.require_full_frame(g,[1448,1086])
+
     def test_real_studio_arrangement_does_not_fit_centered_story(self):
         with self.assertRaisesRegex(ValueError,'protected content'):
             export.geometry([1448,1086],[1440,2560],[.265,.25,.72,.818],
@@ -59,7 +125,7 @@ class GeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'centered'):
             export.require_full_frame(g,[1448,1086])
         g['crop_box_pixels']=[700,14,1294,1070]
-        with self.assertRaisesRegex(ValueError,'cuts the bottle'):
+        with self.assertRaisesRegex(ValueError,'cuts the complete product'):
             export.require_full_frame(g,[1448,1086])
 
     def test_allowed_peripheral_crop_keeps_bottle_centered_without_bars(self):
@@ -67,6 +133,7 @@ class GeometryTests(unittest.TestCase):
                           [.472,.5],subject_box=[637/1448,278/1086,821/1448,857/1086],
                           allow_peripheral_crop=True)
         self.assertEqual(g['crop_box_pixels'],[432,14,1026,1070])
+        self.assertNotIn('centering_mode',g['subject_centering'])
         self.assertEqual(g['offset'],[0,0])
         self.assertEqual(g['scaled_content_size'],g['output_size'])
         self.assertTrue(g['peripheral_crop']['arrangement_trimmed'])
@@ -107,6 +174,38 @@ class ExportTests(unittest.TestCase):
         p = self.root / 'spec.json'
         p.write_text(json.dumps({'output_dir': 'out', 'profiles':list(json.loads(self.profile.read_text())['profiles']), 'assets': [{'id': 'sample', 'source': source, **extras}]}))
         return p
+
+    def test_box_centering_requires_authentication_at_build_and_execute(self):
+        Image.new('RGB',(160,160),'blue').save(self.root/'source.png')
+        kwargs={'profiles':['square'],'campaign_image_role':'studio_alt','center_protected_union':True,
+                'subject_box':[.2,.2,.5,.8],'protected_box':[.15,.1,.85,.9]}
+        with self.assertRaisesRegex(ValueError,'authenticated bottle-and-box'):
+            export.build_plan(self.make_spec('source.png',**kwargs))
+        binding=self.root/'binding.json';binding.write_text('{}')
+        ref=self.root/'box.jpg';ref.write_bytes(b'authentic-source-fixture')
+        chain={'role':'studio_alt','contract_path':str(self.root/'contract.json'),'contract':{'product_type':'perfume','product_inputs':[{'path':str(ref),'sha256':export.sha(ref),'model_input':True}], 'packaging_evidence':{'required':True,'role':'matching_closed_retail_box','independent_actual_box_and_bottle_review_required':True,'reference':{'path':str(ref),'sha256':export.sha(ref),'creator':'test','permitted_use':'research','source_url':'https://example.test/box'}}}}
+        root_patch=patch.object(export,'ROOT',self.root);root_patch.start();self.addCleanup(root_patch.stop)
+        with patch('image_request.verify_chain',return_value=chain):
+            plan=export.build_plan(self.make_spec('source.png',generation_binding=str(binding),**kwargs))
+            entry=plan['exports'][0]
+            export.render(entry,self.root/'good.png')
+            chain['contract']['packaging_evidence']['role']='matching_retail_box'
+            export.render(entry,self.root/'supported-cylinder.png')
+            chain['contract']['packaging_evidence']['role']='matching_reference_supported_split_cylinder_package'
+            export.render(entry,self.root/'supported-split-cylinder.png')
+            chain['contract']['packaging_evidence']['role']='matching_closed_retail_box'
+            binding.write_text('{"changed":true}')
+            with self.assertRaisesRegex(ValueError,'exact authenticated'):
+                export.render(entry,self.root/'bad.png')
+        binding.write_text('{}')
+        for field,value in [('product_type','handbag'),('packaging_evidence',{'required':True})]:
+            bad={**chain,'contract':{**chain['contract'],field:value}}
+            with patch('image_request.verify_chain',return_value=bad):
+                with self.assertRaisesRegex(ValueError,'authenticated bottle-and-box'):
+                    export.render(entry,self.root/'bad.png')
+        with patch('image_request.verify_chain',return_value={'role':'studio_alt','contract':{}}):
+            with self.assertRaisesRegex(ValueError,'authenticated bottle-and-box'):
+                export.render(entry,self.root/'bad.png')
 
     def test_preserved_source_and_manifest_and_overlay(self):
         im = Image.new('RGB', (160, 160), 'blue'); im.putpixel((0, 0), (255, 0, 0)); im.save(self.root / 'source.png')

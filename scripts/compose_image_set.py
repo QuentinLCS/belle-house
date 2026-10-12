@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build branded crop families plus responsive complete scent cards from clean sources."""
 import brand_logos
+from layout_spacing import EDGE_INSET_RATIO
 import argparse
 import json
 import math
 from pathlib import Path
-from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageStat, ImageColor
-from export_media import build_plan, execute, sha, geometry, profile_target
+from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageStat, ImageColor, ImageFilter, ImageChops
+from export_media import build_plan, execute, sha, geometry, profile_target, image_crop_frame
 import portrait_quality
 ROOT = Path(__file__).resolve().parents[1]
 FONT = Path('/System/Library/Fonts/Supplemental')
@@ -18,6 +19,21 @@ PROFILES = {n:p for n,p in ALL_PROFILES.items() if not p.get('optional')}
 def notes_photo(s, base, policy):
     source=(base/s.get('notes_source',s.get('studio_source',''))).resolve()
     pairing=s.get('notes_photo_variant')
+    if s.get('scent_card_layout_version') == 'square-blur-r1':
+        from scent_card_extension import load_extension
+        if not s.get('notes_extension_receipt') or not s.get('notes_source_sha256'):
+            raise ValueError('Square blur cards require exact source and extension evidence')
+        _, extension = load_extension((base/s['notes_extension_receipt']).resolve(), source)
+        if sha(source) != s['notes_source_sha256']:
+            raise ValueError('Square blur card source bytes changed')
+        for source_key, receipt_key in [('notes_source_asset_id','source_asset_id'),
+                                       ('notes_source_photo_role','source_role'),
+                                       ('notes_photo_variant','variant'), ('job','job')]:
+            if not s.get(source_key) or s[source_key] != extension.get(receipt_key):
+                raise ValueError('Square blur extension identity differs: ' + source_key)
+        if s['notes_source_photo_role'] not in {'hero','studio','extra','studio_alt','studio_fifth'}:
+            raise ValueError('Unsupported source photograph role')
+        return source
     if pairing:
         if not policy.get('photo_pairing_choices') or pairing not in {'context','studio'}:
             raise ValueError('Unsupported scent-card photo pairing')
@@ -33,6 +49,71 @@ def notes_photo(s, base, policy):
         if sha(source) in {sha((base/p).resolve()) for p in other}:raise ValueError('Notes photograph must differ from both hero and studio')
     if s.get('notes_source_sha256') and sha(source)!=s['notes_source_sha256']:raise ValueError('Notes photo bytes changed')
     return source
+
+
+def image_policy():
+    """Root-owned activation of the bound request chain (config image_qa_policy)."""
+    return json.loads((ROOT/'config/workflow.json').read_text()).get('image_qa_policy',{})
+
+
+def legacy_masters(policy):
+    """(job, master, source photograph) the root registered as legacy; never inferred from missing fields."""
+    import image_qa
+    path=policy.get('legacy_registry')
+    if not path:return set()
+    p=(ROOT/path).resolve()
+    if not p.is_file() or (policy.get('legacy_registry_sha256') and sha(p)!=policy['legacy_registry_sha256']):
+        raise ValueError('Legacy image registry is missing or changed since the root activated it')
+    return image_qa.legacy_master_sources(json.loads(p.read_text()).get('entries',[]))
+
+
+def photo_provenance(base, source, role, contract=None, binding=None, policy=None, job=None):
+    """Validate the evidence chain of one generated master before deriving anything from it.
+
+    A request binding proves master -> request -> contract consistency (attested tool input,
+    not proof of invocation). A bare contract is legacy (r2) and is still fully validated.
+    Once the root enables image_qa_policy.enforce, a master without a bound r3 request is
+    accepted only when the pinned registry authorizes that exact master for the spec's job
+    and this source photograph (hero, studio or extra).
+    """
+    from image_set_direction import validate_scene_contract,ASSET_CONTRACT_ROLE
+    import image_request
+    policy=image_policy() if policy is None else policy
+    source=Path(source).resolve();actual=sha(source);expected=ASSET_CONTRACT_ROLE.get(role)
+    contract=(base/contract).resolve() if contract else None
+    if binding:
+        chain=image_request.verify_chain((base/binding).resolve(),root=ROOT,master_path=source,expected_master_sha256=actual)
+        if contract and contract!=(ROOT/chain['contract_path']).resolve():raise ValueError(f'{role}: scene contract differs from the bound request')
+        if expected and chain['role']!=expected:raise ValueError(f'{role}: bound request is for the {chain["role"]} photograph')
+        if policy.get('enforce') and not job:raise ValueError(f'{role}: name the spec "job" so bound masters can be checked against it')
+        if job and chain['job']!=job:raise ValueError(f'{role}: bound request belongs to job {chain["job"]}, not {job}')
+        from photo_set import accepts_contract
+        if not accepts_contract(policy, chain['contract_revision']):raise ValueError(f'{role}: contract revision is not current')
+        record = {'role':role,'mode':'request_bound','master_sha256':actual,'request_id':chain['request_id'],
+                'binding_path':chain['binding_path'],'binding_sha256':chain['binding_sha256'],
+                'contract_path':chain['contract_path'],'contract_sha256':chain['contract_sha256'],'proof_level':chain['proof_level']}
+        if chain['contract'].get('product_type') == 'jewelry':
+            record['product_type'] = 'jewelry'
+        if chain['contract'].get('product_type') == 'handbag':
+            record['product_type'] = 'handbag'
+        from photo_set import workflow_fields
+        record.update(workflow_fields(chain['contract']))
+        return record
+    record={'role':role,'master_sha256':actual}
+    if contract:
+        d=validate_scene_contract(contract,root=ROOT,check_week=False)
+        if d.get('revision') in {'scene-contract-r3','scene-contract-r4','scene-contract-r5'}:raise ValueError(f'{role}: a scene-contract-r3 master needs its generation binding')
+        if expected and d.get('role') and d['role']!=expected:raise ValueError(f'{role}: scene contract is for the {d["role"]} photograph')
+        record.update(mode='legacy_contract',contract_path=str(contract),contract_sha256=sha(contract))
+    else:record['mode']='unbound'
+    if policy.get('enforce'):
+        # A retained historical master may get new deterministic derivatives, but only for the
+        # job and source photograph the pinned registry authorizes it for; no request is invented.
+        if not job:raise ValueError(f'{role}: name the spec "job" so legacy masters can be checked against it')
+        if (job,actual,expected) not in legacy_masters(policy):
+            raise ValueError(f'{role}: new product photographs require a bound scene-contract-r3 request (scripts/image_request.py)')
+        record['legacy_registry_authorized']=True
+    return record
 
 
 def font(size, bold=False, serif=False):
@@ -66,6 +147,44 @@ def paste_logo(canvas, logo, x, y, width):
     layer = logo.copy(); layer.thumbnail((round(width), round(width)), Image.Resampling.LANCZOS)
     canvas.alpha_composite(layer, (round(x), round(y)))
     return [round(x), round(y), round(x)+layer.width, round(y)+layer.height]
+
+
+
+from fixed_logo_slots import photo_logo_overlay, select_photo_logo, write_slot_review
+
+
+def prepare_photo_logos(plan, assets, logo, overlays, default_anchor='auto', default_padding=EDGE_INSET_RATIO):
+    """Build source-bound overlays after crop geometry is known, before export execution."""
+    specs={a['id']:a for a in assets};receipts={};logo_hash=sha(logo)
+    for entry in plan['exports']:
+        asset=specs[entry['asset_id']];g=entry['geometry']
+        frame=image_crop_frame(entry['source'],g)
+        sw,sh=entry['source_info']['size'];cx,cy,cr,cb=g['crop_box_pixels']
+        sx,sy=frame.width/(cr-cx),frame.height/(cb-cy)
+        source_boxes=[]
+        if g.get('subject_centering',{}).get('source_box_pixels'):
+            source_boxes.append(g['subject_centering']['source_box_pixels'])
+            if g.get('primary_object_framing'):source_boxes.append(g['primary_object_framing']['primary_contact_box_pixels'])
+        for b in asset.get('logo_exclusion_boxes',[]):
+            if (len(b)!=4 or any(not math.isfinite(v) or not 0<=v<=1 for v in b)
+                    or b[0]>=b[2] or b[1]>=b[3]):
+                raise ValueError('Logo exclusions must be inspected normalized source bounds')
+            source_boxes.append([b[0]*sw,b[1]*sh,b[2]*sw,b[3]*sh])
+        boxes=[[(b[0]-cx)*sx,(b[1]-cy)*sy,(b[2]-cx)*sx,(b[3]-cy)*sy] for b in source_boxes]
+        color=asset.get('logo_color') or '#000000'
+        layer,receipt=select_photo_logo(frame,logo_image(logo,color),entry['profile'],
+            anchor=asset.get('logo_anchor',default_anchor),color=color,
+            edge_padding_ratio=asset.get('edge_padding_ratio',default_padding),exclusion_boxes=boxes)
+        review_path=write_slot_review(frame,logo_image(logo,color),entry['profile'],receipt,overlays/f'{entry["asset_id"]}-{entry["profile"]}-six-slots.jpg')
+        receipt['review_artifact']={'path':str(review_path),'sha256':sha(review_path),'purpose':'Diagnostic six fixed slots; never delivery artwork'}
+        op=overlays/f'{entry["asset_id"]}-{entry["profile"]}.png';layer.save(op)
+        asset.setdefault('overlays',{})[entry['profile']]={'path':str(op),'spacing':receipt}
+        receipts[(entry['asset_id'],entry['profile'])]={**receipt,'source_sha256':entry['source_sha256'],
+            'logo_sha256':logo_hash,'overlay_sha256':sha(op),'geometry':g,
+            'source_exclusion_boxes_pixels':source_boxes}
+    if sha(logo)!=logo_hash:
+        raise ValueError('Logo source changed during placement')
+    return receipts
 
 
 def wrap(draw, value, f, max_width):
@@ -113,7 +232,18 @@ def scent_identity(card, title, label, x, y, width, ink, muted, title_size, unit
     return receipt, {'order':['brand','name','subtitle'],'brand_bounds':receipt['bounds'],'name_bounds':nb,'subtitle_bounds':sb,'name':title,'subtitle':subtitle}, (sb[3] if sb else nb[3])
 
 
-def scent_card(scene_path, logo_path, layers, size, output, title, subtitle, palette=None, subject_box=None, descriptions=None):
+def scent_card(scene_path, logo_path, layers, size, output, title, subtitle, palette=None, subject_box=None, descriptions=None, layout_version=None, extension_path=None, edge_padding_ratio=None, ink_overrides=None, ink_binding=None, layout_template=None, logo_placement_revision=None, allow_advisory_card_geometry=False):
+    if (ink_overrides is not None or ink_binding is not None) and layout_version != "square-blur-r1":
+        raise ValueError("Ink overrides are unsupported on older scent-card render paths")
+    if layout_version not in (None, "legacy", "responsive-r1", "square-blur-r1"):
+        raise ValueError("Unknown scent_card_layout_version: " + str(layout_version))
+    if layout_version == "square-blur-r1":
+        from scent_card_blur import render
+        return render(scene_path, logo_path, layers, size, output, title, subtitle,
+                      palette, subject_box, descriptions, extension_path, edge_padding_ratio, ink_overrides, ink_binding, layout_template, logo_placement_revision, allow_advisory_card_geometry)
+    if layout_version == "responsive-r1":
+        from scent_card_responsive import render
+        return render(scene_path, logo_path, layers, size, output, title, subtitle, palette, subject_box, descriptions)
     # Copy is researched before rendering, never inferred from ingredient names.
     if descriptions:
         expected={n['id'] for layer in layers for n in layer['notes']}
@@ -123,11 +253,11 @@ def scent_card(scene_path, logo_path, layers, size, output, title, subtitle, pal
             if not item.get('text') or not item.get('source_url') or item.get('basis') not in {'brand_product','general_note'}:
                 raise ValueError('Sensory copy requires text, source URL and explicit evidence basis')
     w,h=size; u=w/1440; vertical=h/w>1.1
-    # Longer source-backed lists get more columns, never stretched row spacing
-    # or omitted notes. Sparse cards retain their existing layout.
+    # Lists of 16+ notes use the compact fixed-pitch grid; sparse cards retain
+    # their existing layout. Never stretch row spacing or omit notes.
     note_count=sum(len(layer['notes']) for layer in layers)
     dense=note_count>9
-    exhaustive=note_count>18
+    exhaustive=note_count>=16
     with Image.open(scene_path) as im: scene=im.convert('RGB')
     palette=palette or {}
     card=Image.new('RGBA',(w,h),palette.get('background','#F2EEEB'));d=ImageDraw.Draw(card)
@@ -187,7 +317,7 @@ def scent_card(scene_path, logo_path, layers, size, output, title, subtitle, pal
         label_size=22*u if vertical else 21
         secondary_size=17*u if vertical else 17
         head_size=22*u if vertical else 22
-        if vertical: bottom=h-round(32*u)
+        if vertical and not story: bottom=h-round(32*u)
     available=bottom-top_y; rows=sum(math.ceil(len(layer['notes'])/cols) for layer in layers)
     heading=round(head_size*2.1);gap=round(head_size*.65)
     # A sparse pyramid must not stretch to fill its panel. The same profile has
@@ -237,23 +367,73 @@ def scent_card(scene_path, logo_path, layers, size, output, title, subtitle, pal
             'sha256':sha(output),'review_required':True,'approved_for_delivery':False}
 
 
-def celebrity_overlay(spec, profile, bottle_path, logo_path, output):
+def celebrity_blur_support(frame, start, end, maximum, power, protected_bounds, radius):
+    """Blur only original photograph pixels; never tint or blur the face/content."""
+    w,h=frame.size
+    mask=Image.new('L',(w,h));draw=ImageDraw.Draw(mask)
+    for y in range(start,h):
+        draw.line((0,y,w,y),fill=round(maximum*min(1,(y-start)/max(1,end-start))**power))
+    if protected_bounds:
+        # A padded zero-blur core preserves native face detail. Feather only
+        # outside that core so the transition cannot soften the inspected face.
+        margin=round(min(w,h)*.02)
+        x1,y1,x2,y2=protected_bounds
+        if not (0<=x1<x2<=w and 0<=y1<y2<=h):
+            raise ValueError('Inspected portrait protection bounds are outside the cropped frame')
+        core=[max(0,x1-margin),max(0,y1-margin),min(w,x2+margin),min(h,y2+margin)]
+        exclusion=Image.new('L',(w,h),255)
+        ImageDraw.Draw(exclusion).rectangle(core,fill=0)
+        exclusion=exclusion.filter(ImageFilter.GaussianBlur(max(1,margin/2)))
+        ImageDraw.Draw(exclusion).rectangle(core,fill=0)
+        mask=ImageChops.multiply(mask,exclusion)
+    if mask.getbbox() is None:
+        raise ValueError('Photographic blur has no visible area outside the protected portrait region')
+    support=frame.convert('RGBA').filter(ImageFilter.GaussianBlur(radius))
+    support.putalpha(mask)
+    return support,mask
+
+
+def celebrity_overlay(spec, profile, bottle_path, logo_path, output, portrait_frame=None):
     """Reflow the separate product, names and logo; never crop a finished card."""
+    logo_revision=spec.get('logo_placement_revision')
+    if logo_revision not in (None,'six-fixed-slots-r1'):raise ValueError('Unknown celebrity logo placement revision')
+    six_slots=logo_revision=='six-fixed-slots-r1'
+    if six_slots and not portrait_frame:raise ValueError('Fixed celebrity slots require authenticated actual portrait crop')
     w,h=profile_target(spec.get('portrait',{}),profile,PROFILES); layout=spec['layouts'][profile]
     layer=Image.new('RGBA',(w,h)); d=ImageDraw.Draw(layer)
     contrast=spec.get('contrast',{})
     tone=contrast.get('mode','dark')
-    if tone not in {'dark','light'}:raise ValueError('Resolve gradient mode before composing')
+    if tone not in {'dark','light'}:raise ValueError('Resolve celebrity ink mode before composing')
     ink='#000000' if tone=='light' else '#FFFFFF'
     rgb=(255,255,255) if tone=='light' else (0,0,0)
     start=round(h*layout.get('gradient_start',contrast.get('start',.36)))
     end=round(h*contrast.get('end',1))
     maximum=contrast.get('max_alpha',220);power=contrast.get('power',.75)
     if not 0<=start<end<=h or not 0<=maximum<=255 or power<=0:
-        raise ValueError('Invalid gradient geometry or opacity')
-    for y in range(start,h):
-        alpha=round(maximum*min(1,(y-start)/max(1,end-start))**power)
-        d.line((0,y,w,y),fill=(*rgb,alpha))
+        raise ValueError('Invalid photographic support transition geometry or opacity')
+    version=spec.get('celebrity_layout_version','photographic-blur-r1')
+    blur_receipt=None
+    if version=='photographic-blur-r1':
+        if not portrait_frame or portrait_frame['image'].size!=(w,h):
+            raise ValueError('Photographic blur requires the exact inspected portrait crop')
+        radius=min(w,h)*contrast.get('blur_radius_ratio',.024)
+        if not 0<radius<=min(w,h)*.10:raise ValueError('Invalid photographic blur radius')
+        layer,mask=celebrity_blur_support(portrait_frame['image'],start,end,maximum,power,
+                                          portrait_frame['protected_bounds'],radius)
+        import hashlib
+        blur_receipt={'revision':version,'source_sha256':portrait_frame['source_sha256'],
+                      'crop_geometry':portrait_frame['geometry'],'radius_px':radius,
+                      'protected_bounds':portrait_frame['protected_bounds'],
+                      'protection_basis':'Inspected portrait protected_box; may include face and additional portrait regions',
+                      'mask_sha256':hashlib.sha256(mask.tobytes()).hexdigest(),
+                      'tint_added':False,'protected_region_blurred':False}
+    elif version=='legacy-gradient-r1':
+        for y in range(start,h):
+            alpha=round(maximum*min(1,(y-start)/max(1,end-start))**power)
+            d.line((0,y,w,y),fill=(*rgb,alpha))
+    else:raise ValueError('Unknown celebrity_layout_version: '+str(version))
+    gradient=layer
+    layer=Image.new('RGBA',(w,h));d=ImageDraw.Draw(layer)
     bottle=Image.open(bottle_path).convert('RGBA')
     # Ignore isolated alpha=1 extraction noise when finding the crop, preserving
     # the generated alpha values inside the subject rectangle.
@@ -274,7 +454,8 @@ def celebrity_overlay(spec, profile, bottle_path, logo_path, output):
     # The old bottle y coordinate stays readable in historical specs only.
     bx,by=round(bx*w),logo_bottom-bb[3]
     layer.alpha_composite(bottle,(bx,by))
-    layer.alpha_composite(mark,(lx,ly))
+    original_logo=Image.new('RGBA',(w,h));original_logo.alpha_composite(mark,(lx,ly))
+    if not six_slots:layer.alpha_composite(mark,(lx,ly))
     bounds={'bottle':[bx+bb[0],by+bb[1],bx+bb[2],by+bb[3]],
             'logo':[lx+mb[0],ly+mb[1],lx+mb[2],logo_bottom]}
     layout={k:list(v) if isinstance(v,list) else v for k,v in layout.items()}
@@ -306,12 +487,42 @@ def celebrity_overlay(spec, profile, bottle_path, logo_path, output):
     for i,a in enumerate(keys):
         for b in keys[i+1:]:
             if overlap(bounds[a],bounds[b]):raise ValueError(f'{profile}: {a} overlaps {b}')
+    # Reflow content as one unit into the safe area, preserving its hierarchy and
+    # bottle/logo baseline. The photographic support stays in portrait coordinates.
+    from layout_spacing import safe_bounds
+    safe=safe_bounds((w,h),profile=='story')
+    union=[min(b[0] for b in bounds.values()),min(b[1] for b in bounds.values()),
+           max(b[2] for b in bounds.values()),max(b[3] for b in bounds.values())]
+    scale=min(1,(safe[2]-safe[0])/(union[2]-union[0]),(safe[3]-safe[1])/(union[3]-union[1]))
+    cw,ch=round((union[2]-union[0])*scale),round((union[3]-union[1])*scale)
+    tx=round(max(safe[0],min(union[0],safe[2]-cw)))
+    ty=round(max(safe[1],min(union[1],safe[3]-ch)))
+    tile=layer.crop(tuple(map(round,union))).resize((cw,ch),Image.Resampling.LANCZOS)
+    gradient.alpha_composite(tile,(tx,ty));layer=gradient
+    sx=cw/(union[2]-union[0]);sy=ch/(union[3]-union[1])
+    transform=lambda b:[round(tx+(b[0]-union[0])*sx),round(ty+(b[1]-union[1])*sy),round(tx+(b[2]-union[0])*sx),round(ty+(b[3]-union[1])*sy)]
+    bounds={key:transform(box) for key,box in bounds.items()}
+    brand_receipt={**brand_receipt,'bounds':bounds['brand']}
+    logo_bottom=bounds['logo'][3]
+    logo_placement=None
+    if six_slots:
+        from fixed_logo_slots import select_photo_logo,write_slot_review
+        old_mark=original_logo.crop(tuple(map(round,union))).resize((cw,ch),Image.Resampling.LANCZOS)
+        old_mark=old_mark.crop(old_mark.getchannel('A').getbbox())
+        actual=portrait_frame['image'].convert('RGBA');actual.alpha_composite(layer)
+        exclusions=[box for key,box in bounds.items() if key!='logo']+[portrait_frame['protected_bounds']]
+        moved,logo_placement=select_photo_logo(actual,old_mark,profile,anchor=spec.get('logo_anchor','auto'),
+            color=ink,edge_padding_ratio=EDGE_INSET_RATIO,exclusion_boxes=exclusions,preserve_exact_size=True)
+        review=write_slot_review(actual,old_mark,profile,logo_placement,Path(output).with_name(Path(output).stem+'-six-slots.jpg'))
+        logo_placement['review_artifact']={'path':str(review),'sha256':sha(review),'purpose':'Diagnostic only, not delivery artwork'}
+        layer.alpha_composite(moved);bounds['logo']=logo_placement['visible_bounds']
     layer.save(output)
-    return {'profile':profile,'brand_logo':brand_receipt,'bounds':bounds,'size':[w,h],'bottle_alignment':'visible_bottom_matches_logo','shared_bottom_px':logo_bottom,'contrast':{'mode':tone,'ink':ink,'gradient_start':start,'gradient_end':end,'max_alpha':maximum,'power':power},'overlay_sha256':sha(output),'approved_for_delivery':False}
+    return {'profile':profile,'content_safe_bounds':safe,'content_scale':[sx,sy],'brand_logo':brand_receipt,'bounds':bounds,'size':[w,h],'bottle_alignment':'historical_bottle_position_preserved_logo_independent_fixed_slot' if six_slots else 'visible_bottom_matches_logo','shared_bottom_px':None if six_slots else logo_bottom,**({'logo_placement':logo_placement} if six_slots else {}),'celebrity_layout_version':version,'photographic_blur':blur_receipt,'contrast':{'mode':tone,'ink':ink,'gradient_start':start,'gradient_end':end,'max_alpha':maximum,'power':power},'overlay_sha256':sha(output),'approved_for_delivery':False}
 
 
 def compose_celebrity(spec_path,s):
     base=spec_path.parent; root=(base/s['output_dir']).resolve()
+    s={**s,'celebrity_layout_version':s.get('celebrity_layout_version','photographic-blur-r1')}
     if root.exists():raise ValueError('Output already exists; use a new revision')
     # Every exported profile must be among the inspected crops, bound by crops_digest.
     if set(s['portrait'].get('profiles',PROFILES))!=set(PROFILES):raise ValueError('Portrait inspection must cover every exported profile')
@@ -320,11 +531,12 @@ def compose_celebrity(spec_path,s):
     fit=portrait_quality.assess_fit(quality['source_sha256'],s.get('context',{}),s.get('portrait_fit'))
     if fit['status']!='passed':raise ValueError('Portrait fit failed: '+'; '.join(fit['issues']))
     if 'layouts' not in s:
-        s={**s,'layouts':json.loads((ROOT/'templates/celebrity-card-layout.json').read_text())['layouts']}
+        template=json.loads((ROOT/'templates/celebrity-card-layout.json').read_text())
+        s={**s,'layouts':template['layouts']}
     contrast=dict(s.get('contrast',{'mode':'dark'}))
     if contrast.get('mode')=='auto':
         with Image.open((base/s['portrait']['source']).resolve()) as photo:
-            gray=ImageOps.grayscale(photo)
+            gray=ImageOps.grayscale(ImageOps.exif_transpose(photo))
             level=ImageStat.Stat(gray.crop((0,round(gray.height*.5),gray.width,gray.height))).mean[0]
         contrast.update(mode='light' if level>=170 else 'dark',selection='lower-half mean luminance; visual review still required',sample_mean=level)
     s={**s,'contrast':contrast}
@@ -334,12 +546,29 @@ def compose_celebrity(spec_path,s):
     paths={};records=[]
     for name in PROFILES:
         op=overlays/f'celebrity-{name}.png'
-        records.append(celebrity_overlay(s,name,bottle,logo,op))
+        portrait_frame=None
+        if s.get('celebrity_layout_version')=='photographic-blur-r1':
+            g=quality['crops'][name]
+            with Image.open((base/s['portrait']['source']).resolve()) as source:
+                original=ImageOps.exif_transpose(source).convert('RGBA')
+                sw,sh=original.size
+            cropped=image_crop_frame((base/s['portrait']['source']).resolve(),g)
+            x,y,right,bottom=g['crop_box_pixels'];tw,th=cropped.size
+            pb=s['portrait'].get('protected_box',[0,0,1,1])
+            protected=[round((pb[0]*sw-x)*tw/(right-x)),round((pb[1]*sh-y)*th/(bottom-y)),
+                       round((pb[2]*sw-x)*tw/(right-x)),round((pb[3]*sh-y)*th/(bottom-y))]
+            portrait_frame={'image':cropped,'geometry':g,'source_sha256':quality['source_sha256'],'protected_bounds':protected}
+        records.append(celebrity_overlay(s,name,bottle,logo,op,portrait_frame))
         paths[name]={'path':str(op)}
     asset={**s['portrait'],'expected_sha256':quality['source_sha256'],'id':'celebrity','source':str((base/s['portrait']['source']).resolve()),'fit':'crop','overlays':paths,'profiles':list(PROFILES)}
     crop_spec=root/'crop-spec.json'
     crop_spec.write_text(json.dumps({'output_dir':str(root/'photos'),'context':s['context'],'assets':[asset]},indent=2)+'\n')
-    plan=build_plan(crop_spec);execute(plan)
+    plan=build_plan(crop_spec)
+    for entry in plan['exports']:
+        inspected=quality['crops'][entry['profile']]
+        if any(entry['geometry'].get(k)!=inspected.get(k) for k in ('crop_box_pixels','scaled_content_size','output_size')):
+            raise ValueError('Celebrity export crop differs from the inspected photographic overlay crop')
+    execute(plan)
     (root/'portrait-fit.json').write_text(json.dumps(fit,ensure_ascii=False,indent=2)+'\n')
     (root/'portrait-quality.json').write_text(json.dumps(quality,indent=2)+'\n')
     (root/'celebrity-layouts.json').write_text(json.dumps({'layouts':records,'bottle_sha256':sha(bottle),'logo_sha256':sha(logo),'context':s['context'],'new_model_calls':0},indent=2)+'\n')
@@ -347,8 +576,40 @@ def compose_celebrity(spec_path,s):
     return root
 
 
+def card_layout_version(s):
+    """Historical unversioned specs stay legacy; bound new requests use responsive-r1."""
+    version=s.get('scent_card_layout_version')
+    if version is None and (s.get('notes_generation_binding') or any(a.get('generation_binding') for a in s.get('assets',[]))):
+        version='responsive-r1'
+    if version not in (None,'legacy','responsive-r1','square-blur-r1'):
+        raise ValueError('Unknown scent_card_layout_version: '+str(version))
+    return version
+
+
+def preflight_scent_cards(s, base, scene, notes_spec, profiles):
+    """Measure every requested card before creating an output directory."""
+    version=card_layout_version(s)
+    from scent_card_variants import validate_ink_spec
+    ink_binding=validate_ink_spec(s)
+    if version in ('responsive-r1','square-blur-r1'):
+        for name, profile in profiles.items():
+            try:
+                scent_card(scene,(base/s['logo']).resolve(),notes_spec['layers'],profile['size'],None,
+                           s.get('identity_name',notes_spec['title']),s.get('identity_label',s['subtitle']),
+                           notes_spec.get('palette'),s.get('notes_subject_box'),notes_spec.get('descriptions'),version,
+                           (base/s['notes_extension_receipt']).resolve() if s.get('notes_extension_receipt') else None,
+                           s.get('edge_padding_ratio'),s.get('scent_card_ink_overrides'),ink_binding,s.get('scent_card_layout_template'),s.get('logo_placement_revision'),s.get('allow_advisory_card_geometry',False))
+            except ValueError as exc:
+                from scent_card_geometry import ImageRegenerationRequired
+                if isinstance(exc, ImageRegenerationRequired): raise
+                raise ValueError(f'{name}: {exc}') from exc
+    return version
+
+
 def compose(spec_path, notes_only=False):
-    spec_path=Path(spec_path).resolve();s=json.loads(spec_path.read_text());base=spec_path.parent
+    spec_path=Path(spec_path).resolve()
+    from scent_card_variants import read_ink_json, validate_ink_spec
+    s=read_ink_json(spec_path);base=spec_path.parent;ink_binding=validate_ink_spec(s,spec_path)
     if s.get('scene_contract'):
         from image_set_direction import validate_scene_contract
         validate_scene_contract((base/s['scene_contract']).resolve())
@@ -356,12 +617,34 @@ def compose(spec_path, notes_only=False):
     if s.get('direction_spec'):
         from image_set_direction import validate
         validate((base/s['direction_spec']).resolve())
-    notes_spec=json.loads((base/s['notes_spec']).resolve().read_text())
+    from product_types import list_cards_required, require_perfume_list_cards
+    cards=list_cards_required(s)
+    if notes_only:require_perfume_list_cards(s)
     policy=json.loads((ROOT/'config/workflow.json').read_text()).get('scent_card_policy',{})
-    if policy.get('sensory_descriptions_required') and not notes_spec.get('descriptions'):
-        raise ValueError('New scent cards require researched sensory descriptions; refresh the notes spec')
-    scene=notes_photo(s,base,policy)
+    # Every generated master is checked before anything is derived from it: each photo
+    # asset's own contract/binding, and the master behind the scent-card panel.
+    iq=image_policy();provenance={}
+    for asset in ([] if notes_only else s['assets']):
+        provenance[asset['id']]=photo_provenance(base,base/asset['source'],asset['id'],asset.get('scene_contract'),asset.get('generation_binding'),iq,s.get('job'))
+    if any(proof.get('product_type','perfume') != 'perfume' for proof in provenance.values()):cards=False
+    if notes_only and not cards:raise ValueError('List-card production is perfume-only')
     profiles={n:ALL_PROFILES[n] for n in s.get('profiles',list(ALL_PROFILES))}
+    card_profiles={}
+    if cards:
+        notes_spec=json.loads((base/s['notes_spec']).resolve().read_text())
+        if policy.get('sensory_descriptions_required') and not notes_spec.get('descriptions'):
+            raise ValueError('New scent cards require researched sensory descriptions; refresh the notes spec')
+        scene=notes_photo(s,base,policy)
+        notes_role=s['notes_source_photo_role'] if s.get('scent_card_layout_version')=='square-blur-r1' else {'context':'context','studio':'studio'}.get(s.get('notes_photo_variant'),'scent-photo')
+        match=next((a for a in s['assets'] if (base/a['source']).resolve()==scene),{})
+        notes_contract=s.get('notes_scene_contract') or match.get('scene_contract')
+        notes_binding=s.get('notes_generation_binding') or match.get('generation_binding')
+        provenance['notes_source']=photo_provenance(base,scene,notes_role,notes_contract,notes_binding,iq,s.get('job'))
+        require_perfume_list_cards(provenance['notes_source'],notes_spec)
+        if notes_only and card_layout_version(s)=='square-blur-r1' and 'profiles' in s and s['profiles'] != ['square']:
+            raise ValueError('Square blur notes-only composition requires profiles [square]')
+        card_profiles={'square':ALL_PROFILES['square']} if card_layout_version(s)=='square-blur-r1' else profiles
+        layout_version=preflight_scent_cards(s,base,scene,notes_spec,card_profiles)
     root=(base/s['output_dir']).resolve()
     if root.exists():raise ValueError('Output already exists; use a new revision')
     root.mkdir(parents=True)
@@ -369,38 +652,53 @@ def compose(spec_path, notes_only=False):
     overlays=root/'overlays';overlays.mkdir()
     asset_specs=[]
     photo_assets=list(s['assets'])
-    if not notes_only and policy.get('standalone_photo_exports') and not any(a['id']=='scent-photo' for a in photo_assets):
+    if cards and not notes_only and policy.get('standalone_photo_exports') and not any(a['id']=='scent-photo' for a in photo_assets):
         if not s.get('notes_subject_box'):raise ValueError('Standalone third photograph needs inspected bottle bounds')
         photo_assets.append({'id':'scent-photo','source':str(scene),'expected_sha256':sha(scene),
             'subject_box':s['notes_subject_box'],'protected_box':s['notes_subject_box'],
             'allow_peripheral_crop':True,'fit':'crop','logo_color':notes_spec.get('palette',{}).get('logo_color','#000000')})
+    if cards and not notes_only and 'scent-photo' not in provenance:
+        provenance['scent-photo']=provenance['notes_source']
     for asset in ([] if notes_only else photo_assets):
         if not asset.get('subject_box'):
             raise ValueError('Photo exports require inspected bottle subject_box for centered crops')
-        overlay_paths={}
-        mark=logo_image(logo,asset.get('logo_color'))
-        anchor=asset.get('logo_anchor','top-left')
-        if anchor not in {'top-left','top-right'}:
-            raise ValueError('Unsupported photo logo anchor')
-        for name,profile in profiles.items():
-            w,h=profile['size'];layer=Image.new('RGBA',(w,h));margin=round(min(w,h)*.055)
-            y=round(h*.14) if name=='story' else margin
-            logo_width=round(min(w,h)*.16)
-            x=margin if anchor=='top-left' else w-margin-logo_width
-            paste_logo(layer,mark,x,y,logo_width)
-            op=overlays/f'{asset["id"]}-{name}.png';layer.save(op);overlay_paths[name]={'path':str(op)}
-        asset_specs.append({'allow_peripheral_crop':True,**asset,'source':str((base/asset['source']).resolve()),'overlays':overlay_paths,'profiles':list(profiles)})
+        export_asset = {'allow_peripheral_crop':True,**asset,'source':str((base/asset['source']).resolve()),'overlays':{},'profiles':list(profiles)}
+        proof = provenance.get(asset['id'], {})
+        from photo_set import workflow_fields
+        export_asset.update(workflow_fields(proof))
+        if workflow_fields(proof):
+            export_asset['generation_binding'] = str((ROOT/proof['binding_path']).resolve())
+        if proof.get('product_type') == 'jewelry':
+            export_asset.update(product_type='jewelry', generation_binding=str((ROOT/proof['binding_path']).resolve()))
+        if proof.get('product_type') == 'handbag':
+            export_asset.update(product_type='handbag', generation_binding=str((ROOT/proof['binding_path']).resolve()))
+        asset_specs.append(export_asset)
     crop_spec=root/'crop-spec.json';crop_spec.write_text(json.dumps({'output_dir':str(root/'photos'),'context':s['context'],'assets':asset_specs},indent=2)+'\n')
     plan={'exports':[]}
     if asset_specs:
-        plan=build_plan(crop_spec);execute(plan)
-    notes=root/'notes';notes.mkdir()
+        preliminary=build_plan(crop_spec)
+        placements=prepare_photo_logos(preliminary,asset_specs,logo,overlays,
+            s.get('photo_logo_anchor','auto'),s.get('edge_padding_ratio',EDGE_INSET_RATIO))
+        crop_spec.write_text(json.dumps({'output_dir':str(root/'photos'),'context':s['context'],'assets':asset_specs},indent=2)+'\n')
+        plan=build_plan(crop_spec)
+        for entry in plan['exports']:
+            receipt=placements[(entry['asset_id'],entry['profile'])]
+            if (entry['geometry']!=receipt['geometry'] or entry['source_sha256']!=receipt['source_sha256']
+                    or entry['overlay']['sha256']!=receipt['overlay_sha256']):
+                raise ValueError('Photo geometry/source/overlay changed after logo placement')
+            entry['logo_placement']=receipt
+        execute(plan)
+    notes=root/'notes'
+    if cards:notes.mkdir()
     records=[]
-    for name,profile in profiles.items():
+    for name,profile in card_profiles.items():
         path=notes/f'notes-{name}.png'
-        record=scent_card(scene,logo,notes_spec['layers'],profile['size'],path,s.get('identity_name',notes_spec['title']),s.get('identity_label',s['subtitle']),notes_spec.get('palette'),s.get('notes_subject_box'),notes_spec.get('descriptions'))
-        record.update({'profile':name,'path':str(path),'context':s['context']});records.append(record)
-    (root/'notes-layouts.json').write_text(json.dumps(records,ensure_ascii=False,indent=2)+'\n')
+        record=scent_card(scene,logo,notes_spec['layers'],profile['size'],path,s.get('identity_name',notes_spec['title']),s.get('identity_label',s['subtitle']),notes_spec.get('palette'),s.get('notes_subject_box'),notes_spec.get('descriptions'),layout_version,
+                          (base/s['notes_extension_receipt']).resolve() if s.get('notes_extension_receipt') else None,
+                          s.get('edge_padding_ratio'),s.get('scent_card_ink_overrides'),ink_binding,s.get('scent_card_layout_template'),s.get('logo_placement_revision'),s.get('allow_advisory_card_geometry',False))
+        record.update({'profile':name,'path':str(path),'context':s['context'],'notes_provenance':provenance['notes_source'], 'notes_spec_sha256':sha((base/s['notes_spec']).resolve())});records.append(record)
+    if cards:(root/'notes-layouts.json').write_text(json.dumps(records,ensure_ascii=False,indent=2)+'\n')
+    (root/'provenance.json').write_text(json.dumps(provenance,ensure_ascii=False,indent=2)+'\n')
     print(f'Created {len(plan["exports"])} branded photo crops and {len(records)} complete scent-card layouts at {root}')
     return root
 
@@ -408,22 +706,45 @@ def compose(spec_path, notes_only=False):
 def compose_pairings(spec_path):
     """Render three card families from explicitly bound current clean photos."""
     spec_path=Path(spec_path).resolve();base=spec_path.parent
-    s=json.loads(spec_path.read_text());root=(base/s['output_dir']).resolve()
+    from scent_card_variants import read_ink_json, reject_common_ink
+    s=read_ink_json(spec_path)
+    from product_types import require_perfume_list_cards
+    require_perfume_list_cards(s)
+    reject_common_ink(s);root=(base/s['output_dir']).resolve()
     if root.exists():raise ValueError('Output already exists; use a new revision')
     bindings=s.get('paired_photo_bindings',{})
     if set(bindings)!={'context','studio'}:raise ValueError('Bind both current context and studio sources')
+    version=card_layout_version(s)
+    if version is None and any(b.get('generation_binding') for b in bindings.values()):
+        version='responsive-r1'
+    s['scent_card_layout_version']=version
+    if version=='responsive-r1':
+        note_spec=json.loads((base/s['notes_spec']).resolve().read_text())
+        profiles={n:ALL_PROFILES[n] for n in s.get('profiles',list(ALL_PROFILES))}
+        for variant in ['scent-photo','context','studio']:
+            check=dict(s)
+            if variant!='scent-photo':
+                b=bindings[variant]
+                check.update(notes_source=b['path'],notes_subject_box=b['subject_box'],notes_generation_binding=b.get('generation_binding'))
+            preflight_scent_cards(check,base,(base/check['notes_source']).resolve(),note_spec,profiles)
     root.mkdir(parents=True)
     # Preserve spec-relative inputs when writing child specs.
-    for key in ['notes_spec','logo','notes_source','studio_source','scene_contract']:
+    for key in ['notes_spec','logo','notes_source','studio_source','scene_contract','notes_scene_contract','notes_generation_binding']:
         if s.get(key):s[key]=str((base/s[key]).resolve())
+    # The scent-photo pairing keeps the third master's own evidence when assets are dropped.
+    notes_path=(base/s['notes_source']).resolve() if s.get('notes_source') else None
+    third=next((a for a in s.get('assets',[]) if (base/a['source']).resolve()==notes_path),{})
+    for key,field in [('notes_scene_contract','scene_contract'),('notes_generation_binding','generation_binding')]:
+        if not s.get(key) and third.get(field):s[key]=str((base/third[field]).resolve())
     s['paired_photo_sources']=[str((base/p).resolve()) for p in s.get('paired_photo_sources',[])]
     s['assets']=[]
-    s['paired_photo_bindings']={k:{**v,'path':str((base/v['path']).resolve())} for k,v in bindings.items()}
+    s['paired_photo_bindings']={k:{**v,**{f:str((base/v[f]).resolve()) for f in ('path','scene_contract','generation_binding') if v.get(f)}} for k,v in bindings.items()}
     for variant in ['scent-photo','context','studio']:
         child={**s,'output_dir':str(root/variant)}
         if variant!='scent-photo':
             b=s['paired_photo_bindings'][variant]
-            child.update(notes_photo_variant=variant,notes_source=b['path'],notes_source_sha256=b['sha256'],notes_subject_box=b['subject_box'])
+            child.update(notes_photo_variant=variant,notes_source=b['path'],notes_source_sha256=b['sha256'],notes_subject_box=b['subject_box'],
+                         notes_scene_contract=b.get('scene_contract'),notes_generation_binding=b.get('generation_binding'))
         else:child.pop('notes_photo_variant',None)
         path=root/(variant+'-spec.json');path.write_text(json.dumps(child,indent=2,ensure_ascii=False)+'\n')
         compose(path,True)

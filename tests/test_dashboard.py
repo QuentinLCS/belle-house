@@ -37,6 +37,49 @@ class DashboardTests(unittest.TestCase):
             path=f'outputs/draft-{i}.png';Image.new('RGB',(30,40),('red','blue')[i]).save(self.root/path)
             assets.append({'id':str(i),'role':'hero','path':path,'stage':'draft'})
         (self.root/'data/state/reviews/2026-09-28-morning.json').write_text(json.dumps({'assets':assets}))
+    def test_unresolved_intake_does_not_stop_other_products(self):
+        pending={**self.job,'id':'2026-10-13-extra-reel','date':'2026-10-13',
+                 'product':'Unclassified scheduled product','product_type':'unresolved'}
+        perfume={**pending,'id':'2026-10-13-morning','product_type':'perfume'}
+        (self.root/'data/queue.json').write_text(json.dumps({'jobs':[pending,perfume]}))
+        (self.root/'config/workflow.json').write_text(json.dumps({
+            'fifth_photo_policy':{'enabled':True,'revision':'five-photos-r1'}}))
+        before=(self.root/'data/queue.json').read_bytes()
+        jobs={j['id']:j for j in self.store.state()['jobs']}
+        self.assertEqual(jobs[pending['id']]['product_type'],'unresolved')
+        self.assertFalse(jobs[pending['id']]['delivery_batch_ready'])
+        self.assertTrue(any('Resolve the product category' in b for b in jobs[pending['id']]['delivery_blockers']))
+        self.assertIn('studio_fifth',jobs[perfume['id']]['required_roles'])
+        self.assertEqual(before,(self.root/'data/queue.json').read_bytes())
+        pending['photo_set_revision']='five-photos-r1'
+        (self.root/'data/queue.json').write_text(json.dumps({'jobs':[pending,perfume]}))
+        self.assertFalse(self.store.state()['jobs'][0]['delivery_batch_ready'])
+
+    def test_unresolved_category_cannot_release_existing_images_as_partial_set(self):
+        self.finals()
+        self.job['product_type']='unresolved'
+        (self.root/'data/queue.json').write_text(json.dumps({'jobs':[self.job]}))
+        (self.root/'config/workflow.json').write_text(json.dumps({
+            'desktop_delivery':{'release_images_while_video_pending':True},
+            'fourth_closed_box_policy':{'enforce':True}}))
+        p=self.root/'data/state/reviews/2026-09-28-morning.json'
+        evidence=json.loads(p.read_text())
+        evidence['assets']=[a for a in evidence['assets'] if a['role']!='video']
+        context=self.store.draft_context(self.job,evidence)
+        import hashlib
+        for a in evidence['assets']:
+            a['qa']={'status':'passed','sha256':hashlib.sha256((self.root/a['path']).read_bytes()).hexdigest(),'context':context}
+        p.write_text(json.dumps(evidence))
+        j=self.j()
+        self.assertFalse(j['delivery_ready'])
+        self.assertFalse(j['delivery_batch_ready'])
+        self.assertFalse(j['can_approve'])
+        self.assertFalse(j['delivery_partial'])
+        import automation_policy
+        cfg={'automation_policy':{'workflow_approved':True,'mode':'auto_accept_after_qa'}}
+        with self.store.connect() as c:
+            c.execute('INSERT OR REPLACE INTO automation_settings VALUES(1,1,1)')
+            self.assertFalse(automation_policy.evaluate(c,cfg,j)['accepted'])
     def test_boost_requires_current_explained_allocation_matching_story_type(self):
         self.finals()
         self.job['source']['Boost?']='YES'

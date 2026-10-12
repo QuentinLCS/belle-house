@@ -4,11 +4,13 @@ import argparse, base64, hashlib, json, math, re, sqlite3
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
+from io import BytesIO
 from PIL import Image
 from urllib.request import Request, build_opener
 from byteplus import ROOT, BASE, MODEL, load_key, NoRedirect, opener
 
 DB = ROOT/'data/state/video-spend.sqlite3'
+DIRECT_CREATIVE_REVISION = 'direct-drive-original-r1'
 BUSINESS_ZONE = ZoneInfo('Asia/Ho_Chi_Minh')
 # Provider-confirmed terminal outcomes; the reservation still counts toward monthly spend.
 RESOLVED = ('succeeded','failed','expired','failed_confirmed','not_submitted')
@@ -45,7 +47,7 @@ def backfill_posting_days(db=DB, root=ROOT):
 
 
 def posting_day_of(job):
-    return job[:10] if isinstance(job,str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}-(morning|midday|evening)',job) else None
+    return job[:10] if isinstance(job,str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}-(morning|midday|evening)(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?',job) else None
 
 def automatic_policy(config):
     """Quentin's automatic short-video mode (1 Oct 2026); None when off."""
@@ -63,12 +65,12 @@ def spending_checks(c, request_id, request_hash, account, config, duration, auto
     age=(today-checked).total_seconds()
     confirmation=config.get('attended_quota_confirmation',{})
     attended=False
-    if age>86400 and confirmation.get('request_id')==request_id:
+    if not automatic_day and age>86400 and confirmation.get('request_id')==request_id:
         confirmed=datetime.fromisoformat(confirmation.get('confirmed_at',''))
         expires=datetime.fromisoformat(confirmation.get('expires_at',''))
         attended=bool(confirmation.get('basis') and confirmation.get('source')=='explicit_user_confirmation'
             and 0 <= (today-confirmed).total_seconds() <= 86400 and today<expires
-            and reserved_usd<=confirmation.get('max_reserved_usd',0)<=1
+            and 4 <= duration <= 7 and confirmation.get('max_reserved_usd',0)==reserved_usd
             and confirmation.get('account_snapshot_sha256')==hashlib.sha256(json.dumps(account,sort_keys=True).encode()).hexdigest())
     auto=automatic_policy(config) if automatic_day else None
     if automatic_day and not auto:raise ValueError('Automatic video mode is off')
@@ -125,8 +127,98 @@ def reservation_for(duration):
         raise ValueError('Only 4–7-second short masters or twelve-second feature supported')
     return duration * .25
 
-def prepare_payload(plan, root=ROOT, automatic=False, guide_path=None):
+def video_inspiration(plan, root=ROOT, *, preparing=False, replay_path=None):
+    """Pin video creative inspiration separately from authentic product inputs."""
+    descriptor = plan.get('inspiration_review_contract')
+    revision = plan.get('inspiration_input_revision')
+    if 'inspiration_input_revision' in plan and revision != DIRECT_CREATIVE_REVISION:
+        raise ValueError('Unsupported video inspiration input revision')
+    if not descriptor:
+        if preparing or revision:
+            raise ValueError('New video submission requires inspiration_review_contract')
+        return None
+    root = Path(root).resolve()
+    path = (root / descriptor['path']).resolve()
+    if not path.is_relative_to(root) or not path.is_file() or sha(path) != descriptor.get('sha256'):
+        raise ValueError('Video inspiration contract changed or escaped project')
+    d = json.loads(path.read_text())
+    if 'inspiration_input_revision' in d and d['inspiration_input_revision'] != DIRECT_CREATIVE_REVISION:
+        raise ValueError('Unsupported video contract inspiration input revision')
+    if d.get('inspiration_input_revision') != revision:
+        raise ValueError('Video plan and inspiration contract input revisions differ')
+    if not revision and any(r.get('model_input') for r in d.get('research_references', [])):
+        raise ValueError('Direct video creative model input requires its explicit revision')
+    from product_types import product_type
+    if (d.get('job') != plan.get('job_id') or d.get('role') != 'video'
+            or d.get('product_type') != product_type(plan) or not d.get('inspiration_selection')):
+        raise ValueError('Video inspiration must bind this exact job, role and category')
+    from drive_reference_review import validate
+    verified_refs = validate(d, path, preparing=preparing, root=root,
+             run_id=d.get('drive_reference_review', {}).get('run_id'), **({'replay_path': replay_path} if replay_path else {}))
+    from inspiration_selection import prompt_section, validate_generation_selection
+    inventory_path = (path.parent / d['drive_reference_review']['inventory_path']).resolve()
+    selection = validate_generation_selection(d, path, json.loads(inventory_path.read_text()), root=root)
+    result = {'job': d['job'], 'role': 'video', 'inspiration_selection': selection,
+            'contract': {'path': str(path.relative_to(root)), 'sha256': descriptor['sha256']},
+            'prompt': '' if revision else prompt_section(d, path)}
+    if not revision:
+        return result
+    if selection.get('source_file_id') != selection.get('file_id') or selection.get('cross_category_selection'):
+        raise ValueError('Direct video creative input requires an own-category original, not a derivative')
+    ref = next((r for r in verified_refs if r.get('drive_file_id') == selection['file_id']), None)
+    if not ref or ref.get('sha256') != selection.get('original_sha256'):
+        raise ValueError('Direct video creative input differs from validated selection')
+    creative_path = (path.parent / ref['path']).resolve()
+    if not creative_path.is_relative_to(root):
+        raise ValueError('Direct video creative input escaped project')
+    data = creative_path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != ref['sha256'] or len(data) >= 30*1024*1024:
+        raise ValueError('Direct video creative bytes changed or exceed supported size')
+    with Image.open(BytesIO(data)) as im:
+        w, h = im.size
+        if im.format not in {'JPEG', 'PNG'} or not (300 <= w <= 6000 and 300 <= h <= 6000 and .4 <= w/h <= 2.5):
+            raise ValueError('Direct video creative dimensions or format unsupported')
+    forbidden = {r.get('sha256') for r in plan.get('references', []) + d.get('product_inputs', [])}
+    review_path = root/'data/state/reviews'/f"{plan['job_id']}.json"
+    if review_path.exists():
+        from video_studio_selection import candidate_pool
+        forbidden.update(candidate_pool(json.loads(review_path.read_text())))
+    if ref['sha256'] in forbidden:
+        raise ValueError('Creative original cannot be an authentic input or generated studio')
+    result['creative_input'] = {'revision': revision, 'file_id': selection['file_id'],
+        'path': str(creative_path.relative_to(root)), 'sha256': ref['sha256'],
+        'index': len(plan.get('references', [])) + 2}
+    return result
+
+
+def verify_creative_payload(payload, inspiration):
+    """Bind actual direct-input bytes to immutable provenance before spending."""
+    creative = inspiration.get('creative_input') if inspiration else None
+    if not creative:
+        return None
+    content = payload['content']
+    if creative['index'] != len(content) - 2:
+        raise ValueError('Actual creative image must precede the final guide')
+    if content[-2].get('type') != 'image_url' or content[-2].get('role') != 'reference_image':
+        raise ValueError('Actual creative image must be a reference-image input')
+    url = content[-2].get('image_url', {}).get('url', '')
+    if not re.fullmatch(r'data:image/(?:jpeg|png);base64,[A-Za-z0-9+/=]+', url):
+        raise ValueError('Actual creative image encoding unsupported')
+    digest = hashlib.sha256(base64.b64decode(url.split(',', 1)[1], validate=True)).hexdigest()
+    if digest != creative['sha256']:
+        raise ValueError('Actual creative image differs from its immutable descriptor')
+    return creative
+
+
+def prepare_payload(plan, root=ROOT, automatic=False, guide_path=None, *, authentic_encoding_evidence=None):
     """Validate every input before reservation or network side effects."""
+    from authentic_video_encoding import opted_in as encoding_opted_in, encode as encode_authentic
+    encode_original = encoding_opted_in(plan)
+    encoded_evidence = []
+    if plan.get('product_type') == 'jewelry':
+        raise ValueError('Jewelry video explicitly pending; no perfume fallback or paid submission')
+    from video_checklist import opted_in as checklist_opted_in
+    concise = checklist_opted_in(plan)
     parameters=plan.get('parameters',{})
     duration=parameters.get('duration')
     reservation_for(duration)
@@ -155,10 +247,14 @@ def prepare_payload(plan, root=ROOT, automatic=False, guide_path=None):
     prompt=verified_file(plan['prompt_path'],plan['prompt_sha256']).read_text()
     if not prompt.strip() or len(prompt.split())>1000: raise ValueError('Invalid prompt length')
     from video_request_contract import compile_contract
-    contract=compile_contract(plan,json.loads((root/'config/workflow.json').read_text()))
+    workflow=json.loads((root/'config/workflow.json').read_text())
+    contract=compile_contract(plan,workflow,root=root,framing_primary=True)
     references=plan.get('references',[])
     if not 1 <= len(references) <= 2: raise ValueError('One or two original product references required')
     content=[{'type':'text','text':contract+'\nSCENE, MATERIALS AND AUDIO:\n'+prompt}]
+    inspiration = video_inspiration(plan, root)
+    if inspiration:
+        content[0]['text'] += '\n' + inspiration['prompt']
     for ref in references:
         if ref.get('role')!='reference_image' or ref.get('source_kind') not in {'official_product','official_product_crop','verified_retailer_product'}:
             raise ValueError('Only original product references are supported; no previous generations')
@@ -171,22 +267,69 @@ def prepare_payload(plan, root=ROOT, automatic=False, guide_path=None):
                 for r in records):
                 raise ValueError('Retailer reference requires inspected original evidence and official identity corroboration')
         p=verified_file(ref['path'],ref['sha256'])
-        with Image.open(p) as im:
-            w,h=im.size
-            if im.format not in {'JPEG','PNG'} or not (300<=w<=6000 and 300<=h<=6000 and .4<=w/h<=2.5):
-                raise ValueError('Reference image dimensions or format unsupported')
-            mime='image/jpeg' if im.format=='JPEG' else 'image/png'
-        data=p.read_bytes()
+        if encode_original:
+            data, mime, encoded = encode_authentic(p.read_bytes(), ref)
+            if encoded:
+                encoded_evidence.append(dict(encoded, index=len(content)))
+        else:
+            with Image.open(p) as im:
+                w,h=im.size
+                if im.format not in {'JPEG','PNG'} or not (300<=w<=6000 and 300<=h<=6000 and .4<=w/h<=2.5):
+                    raise ValueError('Reference image dimensions or format unsupported')
+                mime='image/jpeg' if im.format=='JPEG' else 'image/png'
+            data=p.read_bytes()
         if len(data)>=30*1024*1024: raise ValueError('Reference image too large')
         content.append({'type':'image_url','image_url':{'url':'data:'+mime+';base64,'+base64.b64encode(data).decode()},'role':'reference_image'})
+    if encode_original:
+        if not encoded_evidence:
+            raise ValueError('Authentic encoding opt-in requires an actual WEBP original')
+        if authentic_encoding_evidence is not None:
+            authentic_encoding_evidence.extend(encoded_evidence)
+    # Future video direction comes from the best actual studio, not the context hero.
+    from video_studio_selection import validate as validate_studio, prompt as studio_prompt
+    if concise:
+        selected, studio_path, source_contract = validate_studio(plan, root, include_contract=True)
+    else:
+        selected, studio_path = validate_studio(plan, root)
+    with Image.open(studio_path) as im:
+        w,h=im.size
+        if im.format not in {'JPEG','PNG'} or not (300<=w<=6000 and 300<=h<=6000 and .4<=w/h<=2.5):
+            raise ValueError('Selected studio dimensions or format unsupported')
+        studio_mime='image/jpeg' if im.format=='JPEG' else 'image/png'
+    studio_bytes=studio_path.read_bytes()
+    if len(studio_bytes)>=30*1024*1024: raise ValueError('Selected studio image too large')
+    content[0]['text'] += studio_prompt(plan['studio_selection'], len(references)+1)
+    content.append({'type':'image_url','image_url':{'url':'data:'+studio_mime+';base64,'+
+                    base64.b64encode(studio_bytes).decode()},'role':'reference_image'})
+    creative = inspiration.get('creative_input') if inspiration else None
+    if creative:
+        data = (root/creative['path']).read_bytes()
+        if hashlib.sha256(data).hexdigest() != creative['sha256'] or creative['sha256'] == hashlib.sha256(studio_bytes).hexdigest():
+            raise ValueError('Actual creative original changed or duplicates studio')
+        with Image.open(BytesIO(data)) as im:
+            mime = 'image/jpeg' if im.format == 'JPEG' else 'image/png'
+        content[0]['text'] += (f"\nDIRECT CREATIVE REFERENCE (image {creative['index']}): "
+            'Keep the selected studio physical support, product pose, palette and motion primary. '
+            'Use this original only for compatible lighting, texture and camera mood; ignore its product scale and placement. '
+            'Remove its depicted products and branding. Authentic originals remain the sole identity authority.\n')
+        content.append({'type':'image_url','image_url':{'url':'data:'+mime+';base64,'+
+                        base64.b64encode(data).decode()},'role':'reference_image'})
     # Deterministic planning reference is separate from authentic product evidence.
     # Append to every new request; executed request payloads remain historical.
     from video_crop_guide import render as render_crop_guide
     guide_path=Path(guide_path) if guide_path else root/'assets/planning/video-crop-guide.png'
-    guide=render_crop_guide(guide_path)
-    content[0]['text'] += '\n\n' + guide['prompt']
+    from product_types import product_type
+    guide=render_crop_guide(guide_path,product_type=product_type(plan))
+    content[0]['text'] = guide['prompt'] + '\n\n' + content[0]['text']
     content.append({'type':'image_url','image_url':{'url':'data:image/png;base64,'+base64.b64encode(guide_path.read_bytes()).decode()},'role':'reference_image'})
     payload={'model':MODEL,**parameters,'content':content}
+    if concise:
+        from video_checklist import compile_checklist
+        review=json.loads((root/'data/state/reviews'/f"{plan['job_id']}.json").read_text())
+        content[0]['text']=compile_checklist(plan,workflow,guide,review,source_contract)
+    if creative and creative['sha256'] == hashlib.sha256(guide_path.read_bytes()).hexdigest():
+        raise ValueError('Creative original cannot duplicate the planning guide')
+    verify_creative_payload(payload, inspiration)
     if len(json.dumps(payload).encode())>=64*1024*1024: raise ValueError('Request too large')
     return payload
 
@@ -207,7 +350,7 @@ def automatic_authorized(cfg, plan, request_id, plan_hash, duration, root):
     auto=automatic_policy(cfg)
     if not auto:return None
     job=plan['job_id'];day=job[:10]
-    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}-(morning|midday|evening)',job):raise ValueError('Automatic video needs a scheduled job id')
+    if not posting_day_of(job):raise ValueError('Automatic video needs a scheduled job id')
     if plan.get('video_format')=='feature' or not 4<=duration<=7:
         raise ValueError('Automatic mode covers 4–7 s shorts only; features need an attended authorization')
     if reservation_for(duration)>auto.get('max_reserved_usd_per_request',0):
@@ -229,9 +372,30 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
         raise ValueError('Paid generation master switch is off (config paid_generation_enabled)')
     job=p.get('job_id')
     if not isinstance(job,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',job):raise ValueError('Invalid job_id')
+    # AGENTS r110: before any guide, usage or budget write; held/excess/exception jobs get no new video.
+    from production_scope import require_new_production
+    require_new_production(root,job,purpose='video submission')
     try:attended=attended_authorized(cfg,request_id,plan_hash,p.get('parameters',{}).get('duration'))
     except ValueError:attended=False
-    payload=prepare_payload(p,root,automatic=not attended)
+    import tempfile
+    guide_path=Path(tempfile.mkdtemp(prefix='prepared-guide-',dir=plan_path.parent))/'prepared-guide.png'
+    authentic_encoding = []
+    payload=prepare_payload(p,root,automatic=not attended,guide_path=guide_path,
+        **({'authentic_encoding_evidence': authentic_encoding} if p.get('authentic_input_encoding_revision') else {}))
+    final_input=payload['content'][-1]
+    guide_url=(final_input.get('image_url') or {}).get('url','')
+    if not guide_url.startswith('data:image/png;base64,'):
+        raise ValueError('Actual final video input must be the rendered crop guide')
+    guide_bytes=base64.b64decode(guide_url.split(',',1)[1],validate=True)
+    guide_hash=hashlib.sha256(guide_bytes).hexdigest()
+    if guide_path.read_bytes()!=guide_bytes:
+        raise ValueError('Actual payload crop guide differs from its prepared file')
+    guide_record_path=guide_path.with_suffix('.json')
+    guide_record_bytes=guide_record_path.read_bytes()
+    guide_record=json.loads(guide_record_bytes)
+    from video_crop_guide import REVISION as current_guide_revision
+    if guide_record.get('revision') != current_guide_revision or guide_record.get('sha256') != guide_hash:
+        raise ValueError('New video submission requires the current primary guide and exact actual bytes')
     automatic_day=None if attended else automatic_authorized(cfg,p,request_id,plan_hash,payload['duration'],root)
     if not attended and not automatic_day:
         raise ValueError('Exact one-shot authorization and duration-matched reservation required')
@@ -239,33 +403,68 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
     rules=root/'memory/feedback-rules.json'
     if rules.exists() and p.get('feedback_binding',{}).get('revision')!=json.loads(rules.read_text()).get('revision'):
         raise ValueError('Feedback rules changed; refresh the generation plan')
-    if (p.get('assessment_revision')!=ev.get('scent_assessment',{}).get('revision')
+    from product_types import product_type
+    if product_type(p) == 'jewelry':
+        raise ValueError('Jewelry video explicitly pending; no perfume fallback or paid submission')
+    if product_type(p)!=product_type(ev):
+        raise ValueError('Video plan product type does not match current product evidence')
+    if product_type(p)=='handbag' and p.get('handbag_identity')!=ev.get('handbag_identity'):
+        raise ValueError('Video plan handbag identity differs from current reviewed identity')
+    assessment_key='product_details_assessment' if product_type(p)=='handbag' else 'scent_assessment'
+    if (p.get('assessment_revision')!=ev.get(assessment_key,{}).get('revision')
         or p.get('motion_revision')!=ev.get('motion_brief',{}).get('revision')):
         raise ValueError('Creative context changed; prepare a new plan')
     h=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
     if payload['duration']==12 and ev.get('motion_brief',{}).get('format')!='feature':
         raise ValueError('Current motion brief must select feature')
+    from inspiration_selection import preparation_lock, write_usage
+    local_usage_path = guide_path.parent/'inspiration-usage.json'
+    with preparation_lock(root):
+        inspiration = video_inspiration(p, root, preparing=True)
+        creative_input = verify_creative_payload(payload, inspiration)
+        usage = {**inspiration, 'request_id':request_id, 'request_hash':h, 'plan_sha256':plan_hash}
+        usage_path=write_usage(root,inspiration['inspiration_selection'],job,'video',contract=inspiration.get('contract'),
+                               **({'creative_input': creative_input} if creative_input else {}))
+        # Consume before any budget reservation; uncertain/failed requests keep it.
+        with local_usage_path.open('x') as stream:
+            json.dump(usage, stream, ensure_ascii=False, sort_keys=True)
+            stream.flush()
+            import os
+            os.fsync(stream.fileno())
+        usage_hash = sha(usage_path)
     budget=reserve(request_id,h,json.loads((root/'data/state/byteplus-account.json').read_text()),cfg,db,duration=payload['duration'],automatic_day=automatic_day,posting_day=posting_day_of(job))
-    guide_path=root/'assets/planning/video-crop-guide.png'
-    guide_record=json.loads(guide_path.with_suffix('.json').read_text())
     # Preserve the actual guide used, even when later requests revise the shared template.
-    (plan_path.parent/'submitted-guide.png').write_bytes(guide_path.read_bytes())
-    (plan_path.parent/'submitted-guide.json').write_text(json.dumps(guide_record,indent=2)+'\n')
+    (plan_path.parent/'submitted-guide.png').write_bytes(guide_bytes)
+    (plan_path.parent/'submitted-guide.json').write_bytes(guide_record_bytes)
     (plan_path.parent/'submitted-composition.json').write_text(json.dumps({
         'request_hash':h,'prompt':payload['content'][0]['text'],
-        'guide_sha256':sha(guide_path),'guide_revision':guide_record['revision'],
+        'guide_sha256':guide_hash,'guide_revision':guide_record['revision'],
         'crop_boxes':guide_record['crop_boxes'],'product_safe_box':guide_record['product_safe_box'],
-        'product_references':p.get('references',[])},indent=2)+'\n')
+        'product_references':p.get('references',[]),'studio_selection':p['studio_selection'],
+        **({'video_prompt_revision':p['video_prompt_revision']} if p.get('video_prompt_revision') else {}),
+        **({'authentic_input_encoding': authentic_encoding} if authentic_encoding else {}),
+        **({'creative_input': creative_input} if creative_input else {})},indent=2)+'\n')
     # Last gate before spending: the switch or authorization may have changed during preparation.
     fresh=json.loads((root/'config/workflow.json').read_text())
     try:
         still=attended_authorized(fresh,request_id,plan_hash,payload['duration']) if attended else automatic_authorized(fresh,p,request_id,plan_hash,payload['duration'],root)==automatic_day
+        if still and product_type(p)=='handbag':
+            current_identity=json.loads((root/f'data/state/reviews/{job}.json').read_text()).get('handbag_identity')
+            still=p.get('handbag_identity')==current_identity
         if still:
+            if guide_record.get('revision') != current_guide_revision or payload['content'][-1] != final_input or sha(guide_path)!=guide_hash or guide_record_path.read_bytes()!=guide_record_bytes:
+                raise ValueError('Prepared payload guide changed before submission')
+            with preparation_lock(root):
+                verify_creative_payload(payload, inspiration)
+                if sha(usage_path) != usage_hash or video_inspiration(p, root, preparing=True, replay_path=usage_path) != inspiration:
+                    raise ValueError('Video inspiration usage changed before submission')
+            from video_studio_selection import validate as validate_studio
+            validate_studio(p, root)  # exact current master/review/source again before the sole POST
             # Re-run every budget/quota rule against fresh config and balance, excluding this reservation.
             with connect(db) as c:
                 c.execute('BEGIN IMMEDIATE')
                 spending_checks(c,request_id,h,json.loads((root/'data/state/byteplus-account.json').read_text()),fresh,payload['duration'],automatic_day,recheck=True,posting_day=posting_day_of(job))
-    except ValueError:still=False
+    except (ValueError,OSError):still=False
     if fresh.get('paid_generation_enabled') is not True or sha(plan_path)!=plan_hash or not still:
         # Proven non-submission: release both the dollar and the prepaid-token reservation (row kept for audit).
         with connect(db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0,usage_tokens=0 WHERE id=?",(request_id,))

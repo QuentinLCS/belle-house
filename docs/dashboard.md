@@ -1,3 +1,7 @@
+## Completed output archives — 5 October 2026
+
+Delivered job outputs, including masters and intermediates, move to verified immutable private Drive archives and are removed locally. Delivered local masters and intermediates are discarded; new work needs an explicit production request and working sources. See [archive, verification and restore commands](output-archives.md). This supersedes older requirements to retain delivered bytes locally; QA and receipt history remains.
+
 ## Automatic uploads without AI — latest 28 September 2026
 
 Quentin explicitly requested automatic upload of all current finished deliverables, including every format and revised bytes. `scripts/desktop_delivery.py` now owns release through the personal Google Drive desktop mount; no AI, browser or connector write is needed per upload. The local LaunchAgent checks every minute, independent of the review website. Read docs/desktop-delivery.md and the current worker status for actual installation/run evidence. Do not confuse configured code with a completed cloud upload.
@@ -32,7 +36,7 @@ Quentin explicitly removed celebrity usage-evidence and portrait-permission bloc
 
 ## Verified celebrity matches count toward completion — latest 27 September 2026
 
-A current verified celebrity-use match immediately adds the celebrity image to required roles and the progress denominator, even before portrait rights are cleared or the image is generated. Four ordinary picks with a verified match are 4/5 = 80%, not 100%. Keep the fifth item visible with Needs portrait / To create / To review / Selected states. Portrait clearance gates production; it never silently removes required work. Completion and whole-set approval require a picked current celebrity file. An unverified lead or negative search is not a verified match. The unrelated optional fourth image remains a separate role, included only when selected. Existing picks stay intact; no approval, permission or generated card is fabricated.
+A current verified celebrity-use match immediately adds the celebrity image to required roles and the progress denominator, even before portrait rights are cleared or the image is generated. Four ordinary picks with a verified match are 4/5 = 80%, not 100%. Keep the fifth item visible with Needs portrait / To create / To review / Selected states. Portrait clearance gates production; it never silently removes required work. Completion and whole-set approval require a picked current celebrity file. An unverified lead or negative search is not a verified match. The required fourth photograph is separate from the celebrity role; r70 includes already produced jobs from 3 October 2026 onward and leaves earlier jobs unchanged. Existing picks stay intact; no approval, permission or generated card is fabricated.
 
 ## Pick-to-delivery handoff — 27 September 2026
 

@@ -1,0 +1,53 @@
+{
+  "product_type": "REQUIRED: perfume | handbag | jewelry",
+  "job": "REQUIRED: job id",
+  "role": "REQUIRED: hero | studio | extra | studio_alt",
+  "inspiration_selection": {
+    "manifest_path": "REQUIRED: generation-specific selection.json",
+    "manifest_sha256": "REQUIRED"
+  },
+  "framing_guidance": {
+    "revision": "full-product-framing-r8-primary-object",
+    "master_size": [
+      1536,
+      1152
+    ],
+    "product_type": "REQUIRED: same explicit product_type"
+  },
+  "crop_guide": [
+    {
+      "path": "REQUIRED: authoritative guide.png",
+      "sha256": "REQUIRED",
+      "metadata": {
+        "path": "REQUIRED: adjacent guide.json",
+        "sha256": "REQUIRED"
+      }
+    }
+  ],
+  "drive_reference_review": {
+    "run_id": "REQUIRED",
+    "folder_id": "1J2zefJCtaf_O1jr1JAgKJb4HliewVQEf",
+    "inventory_path": "REQUIRED",
+    "inventory_sha256": "REQUIRED",
+    "selected_file_ids": [
+      "REQUIRED: ONE ID"
+    ]
+  },
+  "research_references": [
+    {
+      "path": "REQUIRED",
+      "sha256": "REQUIRED",
+      "drive_file_id": "REQUIRED",
+      "drive_modified_time": "REQUIRED",
+      "reviewed_at": "REQUIRED: inventory visual review timestamp",
+      "observation": "REQUIRED: inventory observation",
+      "selection_reason": "REQUIRED",
+      "application": "REQUIRED",
+      "permitted_use": "research only, adapted direction",
+      "review_status": "visually_reviewed",
+      "model_input": false
+    }
+  ],
+  "framing_policy_revision": "primary-object-framing-r1",
+  "first_try_workflow_revision": "first-try-workflow-r1"
+}

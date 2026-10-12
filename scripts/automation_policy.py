@@ -1,6 +1,6 @@
 """Opt-out review policy. No generation/upload side effects and no forged user votes."""
 import json
-from media_qa import release_ready
+from media_qa import release_ready, advisory_enabled
 from datetime import datetime, timezone, timedelta
 
 def init(c):
@@ -28,6 +28,8 @@ def set_enabled(c,cfg,enabled,version):
 
 def evaluate(c,cfg,j,at=None):
  """Persist a review timer only for an unchanged QA-passed finished set."""
+ if j.get('output_archive'):
+  return {'status':'archived_restore_required' if j['output_archive'].get('restore_required') else 'archived_delivered','accepted':False}
  at=at or datetime.now(timezone.utc);s=settings(c,cfg)
  reason=None
  if not s['enabled'] or not s['workflow_approved'] or not (s['acceptance_only'] or cfg.get('automation_policy',{}).get('worker_ready')):reason='off'
@@ -52,16 +54,18 @@ def evaluate(c,cfg,j,at=None):
    return {'status':'waiting','accepted':False,'deadline':deadline.isoformat()}
   row=c.execute('SELECT * FROM automation_reviews WHERE job=?',(j['id'],)).fetchone()
  accepted=at>=datetime.fromisoformat(row['deadline'])
- if accepted and row['status']!='policy_accepted':
-  c.execute("UPDATE automation_reviews SET status='policy_accepted' WHERE job=?",(j['id'],))
-  c.execute('INSERT INTO automation_audit(created,action,body) VALUES(?,?,?)',(at.isoformat(),'policy_accepted',json.dumps({'job':j['id'],'signature':bind[0],'decision_version':bind[1]})))
- return {'status':'policy_accepted' if accepted else 'waiting','accepted':accepted,'deadline':row['deadline'],'signature':bind[0]}
+ status='policy_accepted_advisory_visual_qa' if advisory_enabled(cfg) else 'policy_accepted'
+ if accepted and row['status']!=status:
+  c.execute("UPDATE automation_reviews SET status=? WHERE job=?",(status,j['id']))
+  c.execute('INSERT INTO automation_audit(created,action,body) VALUES(?,?,?)',(at.isoformat(),status,json.dumps({'job':j['id'],'signature':bind[0],'decision_version':bind[1], 'visual_rework_queue':j.get('visual_rework_queue',[])})))
+ return {'status':status if accepted else 'waiting','accepted':accepted,'deadline':row['deadline'],'signature':bind[0]}
 
 def current(c,cfg,j):
  """Read-only validity check; never accept merely by loading the website."""
  s=settings(c,cfg);row=c.execute('SELECT * FROM automation_reviews WHERE job=?',(j['id'],)).fetchone()
  if not s['enabled'] or not s['workflow_approved'] or not (s['acceptance_only'] or s['worker_available']):return False
- if not row or row['status']!='policy_accepted' or (row['signature'],row['decision_version'],row['settings_version'])!=(j['review_signature'],j['decision']['version'],s['version']):return False
+ expected='policy_accepted_advisory_visual_qa' if advisory_enabled(cfg) else 'policy_accepted'
+ if not row or row['status']!=expected or (row['signature'],row['decision_version'],row['settings_version'])!=(j['review_signature'],j['decision']['version'],s['version']):return False
  if not j.get('delivery_batch_ready',j.get('delivery_ready',j.get('can_approve'))) or j.get('pending_events'):return False
  candidates=j.get('delivery_files',j.get('delivery_assets',j.get('assets',[])))
  return bool(candidates) and all(not a.get('comments') and (a.get('review') or {}).get('choice')!='reject' and release_ready(a,j.get('review_context'),cfg.get('video_qa_policy')) for a in candidates)

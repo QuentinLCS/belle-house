@@ -7,7 +7,13 @@ from PIL import Image,ImageDraw,ImageFont,ImageOps
 from compose_image_set import logo_image
 ROOT=Path(__file__).resolve().parents[1]
 def compose(spec_path):
-    spec=json.loads(Path(spec_path).read_text());t=json.loads((ROOT/spec['template']).read_text())
+    spec=json.loads(Path(spec_path).read_text())
+    from product_types import require_perfume_list_cards
+    require_perfume_list_cards(spec)
+    if spec.get('card_kind')=='product_details':
+        from scent_card_variants import compose_dual_variants
+        return compose_dual_variants(ROOT/spec['variant_manifest'],ROOT/spec['base_spec'],ROOT/spec['output_dir'])
+    t=json.loads((ROOT/spec['template']).read_text())
     w,h=t['canvas'];scene=Image.open(ROOT/spec['scene']);im=ImageOps.fit(scene.convert('RGB'),(w,h),Image.Resampling.LANCZOS)  # crop, never stretch;d=ImageDraw.Draw(im)
     fonts=Path('/System/Library/Fonts/Supplemental');ink=spec.get('ink','#302637');muted=spec.get('muted','#625769')
     def font(n,b=False):return ImageFont.truetype(str(fonts/('Arial Bold.ttf' if b else 'Arial.ttf')),n)

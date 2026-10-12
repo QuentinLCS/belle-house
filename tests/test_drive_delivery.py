@@ -44,6 +44,19 @@ class FormatExpansionTests(unittest.TestCase):
         self.assertEqual(len(files),5);self.assertFalse(issues)
         self.assertNotIn('old',[a['asset_id'] for a in files])
 
+    def test_historical_same_family_cannot_reenter_replacement_delivery(self):
+        family=self.family()
+        old={**family[0],'asset_id':'historical-same-family','stage':'historical',
+             'master_sha256':'superseded','creative_revision':'old'}
+        files,issues=delivery.expand_formats([family[0]],family+[old])
+        self.assertFalse(issues)
+        self.assertEqual(len(files),len(family))
+        # Excluding history never satisfies an actually absent required profile.
+        missing=family.pop()
+        files,issues=delivery.expand_formats([family[0]],family+[{**missing,'stage':'historical'}])
+        self.assertTrue(any('incomplete required' in x for x in issues))
+        self.assertNotIn(missing['asset_id'],[a['asset_id'] for a in files])
+
     def test_missing_modified_and_rejected_format_are_not_silently_delivered(self):
         for change in [lambda x:x.pop(),lambda x:x[1]['file'].update(sha256='changed'),
                        lambda x:x[1].update(review={'choice':'reject'})]:

@@ -1,21 +1,24 @@
 ## Scent-card photo choices — 28 September 2026
 
-For each perfume, deliver the full scent list paired separately with all three current product photographs: context hero, scent studio, and the distinct third scent photograph. Each pairing receives all six current image formats, including collage-wide. This supersedes exclusive use of the third photograph in the scent card, not the requirement to create/export that third photograph. Reflow existing clean masters, complete sourced notes/descriptors and fixed spacing with scripts; no new model call for pairings or formats. Keep the bottle inside each panel and inspect all layouts. Celebrity editorials and rejected/historical attempts are not product-photo pairing sources.
+For each perfume, deliver both approved square scent-card layouts for every selected current photograph: four photograph roles for October 3–4, and five from October 5, 2026 onward. Earlier jobs retain their prior scope. Keep complete sourced labels, authenticated source bytes and independent final-card QA. Historical multi-format scent-card rules are superseded; ordinary photo export families remain required.
 
-The original third-photo cards retain `04-scent-list-<format>.png` and their Drive IDs. Additional choices use `04-scent-list-with-context-<format>.png` and `04-scent-list-with-studio-<format>.png`. Notes companions are explicitly bound to the current notes family; separate variant slots allow updates without overwriting another pairing. Count this as one scent-list creative role and all 18 deliverable files. Fresh exact-file QA/provenance precedes automatic acceptance and scheduled desktop delivery; no fabricated clicks or manual connector uploads.
+Earlier folders used `04-scent-list` and photograph-pairing suffixes. The October 5 onward naming rollout moves those cards to `06-scent-list`, preserving each existing file's identity. Each photograph has two square card choices; a complete five-photo set has ten cards. Missing cards remain listed separately. Notes companions are explicitly bound to the current notes family, with separate slots for each layout and photograph pairing.
 
 # Choosing files to post
 
-Each perfume has its own dated Morning, Midday or Evening folder. Names identify the content first and format second.
+Each perfume has its own dated Morning, Midday or Evening folder. Names identify the content first and format second. The following sequence applies to perfume sets scheduled from October 5, 2026 onward. Existing folders acquire these names only after their exact in-place migration and cloud verification; this guide does not claim that migration is complete.
 
 | Prefix | Content |
 | --- | --- |
 | `01-context` | Main photograph in a setting matching the perfume |
-| `02-scent-studio` | Richer composition with scent elements |
-| `03-scent-photo` | Different photograph in the same palette; also used inside the scent card |
-| `04-scent-list` | Complete researched notes and short sensory descriptions |
-| `05-celebrity` | Additional verified celebrity association, when available |
-| `06-video` | Video, when selected for that day |
+| `02-studio` | Studio composition with scent elements |
+| `03-studio` | A different studio photograph in the same palette |
+| `04-studio-with-box` | Bottle beside its fully closed matching retail box |
+| `05-studio-no-box` | Additional distinct studio photograph without packaging |
+| `06-scent-list` | Complete sourced notes, with both square layout choices for each photograph |
+| `07-celebrity` | Additional celebrity association, with recorded evidence and qualifications |
+| `08-video` | Video, when selected for that day |
+| `09-still-story` | Separate still-story companion, when present |
 
 | Suffix | Shape |
 | --- | --- |
@@ -26,9 +29,9 @@ Each perfume has its own dated Morning, Midday or Evening folder. Names identify
 | `story` | 9:16 |
 | `landscape` | 16:9 |
 
-Example: `02-scent-studio-collage-wide.png` above two chosen `*-square.png` images. Select one format per photograph for the post; the alternatives are choices, not additional slides to post together. Facebook decides the final arrangement, so preview before publishing. The workflow only delivers to Drive.
+Example: `02-studio - Facebook - Collage top - 2x1.png` above two chosen square photographs. Select one format per photograph for the post; the alternatives are choices, not additional slides to post together. Facebook decides the final arrangement, so preview before publishing. The workflow only delivers to Drive.
 
-AI creates one landscape master per photograph. Scripts make the crops and branding; the scent list is re-laid out for each shape. No per-format image generation. Celebrity and video offer only their separately reviewed safe formats. Old and rejected attempts stay local.
+AI creates one landscape master per photograph. Scripts make the ordinary photo crops and branding; scent cards use the two approved square layouts. No per-format image generation. Celebrity and video keep their separately reviewed format scope. Old and rejected attempts stay local. Failed visual checks remain recorded as advisory rework on delivered finished images; missing files are not complete sets.
 
 
 ## Four-photo collage left tile — 29 September 2026

@@ -80,7 +80,9 @@ class IndependentLibraryTests(unittest.TestCase):
     def test_unavailable_workbook_holds_campaigns_but_runs_checked_library(self):
         from unittest.mock import Mock
         with tempfile.TemporaryDirectory() as directory:
-            store=Mock(root=Path(directory))
+            actual=Store(Path(directory))
+            with actual.connect() as c:desktop.init(c)
+            store=Mock(wraps=actual,root=Path(directory))
             cfg={'automatic_upload_enabled':True,'desktop_delivery':{'enabled':True}}
             store.inputs.return_value=({'jobs':[]},cfg)
             with patch.object(desktop.shutil,'which',return_value='/bin/ffprobe'), \

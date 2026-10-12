@@ -1,18 +1,28 @@
+Current [r108 parallel-worker policy](../AGENTS.md#parallel-image-workers-at-medium-reasoning--9-october-2026-r108): every new production worker, including fresh independent QA, uses explicit `model: "gpt-6.1-sol"`, `reasoning_effort: "medium"`, `fork_turns: "none"` and short specific inputs. Main thread coordinates, monitors and reconciles only; image creation and visual QA belong to separate workers. Run ready jobs in parallel within eight-agent capacity and at most two built-in imagegen calls; root owns shared state/serial paid video, desktop worker owns delivery. Preserve active workers, run identity, approved files and attempt/budget limits.
+
+Model roles follow [r115](../AGENTS.md#models-and-change-authorship--10-october-2026-r115): Claude Opus authors workflow, code and prompt changes; GPT-6.1 Sol Medium reviews them before adoption and runs all other focused work; root only coordinates.
+
 # Belle House production sub-agents
 
-Production runs as **one orchestrator plus focused sub-agents**, whatever model or tool runs it (Codex, Claude Code or another). The orchestrator follows [orchestrator.md](orchestrator.md). Each sub-agent receives one brief from [roles/](roles/) and only the rules that brief names, never the whole rulebook. That smaller context makes each role more accurate. Independent QA catches what a creator misses in its own work.
+Production runs as **one orchestrator plus focused sub-agents**. Production workers use GPT-6.1 Sol Medium and Claude Opus authors changes under r115; the host selects the orchestrator model. The orchestrator follows [orchestrator.md](orchestrator.md). Each sub-agent receives one brief from [roles/](roles/) and only the rules that brief names, never the whole rulebook. That smaller context makes each role more accurate. Independent QA catches what a creator misses in its own work.
 
 | Role | Runs | Brief |
 |---|---|---|
 | Reference scout | once per preflight | [roles/reference-scout.md](roles/reference-scout.md) |
-| Product intake | per perfume | [roles/product-intake.md](roles/product-intake.md) |
+| Product intake | per resolved product | [roles/product-intake.md](roles/product-intake.md) |
 | Scent assessor | per perfume | [roles/scent-assessor.md](roles/scent-assessor.md) |
+| Product details assessor | per handbag | [roles/product-details-assessor.md](roles/product-details-assessor.md) |
 | Celebrity researcher | per perfume | [roles/celebrity-researcher.md](roles/celebrity-researcher.md) |
-| Art director | per perfume | [roles/art-director.md](roles/art-director.md) |
-| Motion director | the day's one video perfume | [roles/motion-director.md](roles/motion-director.md) |
+| Art director | per product set | [roles/art-director.md](roles/art-director.md) |
+| Image creator | per authorized image request | [roles/image-creator.md](roles/image-creator.md) |
+| Motion director | the day's one selected video product | [roles/motion-director.md](roles/motion-director.md) |
 | Compositor | per perfume | [roles/compositor.md](roles/compositor.md) |
 | Visual QA | per perfume, never the creator | [roles/visual-qa.md](roles/visual-qa.md) |
 | Collection curator | weekly | [roles/collection-curator.md](roles/collection-curator.md) |
+
+## Current handbag routing and video compatibility
+
+For explicit handbag jobs, product intake and reference research feed the [product details assessor](roles/product-details-assessor.md), then art/motion direction, composition and fresh independent QA. Scent assessment stays perfume-only. The same single daily video selection may be a handbag when its verified views, readable branding plan and budget gates are ready. Follow [handbag video framing](../docs/video-framing.md) and [temporal QA](../docs/video-review-method.md); no paid handbag video is implied by this implementation. Existing perfume role examples below remain valid. Claude review is temporarily disabled at Quentin’s request; use independent Codex roles.
 
 ## How to spawn a sub-agent
 
@@ -28,9 +38,9 @@ Read agents/README.md (sections "Rules for every sub-agent" and "Handoff") and a
 Finish with the handoff JSON block. Do not do other roles' work.
 ```
 
-- **Codex:** `spawn_agent` with that message, `fork_turns: "none"`, a distinct `task_name` (`<role>-<job>`) and high reasoning for creative and QA roles. The `[agents]` setting allows 8 concurrent threads.
-- **Claude Code:** the `belle-*` agents in `.claude/agents/` wrap these same briefs. Use the Agent tool with `subagent_type: belle-<role>` and the message above.
-- **No sub-agent support:** run each brief as a separate pass in a fresh context, in the same order, loading only that brief. Never merge roles into one pass to save time.
+- **Codex:** `spawn_agent` with that message, `model: "gpt-6.1-sol"`, `reasoning_effort: "medium"`, `fork_turns: "none"`, and a distinct `task_name` using underscores (`<role>_<job>`). Use at most eight production sub-agents within host capacity. Image creators require a root-granted call slot; at most two built-in imagegen calls may run together.
+- **Other hosts:** retain these role briefs, but use them only through a host that can explicitly select GPT-6.1 Sol for the requested future production. Do not silently fall back to Claude or Astra.
+- **No sub-agent support:** report the limitation and leave image creation pending. The main thread remains the coordinator; it cannot replace a creator or independent QA worker.
 
 ## Rules for every sub-agent
 

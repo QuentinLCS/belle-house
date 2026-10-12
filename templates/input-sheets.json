@@ -1,0 +1,9 @@
+{
+  "input_sheets": {
+    "revision": "authentic-input-sheets-r1",
+    "manifest": {
+      "path": "REQUIRED: contract-relative manifest.json printed by scripts/input_sheets.py stage <contract> (AGENTS r120)",
+      "sha256": "REQUIRED: printed by stage"
+    }
+  }
+}

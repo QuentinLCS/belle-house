@@ -92,6 +92,39 @@ class Spend(unittest.TestCase):
   self.assertEqual(result['balance_checked_at'],self.a['balance_checked_at'])
   with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
 
+ def test_attended_short_confirmation_matches_duration_without_waiving_other_gates(self):
+  import hashlib
+  now=datetime.now(timezone.utc)
+  self.a['balance_checked_at']=(now-timedelta(days=2)).isoformat()
+  confirmation={'request_id':'replacement','confirmed_at':now.isoformat(),'expires_at':(now+timedelta(hours=1)).isoformat(),
+   'source':'explicit_user_confirmation','basis':'User waives a fresh balance check for this replacement',
+   'max_reserved_usd':1.5,'account_snapshot_sha256':hashlib.sha256(json.dumps(self.a,sort_keys=True).encode()).hexdigest()}
+  self.c['attended_quota_confirmation']=confirmation
+  self.c['video_automation']={'enabled':True,'balance_snapshot_max_age_days':1,'min_projected_pack_tokens':1000000}
+  with self.assertRaisesRegex(ValueError,'stale'):
+   reserve('replacement','hash',self.a,self.c,self.db,duration=6,automatic_day='2030-01-01')
+  for amount,duration in [(1,6),(1.75,6),(3,12)]:
+   confirmation['max_reserved_usd']=amount
+   with self.subTest(amount=amount,duration=duration),self.assertRaisesRegex(ValueError,'stale'):
+    reserve('replacement','hash',self.a,self.c,self.db,duration=duration)
+  confirmation['max_reserved_usd']=1.5
+  with self.assertRaisesRegex(ValueError,'stale'):reserve('other','hash',self.a,self.c,self.db,duration=6)
+  self.c['monthly_generation_cap_usd']=1
+  with self.assertRaisesRegex(ValueError,'budget'):reserve('replacement','hash',self.a,self.c,self.db,duration=6)
+  self.c['monthly_generation_cap_usd']=30
+  result=reserve('replacement','hash',self.a,self.c,self.db,duration=6)
+  self.assertEqual(result['reserved_usd'],1.5)
+  self.assertEqual(result['balance_checked_at'],self.a['balance_checked_at'])
+  with self.assertRaises(ValueError):reserve('replacement','hash',self.a,self.c,self.db,duration=6)
+
+ def test_attended_seven_second_confirmation_boundary(self):
+  import hashlib
+  now=datetime.now(timezone.utc);self.a['balance_checked_at']=(now-timedelta(days=2)).isoformat()
+  self.c['attended_quota_confirmation']={'request_id':'seven','confirmed_at':now.isoformat(),'expires_at':(now+timedelta(hours=1)).isoformat(),
+   'source':'explicit_user_confirmation','basis':'Scoped balance refresh waiver','max_reserved_usd':1.75,
+   'account_snapshot_sha256':hashlib.sha256(json.dumps(self.a,sort_keys=True).encode()).hexdigest()}
+  self.assertEqual(reserve('seven','hash',self.a,self.c,self.db,duration=7)['reserved_usd'],1.75)
+
 class HDSubmission(unittest.TestCase):
  def setUp(self):
   import json
@@ -104,6 +137,18 @@ class HDSubmission(unittest.TestCase):
   now=datetime.now(timezone.utc)
   self.plan={'model':MODEL,'parameters':dict(HD_PARAMETERS),'job_id':'2026-10-07-morning','assessment_revision':'15','motion_revision':'r6','prompt_path':'prompt.txt','prompt_sha256':sha(self.root/'prompt.txt'),'references':[{'path':'source.jpg','sha256':sha(self.root/'source.jpg'),'role':'reference_image','source_kind':'official_product'}],'pricing':{'verified':True,'checked_at':now.isoformat(),'model':MODEL,'parameters':dict(HD_PARAMETERS),'usd_per_million_tokens':7,'pack_usd_per_million':4.3,'input_video':False,'audio_included':True,'sources':['https://docs.byteplus.com/en/docs/ModelArk/1544106']}}
   self.plan['shot_contract']={'revision':'video-shot-contract-r3','shots':[{'start':0,'end':4,'label_facing_camera':True,'camera_settled':True,'product_presence':'visible','action':'Hold supported bottle at fixed scale; fabric moves.'}]}
+  # These historical fixtures exercise spend/authorization controls; fresh
+  # inspiration and studio selection have separate dedicated contract tests.
+  from unittest.mock import patch
+  def historical_inspiration(plan,root,**kwargs):
+   if not kwargs.get('preparing'):return None
+   return {'job':plan['job_id'],'role':'video','prompt':'fixture only',
+    'inspiration_selection':{'generation_event_id':'fixture-video-event-'+plan['job_id'],'file_id':'fixture'}}
+  mocked=patch('seedance.video_inspiration',side_effect=historical_inspiration);mocked.start();self.addCleanup(mocked.stop)
+  self.plan['studio_selection']={}
+  mocked=patch('video_studio_selection.validate',return_value=({},self.root/'source.jpg'));mocked.start();self.addCleanup(mocked.stop)
+  mocked=patch('video_studio_selection.prompt',return_value='');mocked.start();self.addCleanup(mocked.stop)
+  from tests.scope_evidence import current_queue;current_queue(self,'2026-10-07-morning')  # AGENTS r110 explicit row
   self.path=self.root/'plan.json';self.path.write_text(json.dumps(self.plan))
   self.cfg={'paid_generation_enabled':True,'monthly_generation_cap_usd':30,'video_format_policy':{'monthly_planned_allowance_usd':20,'ending':{'extension_seconds':.8,'short_hold_seconds':2.4,'feature_hold_seconds':3.3}},'pilot_video_authorization':{'enabled':True,'request_id':'one','plan_sha256':sha(self.path),'max_reserved_usd':1}}
   (self.root/'config/workflow.json').write_text(json.dumps(self.cfg))
@@ -163,7 +208,7 @@ class HDSubmission(unittest.TestCase):
  def test_crop_guide_in_actual_payload(self):
   from seedance import prepare_payload
   payload=prepare_payload(self.plan,self.root)
-  self.assertEqual(len(payload['content']),3)
+  self.assertEqual(len(payload['content']),4)  # product, reviewed studio, final guide
   self.assertIn('EVERY product-visible frame',payload['content'][0]['text'])
   self.assertTrue(payload['content'][-1]['image_url']['url'].startswith('data:image/png;base64,'))
   self.assertTrue((self.root/'assets/planning/video-crop-guide.json').is_file())
@@ -257,6 +302,7 @@ class AutomaticVideo(unittest.TestCase):
   HDSubmission.setUp(self)  # same fixture; the attended tests are not re-run here
   from seedance import sha
   self.plan['job_id']=self.JOB;self.path.write_text(json.dumps(self.plan))
+  from tests.scope_evidence import current_queue;current_queue(self,self.JOB,self.JOB+'--perfume-a',self.JOB+'--perfume-b')
   (self.root/f'data/state/reviews/{self.JOB}.json').write_text(json.dumps({'scent_assessment':{'revision':'15'},'motion_brief':{'revision':'r6'}}))
   (self.root/'data/state/day-plans').mkdir(parents=True)
   self.day_plan(self.JOB)
@@ -277,6 +323,36 @@ class AutomaticVideo(unittest.TestCase):
  def test_selected_job_generates_without_per_request_signoff(self):
   result,mocked=self.submit()
   self.assertEqual(result['status'],'submitted');mocked.assert_called_once()
+ def choose_child(self,slug):
+  from seedance import sha
+  job=self.JOB+'--'+slug
+  self.plan['shot_contract']['shots'][0]['action']+=' Distinct composition for '+slug+'.'
+  self.plan['job_id']=job;self.path.write_text(json.dumps(self.plan))
+  (self.root/f'data/state/reviews/{job}.json').write_text((self.root/f'data/state/reviews/{self.JOB}.json').read_text())
+  self.day_plan(job);self.request='auto-'+job+'-'+sha(self.path)[:12]
+  return job
+ def test_child_selected_video_counts_against_parent_and_siblings_day(self):
+  from seedance import posting_day_of
+  self.choose_child('perfume-a')
+  result,mocked=self.submit()
+  self.assertEqual(result['status'],'submitted');mocked.assert_called_once()
+  with connect(self.db) as c:
+   self.assertEqual(c.execute('SELECT posting_day FROM requests').fetchone()['posting_day'],'2026-10-06')
+   c.execute("UPDATE requests SET status='succeeded',actual_usd=.6,usage_tokens=87300")
+  self.choose_child('perfume-b')
+  err,mocked=self.submit();self.assertIn('already requested for this posting day',str(err));mocked.assert_not_called()
+  self.assertEqual(posting_day_of(self.JOB),posting_day_of(self.plan['job_id']))
+ def test_parent_request_also_blocks_later_selected_child(self):
+  self.submit()
+  with connect(self.db) as c:c.execute("UPDATE requests SET status='succeeded',actual_usd=.6,usage_tokens=87300")
+  self.choose_child('perfume-a')
+  err,mocked=self.submit();self.assertIn('already requested for this posting day',str(err));mocked.assert_not_called()
+ def test_child_requires_exact_day_plan_selection_and_safe_slug(self):
+  from seedance import posting_day_of
+  self.choose_child('perfume-a');self.day_plan(self.JOB)
+  err,mocked=self.submit();self.assertIn('day plan',str(err));mocked.assert_not_called()
+  for suffix in ('--../bad','--bad--slug','--bad_underscore','--','--Bad','--good\n'):
+   self.assertIsNone(posting_day_of(self.JOB+suffix))
  def test_second_automatic_request_for_the_same_day_is_refused(self):
   self.submit()
   with connect(self.db) as c:c.execute("UPDATE requests SET status='succeeded',actual_usd=.6,usage_tokens=87300")

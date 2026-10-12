@@ -55,6 +55,8 @@ def apply(root=ROOT):
         if saved.get('status') not in (None,'preparing'):raise ValueError('Interrupted migration: reconcile journal before retry')
         operations=plan(root)
         with store.connect() as c:
+            from scent_card_retirement import assert_migration_safe
+            assert_migration_safe(c)
             if c.execute("SELECT 1 FROM desktop_transfers WHERE status IN ('reserved','needs_attention')").fetchone():raise ValueError('Uncertain transfers must be reconciled first')
         backup=root/'data/state/facebook-month-backup';backup.mkdir(exist_ok=False)
         for file in ['config/workflow.json','data/state/folder-routes.json']:

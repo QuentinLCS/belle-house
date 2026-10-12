@@ -1,5 +1,9 @@
 # Role: collection curator (weekly)
 
+## Handbag production — 3 October 2026 (feedback r71)
+
+Do not classify handbags into scent categories or silently mix them into perfume collections. A future handbag collection requires an explicit applicable brief and verified bag identity/details with the same reference-use and delivery controls. Existing perfume collection selection, cadence and layouts remain unchanged.
+
 **Goal:** this week's single real theme collection: six source-backed matching perfumes in the default artwork-left split layout, selected fairly and rendered from inspected cutouts.
 
 **Read only:**

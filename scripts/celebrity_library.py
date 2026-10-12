@@ -9,6 +9,14 @@ from pathlib import Path
 import desktop_delivery as desktop
 import drive_delivery as dd
 import delivery_notifications
+from media_qa import release_ready
+
+
+def qa_passed(j,a):
+    """Only cards whose own exact-file QA passed may enter the reusable library."""
+    strict=dict(a)
+    strict.pop('celebrity_advisory_gate',None)
+    return release_ready(strict,j.get('review_context'),j.get('video_qa_policy'))
 
 
 def init(c):
@@ -18,6 +26,11 @@ def init(c):
 
 def summary(c,j):
     assets=[a for a in dd.delivery_files(j) if a['role']=='celebrity']
+    if 'celebrity' in j.get('delivery_pending_roles',[]):
+        return {'required':0,'handed_to_drive':0,'status':'celebrity_pending'}
+    if assets and not all(qa_passed(j,a) for a in assets):
+        # e.g. an explicit fallback release: dated folder only, never the library.
+        return {'required':0,'handed_to_drive':0,'status':'not_eligible_qa_not_passed'}
     handed=0
     tables_ready=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='desktop_slots'").fetchone()
     for a in assets if tables_ready else []:
@@ -102,6 +115,12 @@ def sync_library(store,cfg,expected,dry_run=False):
     for j in store.state()['jobs']:
         assets=[a for a in dd.delivery_files(j) if a['role']=='celebrity']
         if not assets or not desktop.accepted(store,j):continue
+        failed=[a.get('export_profile') for a in assets if not qa_passed(j,a)]
+        if failed:
+            # A fallback-released card keeps its failed QA; it stays out of the library.
+            results[j['id']]={'status':'skipped_qa_not_passed','formats':failed,
+                'reason':'Celebrity card did not pass exact-file QA; only its dated fallback copy may be released.'}
+            continue
         try:
             if not desktop.source_matches(store,j,expected.get(j['id'],{})):
                 results[j['id']]={'status':'source_changed'};continue
@@ -125,6 +144,7 @@ def sync_library(store,cfg,expected,dry_run=False):
                     raise ValueError('Acceptance or feedback changed before celebrity library delivery')
                 current_assets={a['asset_id']:a for a in dd.delivery_files(fresh)}
                 a=current_assets[body['asset_id']]
+                if not qa_passed(fresh,a):raise ValueError('Celebrity card QA no longer passed')
                 if not original_released(store,fresh,a,current_cfg):raise ValueError('Scheduled original no longer current')
                 if library_destination(store,fresh,current_cfg)!=(dest,parent_id):raise ValueError('Library destination changed')
                 if not done:

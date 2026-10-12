@@ -8,9 +8,21 @@ import json
 from pathlib import Path
 import unicodedata
 import scent_categories as sc
+from product_types import product_type
 
 
 def identity(product):
+    if product_type(product) == 'handbag':
+        facts = product.get('identity', {})
+        if not isinstance(facts, dict) or any(not isinstance(facts.get(k), dict) for k in ('brand', 'model', 'variant', 'size', 'material', 'color', 'hardware', 'straps', 'handles')):
+            raise ValueError('Exact structured handbag identity required')
+        return 'handbag|' + '|'.join(' '.join(unicodedata.normalize('NFKC', str(facts[k].get('value', ''))).casefold().split()) for k in ('brand', 'model', 'variant', 'size', 'material', 'color', 'hardware', 'straps', 'handles'))
+    if product_type(product) == 'jewelry':
+        from product_types import JEWELRY_IDENTITY_FIELDS
+        facts = product.get('identity', {})
+        if not isinstance(facts, dict) or any(not isinstance(facts.get(k), dict) for k in JEWELRY_IDENTITY_FIELDS):
+            raise ValueError('Exact structured jewelry identity required')
+        return 'jewelry|' + '|'.join(' '.join(unicodedata.normalize('NFKC', str(facts[k].get('value', ''))).casefold().split()) for k in JEWELRY_IDENTITY_FIELDS)
     # Explicit presentation keys prevent aliases of the same bottle being delivered twice.
     value = product.get('presentation_key') or '|'.join(str(product.get(k, '')) for k in ('brand', 'name', 'subtitle', 'size'))
     return ' '.join(unicodedata.normalize('NFKC', value).casefold().split())
@@ -19,6 +31,8 @@ def identity(product):
 def inventory(catalog, cfg, root=sc.ROOT):
     seen, ids, ready, pending = {}, set(), [], []
     for p in catalog['products']:
+        if product_type(p) in ('handbag', 'jewelry'):
+            continue
         key = identity(p)
         if p['id'] in ids or key in seen:
             raise ValueError('Duplicate exact bottle presentation: ' + p['id'])
@@ -43,6 +57,8 @@ def coverage(catalog, root=sc.ROOT):
         d = json.loads(path.read_text())
         # A scheduled collection reuses catalog bottles; it is not a new perfume.
         assets=d.get('assets', [])
+        if d.get('product_type') in ('handbag', 'jewelry'):
+            continue
         if d.get('collection_reuse', {}).get('kind')=='five-elements' and assets and all(a.get('role','').startswith('collection-') for a in assets):
             continue
         if any(a.get('production_candidate') for a in d.get('assets', [])) and path.stem not in covered:
