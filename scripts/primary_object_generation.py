@@ -21,6 +21,26 @@ def adaptation(d):
     require('scene_reference_revision' not in d,'creative adaptation cannot stack copy-fidelity scene_reference_revision')
     return d['creative_adaptation_revision']
 
+# AGENTS r124 future default: each photograph's chosen light replaces the creative original's; the palette colours the set, never the light.
+LIGHTING='lighting-choice-r1'
+ADAPT_LIT=': inspiration, not copy; use its rich scene/decor/materials; adapt layout/support/light to this product; replace products/branding.'
+ADAPT_R2_LIT=': inspiration, not copy; use its rich scene/decor/materials; adapt layout/support/light; remove all its bags/products/branding; exactly one authentic bottle.'
+LIGHT_LINE='- Light: {}, {}; backdrop/surfaces/props palette: {}; preserve product/ingredient colors.'
+# One compact tail keeps the boxed worst case within 150 words.
+TAIL_LIT='- Photorealistic4:3; attachments connected; never omit/invent; no padding/filler/added text/logos/guide markings.'
+def lighting(d):
+    """Returns (setup, key colour); absent marker keeps historical prompts, request bodies and ids byte-identical."""
+    if 'lighting_choice_revision' not in d:return None
+    require(d['lighting_choice_revision']==LIGHTING,'unsupported lighting_choice_revision')
+    require(bool(adaptation(d)),'lighting choice requires creative adaptation')
+    from image_set_direction import VOCABULARY
+    light=d.get('lighting') if isinstance(d.get('lighting'),dict) else {}
+    setup,sources=light.get('light_setup'),light.get('sources')
+    colour=sources[0].get('colour') if isinstance(sources,list) and sources and isinstance(sources[0],dict) else None
+    require(isinstance(setup,str) and setup in VOCABULARY['light_setup'],'lighting.light_setup must use the typed vocabulary')
+    require(isinstance(colour,str) and colour.isprintable() and colour==colour.strip() and not colour.startswith('-') and bool(colour.rstrip('.')),'lighting.sources[0].colour: one plain phrase for the key source, listed first')
+    return setup.replace('_',' '),colour.rstrip('.')
+
 # AGENTS r121 opt-in: marked boxed perfume studios center the bottle and closed box as one group.
 BOXED='boxed-group-centering-r1'
 BOXED_LINE='- Final guide: natural focal scale; center bottle and box as one group; intact whole bottle, cap, base and label and contact inside its region.'
@@ -45,7 +65,7 @@ def validate_contract(d):
         cfg=validate_jewelry_configuration((d.get('jewelry_identity') or {}).get('jewelry_configuration'))
         if cfg['kind'] in ('necklace','pendant'):
             require(d['prompt_profile']==PROFILES[0] and all(cfg['components'][k]['included'] for k in ('chain','clasp','pendant')),'necklace retains sourced chain/clasp/pendant identity')
-    adaptation(d);boxed_group(d)
+    adaptation(d);boxed_group(d);lighting(d)
     from variant_group import validate as variant_group
     variant_group(d)
     return kind
@@ -119,8 +139,9 @@ def prompt(d,name,inputs,framing):
     packaging=''
     if kind=='perfume':
         packaging=' Show its authentic fully closed matching box.' if d.get('packaging_visible') else ' No packaging.'
-    adapted=adaptation(d);r2=adapted==ADAPTATION_R2 and kind=='perfume'
+    adapted=adaptation(d);r2=adapted==ADAPTATION_R2 and kind=='perfume';lit=lighting(d)
     clause=(ADAPT_R2 if r2 else ADAPT) if adapted else ': keep its rich set, surfaces, layers, props/light; ignore its product size/placement; replace depicted products/branding.'
+    if lit:clause=ADAPT_R2_LIT if r2 else ADAPT_LIT
     lines=['- Final guide: natural focal scale; intact '+primary+' and visible contact inside its region. Secondary scenery may cross crop edges.', '- '+name+': originals '+identity+' alone govern identity/proportions.', '- Creative '+creative+clause+packaging]
     if boxed:lines[0]=BOXED_LINE
     if notes:lines[-1]+=CLUSTERS.format(notes) if d.get('studio_ingredient_style')==STYLE else ' Ingredient props: '+notes+'.'
@@ -131,6 +152,8 @@ def prompt(d,name,inputs,framing):
     lines+=brief_props(d)
     lines+=['- Palette: '+', '.join(d['palette'])+' for set only; preserve product/ingredient colors.','- Genuine context hero.' if d['role']=='hero' else '- Deliberately constructed studio set; no lifestyle context.','- Authentic attachments connected; never omit/invent. Photorealistic4:3; no padding/filler/added text/logos.','- Last image is planning only; never render markings.']
     if r2:lines[-3:]=[HERO_R2 if d['role']=='hero' else lines[-3],*TAIL_R2]
+    # r124: the chosen light shares the palette line, which colours the set only; one compact tail for every category.
+    if lit:lines[-4]=LIGHT_LINE.format(*lit,', '.join(d['palette']));lines[-2:]=[TAIL_LIT]
     from image_request import append_source_constraints
     append_source_constraints(lines,d)
     result='\n'.join(lines)+'\n';require(len(result.split())<=150,'prompt exceeds150words; shorten metadata, never truncate')

@@ -834,6 +834,8 @@ def build_request(contract_path, root=ROOT, product_name=None, check_week=True):
         raise ValueError('source_brief_props compiles only through primary-object generation')
     if 'boxed_group_centering_revision' in d and 'framing_policy_revision' not in d:
         raise ValueError('boxed_group_centering_revision compiles only through primary-object generation')
+    if 'lighting_choice_revision' in d and 'framing_policy_revision' not in d:
+        raise ValueError('lighting_choice_revision compiles only through primary-object generation')
     from variant_group import check_sources as check_variant_group
     check_variant_group(d, contract_path, root)
     inputs = [{'index': i + 1, 'path': rel((contract_path.parent / r['path']).resolve(), root), 'sha256': r['sha256'],
