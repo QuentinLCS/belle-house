@@ -1,0 +1,10 @@
+{
+  "plain": {
+    "text_sha256": "691ab50f911fe9c796906665becaea5c095d4ca80fd87e3ceb962fd3006a6ca8",
+    "payload_sha256": "d0b0fa47ae7dd272bc84e39e5e74ee3f5e6a98b9ab9f88337103f6121762724c"
+  },
+  "direct_without_checklist": {
+    "text_sha256": "57989b80efb9a27cc21a532358b5a883769b9743c9f5d395bd8e09be85a63716",
+    "payload_sha256": "7f88db653aa9d41bdc192c91bb5ab29e94fd146798871ae9cc05721ed464bb60"
+  }
+}

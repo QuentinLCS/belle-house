@@ -37,31 +37,33 @@ def fit_receipt(root, asset):
     return None
 
 def assess(source, portrait, review, profiles, require_crop_binding=False):
-    source=Path(source);issues=[];crops={}
-    if not source.is_file():return {'status':'blocked','issues':['Original portrait is missing.']}
+    # `reasons` are structured codes for callers; `issues` stay human-readable.
+    source=Path(source);issues=[];crops={};reasons=[]
+    if not source.is_file():return {'status':'blocked','issues':['Original portrait is missing.'],'reasons':['missing_source']}
     digest=sha(source)
     with Image.open(source) as im:size=list(ImageOps.exif_transpose(im).size)
     selected=portrait.get('profiles',[n for n,p in profiles.items() if not p.get('optional')])
     if not selected or any(n not in profiles for n in selected):
-        return {'status':'blocked','issues':['Invalid portrait export profiles.']}
+        return {'status':'blocked','issues':['Invalid portrait export profiles.'],'reasons':['invalid_profiles']}
     for name in selected:
         profile=profiles[name]
         try:
             target=profile_target(portrait,name,profiles)
             g=geometry(size,target,portrait.get('protected_box',[0,0,1,1]),portrait.get('focal_point',[.5,.5]),'crop')
             crops[name]=g
-            if g['upscaled']:issues.append(f'{name}: native crop {g["native_content_size"]} cannot fill {profile["size"]} without enlargement.')
-        except ValueError as exc:issues.append(f'{name}: {exc}')
+            # Report the requested (possibly reduced) target, not the default canvas.
+            if g['upscaled']:issues.append(f'{name}: native crop {g["native_content_size"]} cannot fill {target} without enlargement.');reasons.append('crop_too_small')
+        except ValueError as exc:issues.append(f'{name}: {exc}');reasons.append('invalid_profiles')
     review=review or {}
     current=crops_digest(crops) if len(crops)==len(selected) else None
     if review.get('crops_digest') and review['crops_digest']!=current:
-        issues.append('Crops changed since inspection (focal point, bounds, size or profiles); inspect the new crops.')
+        issues.append('Crops changed since inspection (focal point, bounds, size or profiles); inspect the new crops.');reasons.append('crops_changed')
     elif require_crop_binding and not review.get('crops_digest'):
-        issues.append('Record crops_digest of the inspected crops (from this check) in the portrait review.')
-    if review.get('source_sha256')!=digest:issues.append('Visual inspection must bind this exact original file.')
+        issues.append('Record crops_digest of the inspected crops (from this check) in the portrait review.');reasons.append('inspection_pending')
+    if review.get('source_sha256')!=digest:issues.append('Visual inspection must bind this exact original file.');reasons.append('inspection_pending')
     if review.get('status')!='passed' or not review.get('checked_at') or not review.get('notes') or not all(review.get(k) is True for k in CHECKS):
-        issues.append('Inspect face detail, compression, blur, authenticity of native detail and every intended crop before use.')
-    return {'status':'passed' if not issues else 'blocked','source_sha256':digest,'native_size':size,'crops':crops,'crops_digest':current,'issues':issues,'visual_review':review}
+        issues.append('Inspect face detail, compression, blur, authenticity of native detail and every intended crop before use.');reasons.append('inspection_pending')
+    return {'status':'passed' if not issues else 'blocked','source_sha256':digest,'native_size':size,'crops':crops,'crops_digest':current,'issues':issues,'reasons':sorted(set(reasons)),'visual_review':review}
 
 
 FIT_FIELDS=('palette','wardrobe_expression','setting','lighting','perfume_mood')

@@ -48,7 +48,8 @@
         "detail",
         "studio",
         "notes",
-        "extra"
+        "extra",
+        "studio_alt"
       ],
       "purpose": "Wide top tile in the supplied Facebook collage; bottom tiles use square. Facebook layout is not guaranteed."
     },
@@ -63,7 +64,8 @@
         "hero",
         "detail",
         "notes",
-        "extra"
+        "extra",
+        "studio_alt"
       ],
       "purpose": "Large left tile of the supplied four-photo collage; use square for the three right tiles. Facebook presentation may vary."
     }

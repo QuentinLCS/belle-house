@@ -1,6 +1,7 @@
 {
-  "revision": "2026-09-29-r7",
-  "note": "Person/perfume/brand/logo on left; bottle on right in every format. Align visible alpha bottom of bottle with visible alpha bottom of logo, not transparent image bounds. Choose dark gradient/white ink or light gradient/black ink for the actual portrait; inspect every crop. Defaults are not approval. Mandatory before composition: native-resolution portrait/crop checks plus hash-bound visual inspection in portrait_quality; see docs/celebrity-cards.md. Authentic perfume-brand mark is left-aligned to the person/perfume text column in every format. New compositions also require source-hash and assessment-revision-bound portrait_fit with palette, wardrobe_expression, setting, lighting and perfume_mood rationales.",
+  "revision": "2026-10-03-r8",
+  "celebrity_layout_version": "photographic-blur-r1",
+  "note": "Person/perfume/brand/logo on left; bottle on right in every format. Preserve positions and visible-alpha bottom alignment. Readability support uses progressive photographic blur of the exact authentic cropped portrait, with a protected crisp face and no tint or relighting. Choose one monochrome ink for the portrait; independent visual readability review remains necessary. Native source/crop quality and portrait_fit gates remain mandatory. Historical gradient reproduction requires explicit legacy-gradient-r1.",
   "layouts": {
     "feed": {
       "bottle": [
@@ -164,6 +165,6 @@
     "end": 0.88,
     "max_alpha": 255,
     "power": 1.25,
-    "reason": "Explicit user preference for this dark editorial portrait; solid black reached smoothly in lower area."
+    "reason": "Photographic blur preserves original portrait palette behind unchanged sharp branding; no tint or relighting."
   }
 }

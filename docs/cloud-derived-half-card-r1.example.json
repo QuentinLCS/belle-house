@@ -1,0 +1,57 @@
+{
+  "revision": "cloud-derived-half-card-r1",
+  "job": "2026-10-12-evening",
+  "photo_role": "extra",
+  "card_design": "square-blur-r1",
+  "source": {
+    "path": "/Users/quentin/.codex/task-evidence/belle-half-card-centering-20261010/replacement-sources/01/square.png",
+    "sha256": "b4777d67a6d6a04d1a86490b7f4c92f150b1a81fea37299cccf168bd58928d1f",
+    "bytes": 3050543,
+    "dimensions": [
+      1440,
+      1440
+    ],
+    "transfer_id": "c1949ab87f344923da106c9ddcba88cc412318c60c411b695a7f35c33f984dde",
+    "slot": "extra:square",
+    "remote_id": "1wyh0WqX9BEPlOG3iK1bWnV5O7ane-sNB",
+    "parent_id": "1Eb7sKJwsJFFP5aEyrFJ7o_MTs507V9yT",
+    "receipt_digest": "279b149d660ab762a7348d2cd8bce2b5f7963743b1c9aad07b7ae82201ec6f5f",
+    "cloud_readback": {
+      "id": "1wyh0WqX9BEPlOG3iK1bWnV5O7ane-sNB",
+      "sha256": "b4777d67a6d6a04d1a86490b7f4c92f150b1a81fea37299cccf168bd58928d1f",
+      "bytes": 3050543
+    }
+  },
+  "target": {
+    "slot": "notes:square:with-extra",
+    "transfer_id": "2e5dd128157f348f1f660ef696d7a3876dbc55fa10532dce61c0fb021a81fcfa",
+    "remote_id": "1oeubZGc6_3syzmixL1cWSl4NVkSRGv38",
+    "parent_id": "1Eb7sKJwsJFFP5aEyrFJ7o_MTs507V9yT",
+    "sha256": "eed811a5680ac2bed771c1e8745ad6f6c7f88ce4ad32a19398e1ec550f9ed56a",
+    "bytes": 2070440,
+    "destination_name": "06-scent-list-with-extra - Square - 1x1.png",
+    "receipt_digest": "a79636821041f603d325203bda11d097418ef84e12e2d99a6ae93b43ff41ac1e"
+  },
+  "original_lineage": {
+    "evidence": {
+      "path": "data/state/cleanup-retained-receipts/scent-season-replacements-20261010/attempt-tombstones.json",
+      "sha256": "92fb45ac13c483da2f22017c587383d456f9d92f440ebf33f1b0386e0b406857"
+    },
+    "collection": "attempts",
+    "request_id": "img-2026-10-12-evening-extra-5e58e1b55cf0"
+  },
+  "inherited_defects": {
+    "source": [
+      "No independent visual QA or primary bounds measurement is claimed; genuine centered crops exported under first-try policy.",
+      "Creator self-check only, not independent QA: [\"Whole front-facing black cylindrical bottle, exposed silver atomizer, cord neck wrap and clear base are visible.\", \"Substantial brown pimento-like berry clusters, black currant-like clusters and dense fir-like branches appear in an emerald/charcoal set with warm gold lighting.\", \"Generated scene adds prominent bark/log material and appears forest-like; original creative butterfly/leaf construction is not retained literally. These are known creator observations, not independent QA.\", \"Bottle occupies more height than guide advisory footprint; no derivative fit or independent quality pass is claimed.\"]",
+      "No available primary measurement; genuine centered crop unreviewed."
+    ],
+    "target": [
+      "No independent visual QA or primary bounds measurement is claimed; genuine centered crops exported under first-try policy.",
+      "Creator self-check only, not independent QA: [\"Whole front-facing black cylindrical bottle, exposed silver atomizer, cord neck wrap and clear base are visible.\", \"Substantial brown pimento-like berry clusters, black currant-like clusters and dense fir-like branches appear in an emerald/charcoal set with warm gold lighting.\", \"Generated scene adds prominent bark/log material and appears forest-like; original creative butterfly/leaf construction is not retained literally. These are known creator observations, not independent QA.\", \"Bottle occupies more height than guide advisory footprint; no derivative fit or independent quality pass is claimed.\"]",
+      "No available primary measurement; genuine centered crop unreviewed.",
+      "Ingredient reflection overflows square"
+    ]
+  },
+  "quality_pass_claimed": false
+}

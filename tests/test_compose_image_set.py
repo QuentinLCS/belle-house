@@ -9,6 +9,31 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import compose_image_set as compose
 
 class CardLayoutTests(unittest.TestCase):
+    def test_sixteen_notes_preserve_tiers_copy_and_story_safe_area(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            Image.new('RGB',(1448,1086),'#e9b391').save(root/'scene.png')
+            Image.new('RGBA',(100,80),'white').save(root/'logo.png')
+            Image.new('RGBA',(120,100),'green').save(root/'icon.png')
+            layers=[{'label':tier,'notes':[{'id':tier+str(i),'label':'Aroma',
+                'english':'Aroma','png':str(root/'icon.png')} for i in range(count)]}
+                for tier,count in [('TOP',3),('HEART',5),('BASE',8)]]
+            ids=[n['id'] for layer in layers for n in layer['notes']]
+            cue={'text':'Soft floral','source_url':'https://example.test/notes',
+                 'basis':'general_note','checked_on':'2026-10-01'}
+            descriptions={'summary':cue,'notes':{i:cue for i in ids}}
+            with patch.object(compose,'ROOT',root):
+                for name,profile in compose.ALL_PROFILES.items():
+                    result=compose.scent_card(root/'scene.png',root/'logo.png',layers,
+                        profile['size'],root/(name+'.png'),'TEST','Dior',
+                        subject_box=[.36,.2,.64,.72],descriptions=descriptions)
+                    self.assertEqual(result['note_count'],16)
+                    self.assertEqual([n['id'] for n in result['notes']],ids)
+                    self.assertTrue(all(n['description']==cue['text'] for n in result['notes']))
+                    if name=='square':self.assertEqual(result['spacing']['row_height'],112)
+                    if name=='story':
+                        self.assertLessEqual(max(b[3] for n in result['notes'] for b in n['text_bounds']),profile['size'][1]*.8)
+
     def test_four_sections_keep_additional_notes_separate_in_all_formats(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
@@ -68,6 +93,7 @@ class CardLayoutTests(unittest.TestCase):
                 'person':[.06,.62,.6,.05],'perfume':[.06,.7,.6,.03],'brand':[.06,.76,.6,.02]}
             for mode,ink in [('light','#000000'),('dark','#FFFFFF')]:
                 spec={'person':'Person','perfume':'Perfume','brand':'Dior','layouts':{'square':layout},
+                    'celebrity_layout_version':'legacy-gradient-r1',
                     'contrast':{'mode':mode,'start':.3,'end':.9,'max_alpha':255,'power':1.25}}
                 target=root/(mode+'.png')
                 result=compose.celebrity_overlay(spec,'square',root/'bottle.png',root/'logo.png',target)
@@ -110,8 +136,16 @@ class CardLayoutTests(unittest.TestCase):
             manifest=json.loads((output/'photos/manifest.json').read_text())
             layouts=json.loads((output/'celebrity-layouts.json').read_text())['layouts']
             for layout in layouts:
+                self.assertEqual(layout['celebrity_layout_version'],'photographic-blur-r1')
+                self.assertEqual(layout['photographic_blur']['source_sha256'],compose.sha(root/'portrait.jpg'))
+                self.assertFalse(layout['photographic_blur']['tint_added'])
+                if layout['profile']=='square':
+                    # The 3072px square crop resized to 1440 has face extents
+                    # x=.48/.82 of 1440, y=.18/.50 of 4080 scaled by 1440/3072.
+                    self.assertEqual(layout['photographic_blur']['protected_bounds'],[691,344,1181,956])
                 self.assertEqual(layout['bounds']['bottle'][3],layout['bounds']['logo'][3])
-                self.assertEqual(layout['bounds']['brand'][0],round(.06*layout['size'][0]))
+                self.assertGreaterEqual(layout['bounds']['brand'][0],layout['content_safe_bounds'][0])
+                self.assertGreaterEqual(layout['bounds']['brand'][0],min(layout['size'])*.065)
                 self.assertLess(layout['bounds']['brand'][3],layout['bounds']['perfume'][1])
             self.assertEqual({e['profile'] for e in manifest['exports']},set(compose.PROFILES))
             for entry in manifest['exports']:
@@ -120,6 +154,48 @@ class CardLayoutTests(unittest.TestCase):
                 self.assertFalse(entry['approved_for_delivery'])
                 self.assertTrue(entry['overlay']['sha256'])
             with self.assertRaises(ValueError):compose.compose(path)
+
+    def test_celebrity_blur_preserves_palette_face_and_sharp_upper_photo(self):
+        from PIL import ImageChops
+        frame=Image.new('RGBA',(200,200),(45,105,165,255))
+        support,mask=compose.celebrity_blur_support(frame,60,160,255,1,[80,45,120,100],8)
+        result=Image.alpha_composite(frame,support)
+        self.assertIsNone(ImageChops.difference(frame,result).getbbox())  # No tint or relighting.
+        draw=ImageDraw.Draw(frame)
+        for x in range(0,200,4):draw.rectangle((x,0,x+1,199),fill=(215,175,65,255))
+        support,mask=compose.celebrity_blur_support(frame,60,160,255,1,[80,45,120,100],8)
+        result=Image.alpha_composite(frame,support)
+        self.assertEqual(mask.getpixel((20,40)),0)
+        self.assertEqual(mask.getpixel((100,85)),0)
+        self.assertEqual(result.crop((80,45,121,101)).tobytes(),frame.crop((80,45,121,101)).tobytes())
+        self.assertNotEqual(result.getpixel((20,180)),frame.getpixel((20,180)))
+        with self.assertRaisesRegex(ValueError,'no visible area'):
+            compose.celebrity_blur_support(frame,60,160,255,1,[0,0,200,200],8)
+        with self.assertRaisesRegex(ValueError,'outside the cropped frame'):
+            compose.celebrity_blur_support(frame,60,160,255,1,[210,0,230,100],8)
+
+    def test_celebrity_blur_keeps_content_geometry_and_requires_crop(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            Image.new('RGBA',(60,180),(150,100,30,255)).save(root/'bottle.png')
+            Image.new('RGBA',(120,40),(255,255,255,255)).save(root/'logo.png')
+            layout={'bottle':[.8,.3,.12,.4],'logo':[.06,.87,.15],
+                    'person':[.06,.62,.6,.05],'perfume':[.06,.7,.6,.03],'brand':[.06,.76,.6,.02]}
+            spec={'person':'Person','perfume':'Perfume','brand':'Dior','layouts':{'square':layout}}
+            with self.assertRaisesRegex(ValueError,'exact inspected portrait crop'):
+                compose.celebrity_overlay(spec,'square',root/'bottle.png',root/'logo.png',root/'missing.png')
+            target=tuple(compose.profile_target({},'square',compose.PROFILES))
+            frame={'image':Image.new('RGBA',target,(70,120,160,255)),'source_sha256':'a'*64,
+                   'geometry':{'crop_box_pixels':[0,0,*target]},'protected_bounds':[500,100,750,550]}
+            blur=compose.celebrity_overlay(spec,'square',root/'bottle.png',root/'logo.png',root/'blur.png',frame)
+            old=compose.celebrity_overlay({**spec,'celebrity_layout_version':'legacy-gradient-r1'},'square',root/'bottle.png',root/'logo.png',root/'old.png')
+            self.assertEqual(blur['bounds'],old['bounds'])
+            self.assertEqual(blur['content_scale'],old['content_scale'])
+            self.assertEqual(blur['photographic_blur']['source_sha256'],'a'*64)
+            with self.assertRaisesRegex(ValueError,'Unknown celebrity_layout_version'):
+                compose.celebrity_overlay({**spec,'celebrity_layout_version':'unknown'},'square',root/'bottle.png',root/'logo.png',root/'unknown.png',frame)
+            with self.assertRaisesRegex(ValueError,'blur radius'):
+                compose.celebrity_overlay({**spec,'contrast':{'blur_radius_ratio':1}},'square',root/'bottle.png',root/'logo.png',root/'radius.png',frame)
 
     def test_off_white_logo_paper_is_fully_transparent_and_ink_is_monochrome(self):
         with tempfile.TemporaryDirectory() as folder:

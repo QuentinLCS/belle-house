@@ -1,0 +1,30 @@
+{
+  "variant_group": {
+    "revision": "variant-group-r1",
+    "availability": {
+      "basis": "brand_verified when the Drive root stock source has no variant data (show ALL verified brand-authentic exact-model variants from brand or trusted sources, never claim stock) | stock when the Drive root stock Google Doc lists available variants; never infer stock from prices",
+      "source": {
+        "path": "REQUIRED: root-relative pinned snapshot of the brand or trusted-source exact-model variant listing (brand_verified) or of the stock Google Doc export (stock)",
+        "sha256": "REQUIRED",
+        "origin": "REQUIRED: https://... or drive:<file id>",
+        "observation": "REQUIRED (20+ chars): the variants this source lists"
+      },
+      "stock_check": {
+        "path": "brand_verified ONLY: root-relative pinned copy of the inspected stock source, e.g. Combined_Price_List.xlsm",
+        "sha256": "REQUIRED",
+        "origin": "drive:1rYAwQU7TKWL3k0GG0iYAqxa1GYrP6ND0",
+        "observation": "REQUIRED (20+ chars): why it holds no stock variant data, e.g. categories/prices only"
+      }
+    },
+    "grouped_roles": [
+      "ONE or TWO of hero, studio, extra, studio_alt, studio_fifth in that order; identical on all five contracts of the set"
+    ],
+    "variants": [
+      {
+        "id": "REQUIRED: short unique id (prompts carry only image indexes, never names)",
+        "identity": "REQUIRED: complete handbag_identity or jewelry_identity object of this exact variant (scripts/product_types.py), bound to its own authentic originals"
+      }
+    ],
+    "focus": "REQUIRED: id of the variant equal to this contract's handbag_identity/jewelry_identity; non-grouped roles send and show only it"
+  }
+}

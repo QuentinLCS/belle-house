@@ -1,0 +1,16 @@
+# Authentic complete-group guide pilot
+
+This opt-in pilot has not established reliable generated scale control and is not a bulk default. Actual generated identity, contact and every required format decide acceptance; requested percentages alone are advisory.
+
+Use `framing-direct-reference-r8-authentic-complete-group` with `full-product-framing-r7-authentic-complete-group` and `physical-support-pose-viewpoint-r2-scale`. Historical single-bottle r7 remains unchanged. Handbags require a complete opaque authentic original containing the body and all attached handles/straps. Perfume fourth photographs require bottle and authenticated fully closed matching box already together in one original. Separate originals cannot be assembled into the planning group.
+
+`framing_layout_source` retains the existing exact five-field original/crop descriptor. `framing_complete_group` is `{kind, review}`, where kind is `complete_handbag` or `bottle_closed_box` and review is a contract-relative path/hash. The reviewed report uses `authentic-complete-group-review-r1`, outcome pass, native_inspected/whole_group_visible/original_margin_visible true, exact source_sha256 and crop_box_pixels, and an observation of at least40characters. Required included_parts are body/all_attached_handles_and_straps/contact for bags or bottle/closed_matching_box/contact for perfume.
+
+The crop must retain genuine original margin; the light-neutral perimeter screen cannot establish semantic completeness. The independent review supplies that observation. The source must match the first full authentic model input. Closed-box sources must also match an existing validated closed-packaging review reference. All original authentic inputs remain full and direct, followed by the fresh original Drive creative image and final guide.
+
+Render with `image_crop_guide.render(..., revision=COMPLETE_GROUP_REVISION, target_footprint=target, layout_source=source, complete_group=group)`. Obtain canonical source/group with `complete_group_layout.contract_source(contract, contract_path, ROOT)`. The contained thumbnail is planning only; no finished export resizes a product or invents pixels. Metadata pins source crop and thumbnail RGB hashes, deterministic placement and aspect handling. All seven ordinary helpers check the planning footprint; perfume cards additionally use genuine `contained-square-r1` with unchanged layouts. Independent actual-source and actual-output QA remain required.
+
+
+## Primary-object framing (r112)
+
+New ordinary stills require `framing_policy_revision: primary-object-framing-r1` and the matching new guide. Protect the complete primary object/local contact; record original full-group bounds separately. Rich direct-reference decor and authentic secondary packaging may crop or fall beneath a derivative overlay; all factual card information stays complete. Minor attached bag/necklace tails require an exact independently reviewed crop/edge-loss permission; a bracelet’s defining chain remains primary. Existing requests/reports stay unchanged; affected output previews use the single existing upfront session. See [the executable policy](primary-object-framing.md) for typed source reports, fixed card layouts and replay controls.

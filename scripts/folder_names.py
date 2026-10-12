@@ -17,9 +17,23 @@ def perfume_folder_name(job, product_name):
 
 def resolve_route(routes, job, cfg):
     route=routes.get(job['id'])
-    if cfg.get('folder_policy',{}).get('per_perfume'):
+    if job.get('product_type') in ('handbag', 'jewelry'):
+        return route if route and route.get('level') == 'product' and route.get('product_type') == job['product_type'] else None
+    if job.get('parent_job_id') or cfg.get('folder_policy',{}).get('per_perfume'):
         return route if route and route.get('level')=='perfume' else None
     return route or routes.get(job['date'])
+
+def product_folder_name(job, product_name):
+    """Category leaf display only; canonical identity remains unchanged."""
+    if job.get('product_type') not in ('handbag','jewelry'):
+        return perfume_folder_name(job, product_name)
+    name=' '.join(str(product_name or '').split())
+    if not name or '\x00' in name:raise ValueError('Resolved product name required')
+    name=' '.join(name.replace('/', ' - ').replace('\\', ' - ').split())
+    if job.get('slot')=='extra-reel':
+        day=date.fromisoformat(job['date'])
+        return f'04 - Extra Reel - {name} - {day:%d-%m-%Y}'
+    return perfume_folder_name(job,name)
 
 def folder_names(day):
     monday = day - timedelta(days=day.weekday())

@@ -19,3 +19,9 @@ references/media/
 tmp/
 data/snapshots/
 references/lighting-*/
+# Plans, lock files, task notes, handoffs and per-round reference evidence are local runtime state.
+data/plans/
+memory/*.lock
+memory/current-tasks.md
+/RESUME-HANDOFF-*.md
+references/*/

@@ -89,6 +89,7 @@ class LibraryTests(unittest.TestCase):
         cfg={'desktop_delivery':{'celebrity_library':{'enabled':True}}}
         with patch.object(library.dd,'delivery_files',return_value=[{'role':'celebrity'}]), \
              patch.object(desktop,'accepted',return_value=True), \
+             patch.object(library,'qa_passed',return_value=True), \
              patch.object(desktop,'source_matches',return_value=True), \
              patch.object(library,'original_released',return_value=False), \
              patch.object(library,'library_destination') as make:
@@ -96,6 +97,22 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(r['j']['status'],'waiting_for_scheduled_delivery');make.assert_not_called()
             with patch.object(desktop,'accepted',return_value=False):
                 self.assertEqual(library.sync_library(self.store,cfg,{}),{});make.assert_not_called()
+
+    def test_failed_qa_fallback_card_never_enters_library(self):
+        j={'id':'j','date':'2026-10-07','review_context':'ctx'};self.store.state=lambda:{'jobs':[j]}
+        cfg={'desktop_delivery':{'celebrity_library':{'enabled':True}}}
+        failed={'role':'celebrity','export_profile':'square','file':{'sha256':'h'},
+                'qa':{'status':'failed','sha256':'h','context':'ctx','known_defects':['name overlaps face']}}
+        with patch.object(library.dd,'delivery_files',return_value=[failed]), \
+             patch.object(desktop,'accepted',return_value=True), \
+             patch.object(library,'original_released') as released, \
+             patch.object(library,'library_destination') as make:
+            r=library.sync_library(self.store,cfg,{})
+            self.assertEqual(r['j']['status'],'skipped_qa_not_passed');self.assertEqual(r['j']['formats'],['square'])
+            released.assert_not_called();make.assert_not_called()
+            self.assertEqual(library.summary(None,j)['status'],'not_eligible_qa_not_passed')
+            failed['qa']={'status':'passed','sha256':'h','context':'ctx'}
+            self.assertTrue(library.qa_passed(j,failed))
 
     def test_flat_library_has_one_folder_and_self_identifying_files(self):
         j={'date':'2026-09-28','slot':'morning','celebrity':{'claim_verified':True,'person':'Pierre Niney'},'evidence':{'product_name':'Dior Bois d’Argent'}}

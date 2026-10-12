@@ -1,0 +1,35 @@
+{
+  "_comment": "Root packaging of existing reviewed card bytes (no rerender). Root copies bytes into outputs/ if needed, pins the descriptor, then enrolls this first-try manifest at data/state/first-try-delivery-pending.json for the locked desktop worker. Angle-bracket values are filled by root from the actual files.",
+  "revision": "first-try-delivery-manifest-r1",
+  "authorization": {
+    "path": "docs/first-try-delivery-authorization.json",
+    "sha256": "baae0b35bddc57bb3b8f65f02db9757c72a6d6f0658929a0b9fbc1c17c10eb57"
+  },
+  "exports": [
+    {
+      "job": "2026-10-12-evening",
+      "asset_id": "2026-10-12-evening-extra-actual-62c448ea-r1-notes-square-blur-r1",
+      "slot": "notes:square:with-extra",
+      "role": "notes",
+      "export_profile": "square",
+      "scent_card_design": "square-blur-r1",
+      "photo_variant": "extra",
+      "source_photo_role": "extra",
+      "path": "outputs/half-card-replacements-20261010/batch-a/01/native-1440.png",
+      "sha256": "41d66c1f8fead2fbbd4614c09054f9eacd0311035e810c76069f2dd49f947ac1",
+      "bytes": 2373972,
+      "source": {
+        "path": "/Users/quentin/.codex/task-evidence/belle-half-card-centering-20261010/replacement-sources/01/square.png",
+        "sha256": "b4777d67a6d6a04d1a86490b7f4c92f150b1a81fea37299cccf168bd58928d1f"
+      },
+      "cloud_derived_half_card": {
+        "path": "<repo-relative or task-evidence path of the descriptor JSON>",
+        "sha256": "<sha256 of descriptor bytes>"
+      },
+      "known_defects": [
+        "<every resolve() inherited_defects string, plus the card report known_defects>"
+      ],
+      "quality_pass_claimed": false
+    }
+  ]
+}

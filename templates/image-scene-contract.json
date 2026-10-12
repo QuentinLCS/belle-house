@@ -1,0 +1,217 @@
+{
+  "revision": "scene-contract-r5",
+  "instructions": "One file per photograph (hero, studio, extra, studio_alt, studio_fifth), saved under outputs/<job>/scene-contracts/. Replace every REQUIRED value with an inspected, specific decision. Paths are relative to this file. Validate and compile with `scripts/image_request.py prepare <this file>`; never hand-write the prompt. Typed values must come from the vocabularies in scripts/image_set_direction.py (VOCABULARY). Declarations are plans: observed QA of the actual master decides. All five share one palette. Only hero is context; all others are studio. Every studio photograph must differ from every other studio photograph by at least two substantial composition axes; palette changes alone do not count. Executed prompt is a checklist of at most 150 words. Send the selected original Drive image directly as creative_style_only, identity_authority false and model_input true. Do not describe it in the prompt; keep essential constraints only. Palette entries should be colors only, not additional props, scenery or materials that compete with the creative reference. Next-run sets only, posting dates October 12 onward; preserve this week. Number photographs 01-05 without 03b. packaging_visible must be false for the fifth; for other roles declare the actual scene. Perfume fourth keeps authenticated closed box or researched fallback. Bags and jewellery require no box and no scent cards. New preparations require primary-object-framing-r1 with full-product-framing-r8-primary-object guide; use r5 for ordinary categories and sourced r4 for necklace/pendant. Keep rich reference props; ignore its product size/placement. Main object/contact stay intact; secondary decoration and packaging may cross derivative crop boundaries; minor attached tail loss requires exact independent output assessment. Jewellery sets include a natural worn view of the exact item: prefer context hero, else one studio; use a suitable inspected creative original and concise physical wearing limits in existing source_constraints; preserve five photos, palette and variants; report exact-sheet conflicts (AGENTS r122). Do not apply this template to bound historical requests.",
+  "role": "REQUIRED: hero | studio | extra | studio_alt | studio_fifth",
+  "job": "REQUIRED: job id",
+  "product": "REQUIRED: exact product name and variant",
+  "posting_date": "REQUIRED: YYYY-MM-DD",
+  "feedback_revision": "REQUIRED: current memory/feedback-rules.json revision",
+  "generation_contract_revision": "REQUIRED",
+  "palette": [
+    "REQUIRED: dominant hue",
+    "neutral",
+    "accent"
+  ],
+  "scene": {
+    "setting_kind": "studio | location (optional; studio and extra are always studio by design, feedback r46; the hero is usually a location, a constructed set is allowed)",
+    "situation": "REQUIRED: hero: one physical place or situation a viewer recognises at thumbnail size; studio/extra: the concrete studio set construction (surfaces, planes, materials, props). One or two plain sentences",
+    "action": "REQUIRED: what physically holds the bottle and how (the support and contact), not adjectives",
+    "anchors": [
+      "REQUIRED: 1-3 real-scale objects that name the place (hero) or the set elements (studio/extra)"
+    ]
+  },
+  "composition": {
+    "setting_family": "REQUIRED: short slug for the physical situation or studio set construction, e.g. night-train-berth, folded-card-cutout; never a bare class such as studio or flat-lay",
+    "support": "REQUIRED: standing_on_surface | lying_on_surface | propped_or_inclined | cradled_in_material | suspended | held_by_hand | partially_immersed | submerged | embedded_in_material",
+    "pose": "REQUIRED: upright | inclined | lying_label_up | lying_on_side | rotated_in_plane",
+    "viewpoint": "REQUIRED: eye_level | low_angle | high_oblique | overhead | close_frontal",
+    "subject_scale": "REQUIRED: small_environmental | medium | close_detail"
+  },
+  "set_variety": {
+    "hero": {
+      "setting_family": "REQUIRED",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    },
+    "studio": {
+      "setting_family": "REQUIRED",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    },
+    "extra": {
+      "setting_family": "REQUIRED",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    },
+    "studio_alt": {
+      "setting_family": "REQUIRED",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    },
+    "studio_fifth": {
+      "setting_family": "REQUIRED: a distinct fifth studio construction",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    }
+  },
+  "lighting": {
+    "light_setup": "REQUIRED: broad_soft | window_daylight | open_shade_overcast | hard_directional_sun | hard_raking | projected_pattern | overhead_pool | backlight_rim | low_key_selective | practical_mixed | coloured_source | water_caustic | silhouette | high_key",
+    "dominant_effect": "REQUIRED: the ONE light effect that shapes this photograph, with its source and direction",
+    "visible_consequences": [
+      "REQUIRED: something a viewer will see, e.g. long shadow falling camera-left",
+      "REQUIRED: a second observable consequence (2-4 total)"
+    ],
+    "fill_limit": "REQUIRED: how much fill is allowed so the effect is not washed out, e.g. shadow side two stops below key",
+    "atmosphere": "clear air",
+    "airborne_beams": false,
+    "sources": [
+      {
+        "position": "REQUIRED",
+        "visibility": "REQUIRED: in frame | off frame | hidden behind scenery",
+        "colour": "REQUIRED",
+        "dominance": "REQUIRED"
+      }
+    ]
+  },
+  "space": {
+    "foreground": "REQUIRED: what is nearest the camera and how sharp",
+    "midground": "REQUIRED: bottle, its support and contact",
+    "background": "REQUIRED: what is behind, how far, how simple (a clean controlled studio backdrop is valid for studio roles)",
+    "scale_anchors": [
+      "REQUIRED: an object of known size near the bottle"
+    ],
+    "irregularity": "REQUIRED: hero: the natural wear, unevenness or asymmetry that makes it a real place; studio/extra: the real surface character of the set (paper grain, stone pores, cloth weave, a soft fold); a clean controlled set is valid",
+    "focus_falloff": "REQUIRED: how the background softens (optical, not painted)"
+  },
+  "materials": {
+    "transmitting_regions": "REQUIRED: clear/tinted regions from the material assessment, or none",
+    "through_glass": "REQUIRED unless none: what of THIS scene shows through those regions and how distorted/tinted",
+    "opaque_regions": "REQUIRED: cap, coatings, printed lettering that stay opaque",
+    "packshot_lighting_excluded": true
+  },
+  "crop_plan": {
+    "master": "4:3 landscape",
+    "subject": "whole bottle inside the crop-guide intersection, horizontally centred within 1%"
+  },
+  "avoid": [
+    "REQUIRED: specific failure seen in this week's masters, not a generic list"
+  ],
+  "product_inputs": [
+    {
+      "path": "REQUIRED",
+      "sha256": "REQUIRED",
+      "model_input": true,
+      "use": "identity_material_only"
+    }
+  ],
+  "research_references": [
+    {
+      "path": "REQUIRED",
+      "sha256": "REQUIRED",
+      "review_status": "visually_reviewed",
+      "permitted_use": "Creative direction as an image input; not product identity or permission to republish the original",
+      "lesson": "REQUIRED: what THIS reference shows that THIS scene will use; never reuse another set's lesson text",
+      "model_input": true,
+      "use": "creative_style_only",
+      "identity_authority": false,
+      "drive_file_id": "REQUIRED: selected original ID from current inventory",
+      "drive_modified_time": "REQUIRED",
+      "reviewed_at": "REQUIRED",
+      "observation": "REQUIRED: actual visual observation retained as provenance",
+      "selection_reason": "REQUIRED: why selected for this generation",
+      "application": "Direct original creative image input; no written visual description in prompt."
+    }
+  ],
+  "crop_guide": [
+    {
+      "path": "REQUIRED: authoritative guide.png",
+      "sha256": "REQUIRED",
+      "metadata": {
+        "path": "REQUIRED: adjacent guide.json",
+        "sha256": "REQUIRED"
+      }
+    }
+  ],
+  "week_comparison": {
+    "iso_week": "REQUIRED: e.g. 2026-W41",
+    "compared": [
+      {
+        "master_sha256": "REQUIRED: every current master of the ISO week in the context ledger (other jobs)"
+      }
+    ],
+    "repetition_reasons": [
+      {
+        "target": "master sha256, or set:<job> for a repeated role-by-role pose sequence",
+        "basis": "user_request | brand_campaign_evidence | product_geometry_constraint | intentional_series | studio_construction_variation (studio/extra only) | distinct_photographic_execution (any role)",
+        "reason": "REQUIRED when the same support/pose/viewpoint/light or setting repeats; a palette change is not a reason",
+        "changes": {
+          "_comment": "distinct_photographic_execution only: at least two concrete, non-palette differences from the target master",
+          "construction_or_context": "what is physically different in the set or place",
+          "physical_interaction": "how the bottle is supported, touched, immersed or held differently",
+          "depth_and_scale": "different planes, distance or subject scale",
+          "light_and_shadow": "different source, direction, shadow or reflection design",
+          "optics_and_material": "different transmission, refraction or surface behaviour"
+        }
+      }
+    ]
+  },
+  "product_type": "REQUIRED: perfume | handbag | jewelry",
+  "inspiration_selection": {
+    "manifest_path": "REQUIRED: fresh per-generation selection manifest",
+    "manifest_sha256": "REQUIRED: immutable selection hash"
+  },
+  "framing_guidance": {
+    "revision": "full-product-framing-r8-primary-object",
+    "master_size": [
+      1536,
+      1152
+    ],
+    "product_type": "REQUIRED: same explicit product_type"
+  },
+  "prompt_profile": "framing-direct-reference-r5-role-palette",
+  "source_constraints": [
+    "REQUIRED: essential source-supported view, attachment and material limits, at most 25 words total"
+  ],
+  "studio_set_revision": "REQUIRED for perfume studio/detail/extra/studio_alt/studio_fifth: studio-set-ingredients-r1, or opt-in studio-set-variety-r2 (AGENTS r116); omit for hero, handbags and jewelry",
+  "studio_set_kind": "studio-set-variety-r2 only: ingredients when this role is in studio_ingredient_roles, else creative (omit studio_ingredients)",
+  "studio_ingredient_roles": ["studio-set-variety-r2 only: the same one or two studio roles, in role order, on every studio contract of the product"],
+  "studio_ingredient_style": "optional, future r2 ingredient studios only: studio-ingredient-clusters-r1 asks for substantial recognizable clusters of the named notes; omit elsewhere",
+  "studio_ingredients": {
+    "assessment_revision": "REQUIRED with studio_set_revision: data/state/reviews/<job>.json scent_assessment.revision (scripts/studio_set.py <job>)",
+    "assessment_sha256": "REQUIRED: sha256 of json.dumps(scent_assessment, sort_keys=True)",
+    "notes": [
+      {
+        "id": "REQUIRED: verified note id cited by the selected source",
+        "name": "REQUIRED: exact note name; one to four notes that physically replace the original's ingredient props, at most 8 words total"
+      }
+    ]
+  },
+  "drive_reference_review": {
+    "run_id": "REQUIRED: active reference run",
+    "folder_id": "1J2zefJCtaf_O1jr1JAgKJb4HliewVQEf",
+    "inventory_path": "REQUIRED: contract-relative current inventory",
+    "inventory_sha256": "REQUIRED",
+    "selected_file_ids": [
+      "REQUIRED: same selected original ID"
+    ]
+  },
+  "photo_workflow_revision": "all-items-five-r1",
+  "photo_set_revision": "five-photos-r1",
+  "delivery_naming_revision": "five-photos-r1",
+  "packaging_visible": false,
+  "inspiration_usage_policy": "product-reference-variety-r1",
+  "framing_policy_revision": "primary-object-framing-r1",
+  "creative_adaptation_revision": "creative-adaptation-r2",
+  "boxed_group_centering_revision": "REQUIRED for perfume studio roles with packaging_visible true: boxed-group-centering-r1 with the matching --boxed-group guide (AGENTS r121); omit for hero, box-free roles, bags and jewellery",
+  "first_try_workflow_revision": "first-try-workflow-r1"
+}

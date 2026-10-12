@@ -1,0 +1,13 @@
+{
+  "revision": "product-details-r1",
+  "product_type": "handbag",
+  "card_kind": "product_details",
+  "product_key": "brand-model-variant",
+  "product": {"path": "assets/products/brand-model/identity.json", "sha256": "REPLACE_WITH_EXACT_SHA256"},
+  "groups": [
+    {"label_vi": "CHẤT LIỆU", "facts": [
+      {"id": "material", "identity_field": "material", "label_vi": "REPLACE_WITH_IDENTITY_VALUE_VI", "reference_ids": ["official-front"]}
+    ]}
+  ],
+  "palette": {"logo_color": "#000000"}
+}

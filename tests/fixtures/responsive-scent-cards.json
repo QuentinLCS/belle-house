@@ -1,0 +1,597 @@
+[
+  {
+    "case": "sparse2",
+    "layers": [
+      {
+        "label": "CÁC NỐT HƯƠNG",
+        "notes": [
+          {
+            "id": "jasmine-absolute",
+            "label": "Tinh chất hoa nhài",
+            "png": "icon.png"
+          },
+          {
+            "id": "rose-essence",
+            "label": "Tinh chất hoa hồng",
+            "png": "icon.png"
+          }
+        ]
+      }
+    ],
+    "title": "Chance Eau Tendre",
+    "subtitle": "Chanel · Eau de Parfum",
+    "palette": {
+      "background": "#f5edea",
+      "ink": "#40343c",
+      "muted": "#6f5b65",
+      "rule": "#c8b2b8",
+      "logo_color": "#000000"
+    },
+    "descriptions": {
+      "revision": "2026-10-01-chanel-chance-eau-tendre-individual-r1-vi",
+      "assessment_revision": "2026-10-01-chanel-chance-eau-tendre-individual-r1",
+      "summary": {
+        "text": "Hương hoa trái cây rạng rỡ, dịu dàng và ôm ấp.",
+        "source_url": "https://www.chanel.com/gb/fragrance/p/126260/chance-eau-tendre-eau-de-parfum-spray/",
+        "basis": "brand_product",
+        "checked_on": "2026-10-01"
+      },
+      "notes": {
+        "jasmine-absolute": {
+          "text": "Hương hoa rạng rỡ.",
+          "source_url": "https://www.chanel.com/gb/fragrance/p/126260/chance-eau-tendre-eau-de-parfum-spray/",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "rose-essence": {
+          "text": "Hoa hồng dịu dàng.",
+          "source_url": "https://www.chanel.com/gb/fragrance/p/126260/chance-eau-tendre-eau-de-parfum-spray/",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        }
+      }
+    },
+    "subject_box": [
+      0.3356353591160221,
+      0.27348066298342544,
+      0.6629834254143646,
+      0.8139963167587477
+    ]
+  },
+  {
+    "case": "sparse3",
+    "layers": [
+      {
+        "label": "NỐT HƯƠNG ĐƯỢC CÔNG BỐ",
+        "notes": [
+          {
+            "id": "amber-ambrox",
+            "label": "Hợp hương hổ phách",
+            "png": "icon.png"
+          },
+          {
+            "id": "black-tea",
+            "label": "Trà đen",
+            "png": "icon.png"
+          },
+          {
+            "id": "bergamot",
+            "label": "Cam bergamot",
+            "png": "icon.png"
+          }
+        ]
+      }
+    ],
+    "title": "Imagination",
+    "subtitle": "Louis Vuitton · Eau de Parfum",
+    "palette": {
+      "background": "#d9efef",
+      "ink": "#173a40",
+      "muted": "#426067",
+      "accent": "#8c713e",
+      "logo_color": "#000000"
+    },
+    "descriptions": {
+      "revision": "2026-10-01-lv-imagination-descriptions-r1",
+      "assessment_revision": "2026-10-01-lv-imagination-scent-r1",
+      "summary": {
+        "text": "Trà đen và sắc hổ phách, điểm cam bergamot.",
+        "source_url": "https://th.louisvuitton.com/tha-th/products/Imagination-nvprod2970067v/LP0219",
+        "basis": "brand_product",
+        "checked_on": "2026-10-01"
+      },
+      "notes": {
+        "amber-ambrox": {
+          "text": "Sắc hổ phách hiện đại.",
+          "source_url": "https://th.louisvuitton.com/tha-th/products/Imagination-nvprod2970067v/LP0219",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "black-tea": {
+          "text": "Sắc trà tạo nét tương phản.",
+          "source_url": "https://th.louisvuitton.com/tha-th/products/Imagination-nvprod2970067v/LP0219",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "bergamot": {
+          "text": "Điểm cam chanh sáng.",
+          "source_url": "https://th.louisvuitton.com/tha-th/products/Imagination-nvprod2970067v/LP0219",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        }
+      }
+    },
+    "subject_box": [
+      0.3763812154696133,
+      0.17495395948434622,
+      0.6408839779005525,
+      0.8314917127071824
+    ]
+  },
+  {
+    "case": "tiered6",
+    "layers": [
+      {
+        "label": "HƯƠNG GIỮA",
+        "notes": [
+          {
+            "id": "centifolia-rose",
+            "label": "Hoa hồng Centifolia",
+            "png": "icon.png"
+          }
+        ]
+      },
+      {
+        "label": "HƯƠNG CUỐI",
+        "notes": [
+          {
+            "id": "tender-woods",
+            "label": "Gỗ mềm mại",
+            "png": "icon.png"
+          }
+        ]
+      },
+      {
+        "label": "NỐT HƯƠNG BỔ SUNG",
+        "notes": [
+          {
+            "id": "lily-of-the-valley",
+            "label": "Linh lan",
+            "png": "icon.png"
+          },
+          {
+            "id": "peony",
+            "label": "Mẫu đơn",
+            "png": "icon.png"
+          },
+          {
+            "id": "iris",
+            "label": "Diên vĩ",
+            "png": "icon.png"
+          },
+          {
+            "id": "sandalwood",
+            "label": "Đàn hương",
+            "png": "icon.png"
+          }
+        ]
+      }
+    ],
+    "title": "Miss Dior",
+    "subtitle": "Dior · Eau de Parfum",
+    "palette": {},
+    "descriptions": {
+      "revision": "2026-10-01-miss-dior-y0996347-scent-r1",
+      "assessment_revision": "2026-10-01-miss-dior-y0996347-scent-r1",
+      "summary": {
+        "text": "Bó hoa mềm như nhung với hồng Centifolia, linh lan, mẫu đơn và diên vĩ, trên nền gỗ dịu ấm.",
+        "source_url": "https://www.dior.com/en_int/beauty/products/miss-dior-eau-de-parfum-Y0996347.html",
+        "basis": "brand_product",
+        "checked_on": "2026-10-01"
+      },
+      "notes": {
+        "centifolia-rose": {
+          "text": "Hương hoa mềm như nhung, thoảng mật ong và sắc cay.",
+          "source_url": "https://www.dior.com/en_int/beauty/products/miss-dior-eau-de-parfum-Y0996347.html",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "tender-woods": {
+          "text": "Nền gỗ nhẹ nhàng ôm lấy bó hoa.",
+          "source_url": "https://www.dior.com/en_int/beauty/products/miss-dior-eau-de-parfum-Y0996347.html",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "lily-of-the-valley": {
+          "text": "Nét hoa tươi mát, trong trẻo.",
+          "source_url": "https://www.dior.com/en_int/beauty/products/miss-dior-eau-de-parfum-Y0996347.html",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "peony": {
+          "text": "Hương hoa điểm sắc mơ dịu nhẹ.",
+          "source_url": "https://www.dior.com/en_int/beauty/products/miss-dior-eau-de-parfum-Y0996347.html",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "iris": {
+          "text": "Sắc phấn mịn, mềm mại.",
+          "source_url": "https://www.dior.com/en_int/beauty/products/miss-dior-eau-de-parfum-Y0996347.html",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "sandalwood": {
+          "text": "Sắc gỗ ấm áp bên hương hoa hồng.",
+          "source_url": "https://www.dior.com/en_int/beauty/products/miss-dior-eau-de-parfum-Y0996347.html",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        }
+      }
+    },
+    "subject_box": [
+      0.3653314917127072,
+      0.27071823204419887,
+      0.6353591160220995,
+      0.639963167587477
+    ]
+  },
+  {
+    "case": "long9",
+    "layers": [
+      {
+        "label": "CÁC NỐT HƯƠNG",
+        "notes": [
+          {
+            "id": "black-truffle",
+            "label": "Nấm truffle đen",
+            "png": "icon.png"
+          },
+          {
+            "id": "ylang-ylang",
+            "label": "Hoàng lan",
+            "png": "icon.png"
+          },
+          {
+            "id": "black-orchid",
+            "label": "Hợp hương lan đen",
+            "png": "icon.png"
+          },
+          {
+            "id": "black-plum",
+            "label": "Mận đen",
+            "png": "icon.png"
+          },
+          {
+            "id": "rum-absolute",
+            "label": "Rượu rum",
+            "png": "icon.png"
+          },
+          {
+            "id": "patchouli",
+            "label": "Hoắc hương",
+            "png": "icon.png"
+          },
+          {
+            "id": "bergamot",
+            "label": "Cam bergamot",
+            "png": "icon.png"
+          },
+          {
+            "id": "bitter-orange",
+            "label": "Cam đắng",
+            "png": "icon.png"
+          },
+          {
+            "id": "vanilla",
+            "label": "Vani",
+            "png": "icon.png"
+          }
+        ]
+      }
+    ],
+    "title": "Black Orchid",
+    "subtitle": "Tom Ford · Eau de Parfum",
+    "palette": {
+      "background": "#211317",
+      "ink": "#F8EBDC",
+      "muted": "#DBBBA5",
+      "rule": "#7D5655",
+      "logo_color": "#FFFFFF"
+    },
+    "descriptions": {
+      "revision": "2026-10-01-black-orchid-edp-r2-vi",
+      "assessment_revision": "2026-10-01-black-orchid-edp-r2",
+      "summary": {
+        "text": "Lan đen trầm ấm, quyện sắc gỗ và gia vị.",
+        "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+        "basis": "brand_product",
+        "checked_on": "2026-10-01"
+      },
+      "notes": {
+        "black-truffle": {
+          "text": "Trầm, gợi đất và chypre.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "ylang-ylang": {
+          "text": "Hương hoa sáng, lấp lánh.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "black-orchid": {
+          "text": "Sắc hoa tối, quyến rũ.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "black-plum": {
+          "text": "Sắc mận quyện hơi rượu.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "rum-absolute": {
+          "text": "Hơi rượu ôm lấy sắc mận.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "patchouli": {
+          "text": "Sắc gỗ ấm, sâu.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "bergamot": {
+          "text": "Cam chanh sáng, sống động.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "bitter-orange": {
+          "text": "Điểm cam chanh sáng nhẹ.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "vanilla": {
+          "text": "Êm mịn, ấm áp.",
+          "source_url": "https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum?dwvar_T0-BLACKO_color=OC",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        }
+      }
+    },
+    "subject_box": [
+      0.3674033149171271,
+      0.22467771639042358,
+      0.6636740331491713,
+      0.8093922651933702
+    ]
+  },
+  {
+    "case": "tiered16",
+    "layers": [
+      {
+        "label": "HƯƠNG ĐẦU",
+        "notes": [
+          {
+            "id": "sweet-peach",
+            "label": "Đào ngọt",
+            "png": "icon.png"
+          },
+          {
+            "id": "red-apple",
+            "label": "Táo đỏ",
+            "png": "icon.png"
+          },
+          {
+            "id": "bergamot",
+            "label": "Cam bergamot",
+            "png": "icon.png"
+          }
+        ]
+      },
+      {
+        "label": "HƯƠNG GIỮA",
+        "notes": [
+          {
+            "id": "freesia",
+            "label": "Lan Nam Phi",
+            "png": "icon.png"
+          },
+          {
+            "id": "jasmine",
+            "label": "Hoa nhài",
+            "png": "icon.png"
+          },
+          {
+            "id": "rose",
+            "label": "Hoa hồng",
+            "png": "icon.png"
+          },
+          {
+            "id": "frangipani",
+            "label": "Hoa sứ",
+            "png": "icon.png"
+          },
+          {
+            "id": "nectarine",
+            "label": "Đào xuân",
+            "png": "icon.png"
+          }
+        ]
+      },
+      {
+        "label": "HƯƠNG CUỐI",
+        "notes": [
+          {
+            "id": "oakmoss",
+            "label": "Rêu sồi",
+            "png": "icon.png"
+          },
+          {
+            "id": "patchouli",
+            "label": "Hoắc hương",
+            "png": "icon.png"
+          },
+          {
+            "id": "vanilla",
+            "label": "Vani",
+            "png": "icon.png"
+          },
+          {
+            "id": "praline",
+            "label": "Praline",
+            "png": "icon.png"
+          },
+          {
+            "id": "musk",
+            "label": "Xạ hương",
+            "png": "icon.png"
+          },
+          {
+            "id": "kayali-signature-accord",
+            "label": "Hợp hương KAYALI",
+            "png": "icon.png"
+          },
+          {
+            "id": "amber-woods",
+            "label": "Gỗ hổ phách",
+            "png": "icon.png"
+          },
+          {
+            "id": "sheer-tonka",
+            "label": "Tonka thanh nhẹ",
+            "png": "icon.png"
+          }
+        ]
+      }
+    ],
+    "title": "Eden Sweet Peach",
+    "subtitle": "KAYALI · |35 · Eau de Parfum",
+    "palette": {
+      "background": "#F7F1E5",
+      "ink": "#413D31",
+      "muted": "#716958",
+      "rule": "#C8BCA2",
+      "logo_color": "#000000"
+    },
+    "descriptions": {
+      "revision": "2026-10-01-kayali-eden-sweet-peach-35-r1-vi-concise-wide-r2",
+      "assessment_revision": "2026-10-01-kayali-eden-sweet-peach-35-r1",
+      "summary": {
+        "text": "Đào ngọt mọng, hoa mềm mịn, xạ hương êm dịu.",
+        "source_url": "https://kayali.com/en-ca/products/eden-sweet-peach-35",
+        "basis": "brand_product",
+        "checked_on": "2026-10-01"
+      },
+      "notes": {
+        "sweet-peach": {
+          "text": "Ngọt mọng, hơi chua.",
+          "source_url": "https://kayali.com/en-ca/products/eden-sweet-peach-35",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "red-apple": {
+          "text": "Táo giòn, tươi sáng.",
+          "source_url": "https://kayali.com/en-ca/products/eden-sweet-peach-35",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "bergamot": {
+          "text": "Cam chanh thoáng tươi.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        },
+        "freesia": {
+          "text": "Hoa thanh, thoáng tươi.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        },
+        "jasmine": {
+          "text": "Hoa ngọt, đầy đặn.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        },
+        "rose": {
+          "text": "Hoa hồng lãng mạn.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        },
+        "frangipani": {
+          "text": "Ấm mịn như kem.",
+          "source_url": "https://kayali.com/en-ca/products/eden-sweet-peach-35",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "nectarine": {
+          "text": "Mọng, ngọt thơm.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        },
+        "oakmoss": {
+          "text": "Đất và gỗ trầm.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        },
+        "patchouli": {
+          "text": "Đất sâu, trầm ấm.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        },
+        "vanilla": {
+          "text": "Ngọt êm, dễ chịu.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        },
+        "praline": {
+          "text": "Sắc kẹo praline.",
+          "source_url": "https://kayali.com/en-ca/products/eden-sweet-peach-35",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "musk": {
+          "text": "Êm dịu, gần da.",
+          "source_url": "https://kayali.com/en-ca/products/eden-sweet-peach-35",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "kayali-signature-accord": {
+          "text": "Dấu hương riêng.",
+          "source_url": "https://kayali.com/en-ca/products/eden-sweet-peach-35",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "amber-woods": {
+          "text": "Hợp hương gỗ hổ phách.",
+          "source_url": "https://kayali.com/en-ca/products/eden-sweet-peach-35",
+          "basis": "brand_product",
+          "checked_on": "2026-10-01"
+        },
+        "sheer-tonka": {
+          "text": "Ấm mịn, gợi vani.",
+          "source_url": "https://perfumesociety.org/discover-perfume/an-introduction/ingredients/",
+          "basis": "general_note",
+          "checked_on": "2026-10-01"
+        }
+      }
+    },
+    "subject_box": [
+      0.31353591160220995,
+      0.3756906077348066,
+      0.7133977900552486,
+      0.6500920810313076
+    ]
+  }
+]

@@ -1,0 +1,137 @@
+"""New primary-object guide/compiler branch; historical profile bytes are untouched."""
+import json
+from pathlib import Path
+from primary_object_framing import REVISION,GUIDE_REVISION,COMPILER,require
+
+PROFILES=('framing-direct-reference-r4-necklace-loop','framing-direct-reference-r5-role-palette')
+# AGENTS r117 opt-in: the creative original inspires light, materials and scene idea; layout/support adapt to this product.
+ADAPTATION='creative-adaptation-r1'
+ADAPT=': inspiration, not copy; use its light, materials, rich scene idea; adapt layout/support to this product; replace products/branding.'
+ADAPT_CREATIVE=' Adapt its props; no scent-note decor.'
+# AGENTS r119 future default: perfumes show exactly one authentic bottle and a real-world hero; other categories compile as r1.
+ADAPTATION_R2='creative-adaptation-r2'
+ADAPT_R2=': inspiration, not copy; use its light, materials, rich scene/decor; adapt layout/support; remove all its bags/products/branding; exactly one authentic bottle.'
+HERO_R2='- Hero: genuine real-world location, never a constructed studio.'
+# r2 only: compact boilerplate so the clearer clause still fits 150 words.
+TAIL_R2=('- Photorealistic4:3; attachments connected; never omit/invent; no padding/filler/added text/logos.','- Never render guide markings.')
+def adaptation(d):
+    """Returns the revision; absent marker keeps historical prompts, request bodies and ids byte-identical."""
+    if 'creative_adaptation_revision' not in d:return False
+    require(d['creative_adaptation_revision'] in (ADAPTATION,ADAPTATION_R2),'unsupported creative_adaptation_revision')
+    require('scene_reference_revision' not in d,'creative adaptation cannot stack copy-fidelity scene_reference_revision')
+    return d['creative_adaptation_revision']
+
+# AGENTS r121 opt-in: marked boxed perfume studios center the bottle and closed box as one group.
+BOXED='boxed-group-centering-r1'
+BOXED_LINE='- Final guide: natural focal scale; center bottle and box as one group; intact whole bottle, cap, base and label and contact inside its region.'
+BOXED_GUIDANCE='Center the intact bottle and its closed matching box together as one compact group in this shared actual-format region at natural focal scale; the bottle and necessary contact stay inside it. Rich original scenery and decor may extend beyond it. Never render guide markings.'
+def boxed_group(d):
+    """True only for marked boxed perfume studios; absent marker keeps prompts, guides, bodies and ids byte-identical."""
+    if 'boxed_group_centering_revision' not in d:return False
+    require(d['boxed_group_centering_revision']==BOXED,'unsupported boxed_group_centering_revision')
+    require(d.get('product_type','perfume')=='perfume' and d.get('role')!='hero' and d.get('packaging_visible') is True,'boxed group centering applies only to perfume studios showing the closed box')
+    require(adaptation(d)==ADAPTATION_R2,'boxed group centering requires creative-adaptation-r2')
+    return True
+
+def validate_contract(d):
+    require(d.get('framing_policy_revision')==REVISION,'unsupported generation policy marker')
+    require(d.get('prompt_profile') in PROFILES,'primary generation uses supported r4/r5 direct profile')
+    require(not any(k in d for k in ('framing_repair_revision','edit_source','necklace_loop_layout_revision')),'new primary guide cannot stack historical edit/layout pilots')
+    from photo_set import workflow_fields
+    require(bool(workflow_fields(d)),'primary generation requires five-photo enrollment')
+    kind=d.get('product_type','perfume')
+    if kind=='jewelry':
+        from product_types import validate_jewelry_configuration
+        cfg=validate_jewelry_configuration((d.get('jewelry_identity') or {}).get('jewelry_configuration'))
+        if cfg['kind'] in ('necklace','pendant'):
+            require(d['prompt_profile']==PROFILES[0] and all(cfg['components'][k]['included'] for k in ('chain','clasp','pendant')),'necklace retains sourced chain/clasp/pendant identity')
+    adaptation(d);boxed_group(d)
+    from variant_group import validate as variant_group
+    variant_group(d)
+    return kind
+
+def guide_metadata(width,height,kind,jewelry_configuration=None,boxed=False):
+    meta=plain_guide_metadata(width,height,kind,jewelry_configuration)
+    if boxed:
+        require(kind=='perfume','boxed group guide is perfume-only')
+        meta.update(boxed_group_centering=BOXED,guidance=BOXED_GUIDANCE)
+    return meta
+
+def plain_guide_metadata(width,height,kind,jewelry_configuration=None):
+    from image_crop_guide import build,sha,ROOT
+    from target_framing import metadata
+    # Same real output-format intersection; scale pertains to the primary only,
+    # never the full extent of scenery or optional peripheral components.
+    probe=metadata(width,height,kind,{'width_fraction':.01,'height_fraction':.01},ROOT)
+    region=probe['protected_region'];cx,cy=width/2,height/2
+    footprint=[cx-(region[2]-region[0])*.4,cy-(region[3]-region[1])*.4,cx+(region[2]-region[0])*.4,cy+(region[3]-region[1])*.4]
+    if kind=='jewelry':
+        from product_types import validate_jewelry_configuration
+        require(jewelry_configuration is not None,'primary jewelry guide needs sourced configuration')
+        jewelry_configuration=validate_jewelry_configuration(jewelry_configuration)
+    return {'revision':GUIDE_REVISION,'framing_policy_revision':REVISION,'product_type':kind,'master_size':[width,height],'crop_boxes':probe['crop_boxes'],'card_crops':probe['card_crops'],'export_profiles_sha256':probe['export_profiles_sha256'],'protected_region':region,'protected_region_normalized':[v/(width if i%2==0 else height) for i,v in enumerate(region)],'intended_primary_footprint':footprint,'primary_scale_target':'natural focal object; intended footprint advisory, actual primary identity/format fit decides','jewelry_configuration':jewelry_configuration,'guidance':'Keep the intact primary object and necessary contact inside this shared actual-format region at natural focal scale. Rich original scenery, secondary packaging and decor may extend beyond it. Authentic attachments stay connected; reviewed peripheral tails may cross derivative edges. Never render guide markings.'}
+
+def draw(meta):
+    from PIL import Image,ImageDraw,ImageFont
+    w,h=meta['master_size'];im=Image.new('RGB',(w,h),'#f2f0eb');d=ImageDraw.Draw(im);font=ImageFont.truetype('/System/Library/Fonts/Supplemental/Arial.ttf',max(12,round(w/70)))
+    d.rectangle(meta['protected_region'],outline='#8f9996',width=2);d.rectangle(meta['intended_primary_footprint'],fill='#d7ede3',outline='#087d4c',width=max(4,w//220))
+    label='BOTTLE + CLOSED BOX: CENTER AS ONE GROUP\nRICH DECOR MAY EXTEND PAST CROPS' if meta.get('boxed_group_centering') else 'RICH DECOR / SECONDARY BOX MAY EXTEND PAST CROPS'
+    d.multiline_text((w*.03,h*.03),'PRIMARY OBJECT: WHOLE IN EVERY FORMAT\nNATURAL FOCAL SCALE; TARGET IS ADVISORY\n'+label+'\nIDENTITY AND ATTACHMENTS REMAIN AUTHENTIC\nPLANNING ONLY: NEVER RENDER MARKINGS',font=font,fill='#253d33',spacing=6)
+    return im
+
+def validate_guide(d,contract_path,root):
+    from PIL import Image
+    from image_crop_guide import metadata,sha
+    kind=validate_contract(d);binding=d.get('framing_guidance') or {};size=binding.get('master_size')
+    require(binding.get('revision')==GUIDE_REVISION and binding.get('product_type')==kind,'primary policy requires matching new guide')
+    require(isinstance(size,list) and len(size)==2,'native guide dimensions required')
+    cfg=(d.get('jewelry_identity') or {}).get('jewelry_configuration')
+    expected=metadata(*size,kind,revision=GUIDE_REVISION,jewelry_configuration=cfg,boxed_group=boxed_group(d))
+    records=d.get('crop_guide');require(isinstance(records,list) and len(records)==1,'one final primary guide required')
+    record=records[0];base=Path(contract_path).resolve().parent;root=Path(root).resolve()
+    def pin(desc):
+        require(isinstance(desc,dict) and isinstance(desc.get('path'),str),'guide descriptor missing')
+        p=(base/desc['path']).resolve();require(p.is_file() and p.is_relative_to(root) and sha(p)==desc.get('sha256'),'guide bytes changed or outside project');return p
+    image=pin(record);meta=pin(record.get('metadata'));require(image.suffix.lower()=='.png' and meta==image.with_suffix('.json'),'adjacent PNG/JSON guide required')
+    expected['sha256']=record['sha256'];require(json.loads(meta.read_text())==expected,'primary guide metadata differs')
+    with Image.open(image) as im:require(im.format=='PNG' and im.mode=='RGB' and im.size==tuple(size) and im.tobytes()==draw(expected).tobytes(),'primary guide pixels differ')
+    return {'path':str(image.relative_to(root)),'sha256':record['sha256'],'use':'composition_guide_only','identity_authority':False},expected['guidance']+'\n',expected
+
+def prompt(d,name,inputs,framing):
+    kind=validate_contract(d);require(framing and framing[2]['revision']==GUIDE_REVISION,'primary prompt requires primary guide')
+    boxed=boxed_group(d);require(framing[2].get('boxed_group_centering')==(BOXED if boxed else None),'boxed studio prompt and guide must match')
+    require(not any(x['use'] not in ('identity_material_only','creative_style_only','composition_guide_only') for x in inputs),'primary prompt requires only direct originals and guide')
+    order=[{'identity_material_only':0,'creative_style_only':1,'composition_guide_only':2}[x['use']]for x in inputs]
+    require(order==sorted(order) and order[-1]==2 and order.count(2)==1,'authentic originals first, creative next, guide last')
+    identity=','.join(str(x['index'])for x in inputs if x['use']=='identity_material_only');creative=','.join(str(x['index'])for x in inputs if x['use']=='creative_style_only');require(bool(identity) and bool(creative),'direct authentic and creative originals required')
+    from studio_set import validate,required,VARIETY,CREATIVE,STYLE,CLUSTERS
+    notes=validate(d)
+    if required(d):require(notes is not None,'perfume studio requires verified ingredient-set metadata')
+    primary={'perfume':'whole bottle, cap, base and label','handbag':'bag body, defining shape and hardware','jewelry':'defining jewelry design and authentic connections'}[kind]
+    cfg=(d.get('jewelry_identity') or {}).get('jewelry_configuration') or {}
+    if kind=='jewelry' and cfg.get('kind')=='bracelet':primary='complete bracelet body and defining chain'
+    if kind=='jewelry' and cfg.get('kind') in ('necklace','pendant'):primary='central pendant/design; chain stays authentic and connected'
+    # AGENTS r118 opt-in: grouped roles protect every declared variant; focus roles keep their bytes.
+    from variant_group import clause as variant_clause
+    from input_sheets import clause as sheet_clause  # AGENTS r120: marked sheets map image.tile
+    group=sheet_clause(d,inputs) or variant_clause(d,inputs)
+    if group:primary="every variant's "+primary
+    packaging=''
+    if kind=='perfume':
+        packaging=' Show its authentic fully closed matching box.' if d.get('packaging_visible') else ' No packaging.'
+    adapted=adaptation(d);r2=adapted==ADAPTATION_R2 and kind=='perfume'
+    clause=(ADAPT_R2 if r2 else ADAPT) if adapted else ': keep its rich set, surfaces, layers, props/light; ignore its product size/placement; replace depicted products/branding.'
+    lines=['- Final guide: natural focal scale; intact '+primary+' and visible contact inside its region. Secondary scenery may cross crop edges.', '- '+name+': originals '+identity+' alone govern identity/proportions.', '- Creative '+creative+clause+packaging]
+    if boxed:lines[0]=BOXED_LINE
+    if notes:lines[-1]+=CLUSTERS.format(notes) if d.get('studio_ingredient_style')==STYLE else ' Ingredient props: '+notes+'.'
+    elif d.get('studio_set_revision')==VARIETY:lines[-1]+=ADAPT_CREATIVE if adapted else CREATIVE
+    if group:lines.append(group)
+    # Opt-in exact sheet-brief props (source-brief-props-r1); absent keeps bytes.
+    from source_brief_props import clause as brief_props
+    lines+=brief_props(d)
+    lines+=['- Palette: '+', '.join(d['palette'])+' for set only; preserve product/ingredient colors.','- Genuine context hero.' if d['role']=='hero' else '- Deliberately constructed studio set; no lifestyle context.','- Authentic attachments connected; never omit/invent. Photorealistic4:3; no padding/filler/added text/logos.','- Last image is planning only; never render markings.']
+    if r2:lines[-3:]=[HERO_R2 if d['role']=='hero' else lines[-3],*TAIL_R2]
+    from image_request import append_source_constraints
+    append_source_constraints(lines,d)
+    result='\n'.join(lines)+'\n';require(len(result.split())<=150,'prompt exceeds150words; shorten metadata, never truncate')
+    return result

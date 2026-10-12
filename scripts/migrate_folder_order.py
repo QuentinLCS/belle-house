@@ -23,7 +23,7 @@ SLOTS=('morning','midday','evening')
 
 
 def ordered_name(key, route):
-    number=SLOTS.index(key.rsplit('-',1)[1])+1 if route.get('level')=='perfume' else date.fromisoformat(key).weekday()+1
+    number=SLOTS.index(key.split('--',1)[0].rsplit('-',1)[1])+1 if route.get('level')=='perfume' else date.fromisoformat(key).weekday()+1
     prefix=f'{number:02d} - '
     return route['name'] if route['name'].startswith(prefix) else prefix+route['name']
 
@@ -79,6 +79,8 @@ def apply(root=ROOT):
         operations=plan(root)
         if not operations:return {'status':'nothing_to_rename'}
         with store.connect() as c:
+            from scent_card_retirement import assert_migration_safe
+            assert_migration_safe(c)
             if c.execute("SELECT 1 FROM desktop_transfers WHERE status IN ('reserved','needs_attention')").fetchone():
                 raise ValueError('Resolve uncertain file transfers before renaming folders')
         # Backups before any mutation; original receipts and decisions stay recoverable.

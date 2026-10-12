@@ -21,7 +21,7 @@ import automation_policy
 import drive_delivery as dd
 import delivery_schedule
 import delivery_notifications
-from folder_names import folder_names, perfume_folder_name
+from folder_names import folder_names, perfume_folder_name, product_folder_name
 
 ITEM_ID='com.google.drivefs.item-id#S'
 LABEL='com.quentin.belle-house-delivery'
@@ -48,6 +48,10 @@ def uploads_enabled(cfg):
 
 def init(c):
     delivery_schedule.init(c)
+    from desktop_name_migration import init as init_names
+    init_names(c)
+    from historical_logo_corrections import init as init_logo_corrections
+    init_logo_corrections(c)
     c.executescript('''CREATE TABLE IF NOT EXISTS desktop_transfers(
       id TEXT PRIMARY KEY,job TEXT,slot TEXT,sha256 TEXT,signature TEXT,status TEXT,body TEXT,updated TEXT);
       CREATE TABLE IF NOT EXISTS desktop_slots(job TEXT,slot TEXT,transfer_id TEXT,PRIMARY KEY(job,slot));''')
@@ -70,12 +74,17 @@ def config_paths(cfg):
 
 
 def destination(job,cfg,id_reader=drive_id):
+    from weekly_drive_retention import deny_job
+    deny_job(cfg, job)
     d=cfg['desktop_delivery'];root=Path(d['delivery_root']);account=Path(d['account_root']).resolve()
     if not root.resolve().is_relative_to(account) or id_reader(root)!=dd.ROOT_ID:
         raise ValueError('Wrong Drive mount/root')
     route=job.get('route') or {}
-    if route.get('level')!='perfume':raise ValueError('Perfume folder route is required')
-    names=folder_names(datetime.fromisoformat(job['date']).date())+[perfume_folder_name(job,route.get('product_name'))]
+    if job.get('product_type') in ('handbag', 'jewelry'):
+        if route.get('level') != 'product' or route.get('product_type') != job['product_type']:
+            raise ValueError('Verified handbag product folder route is required')
+    elif route.get('level')!='perfume':raise ValueError('Perfume folder route is required')
+    names=folder_names(datetime.fromisoformat(job['date']).date())+[product_folder_name(job,route.get('product_name'))]
     chain=d.get('verified_chains',{}).get(job['id'])
     if not chain or len(chain)!=5:raise ValueError('Five-level destination chain is not bound; prepare this route first')
     here=root
@@ -89,17 +98,152 @@ def destination(job,cfg,id_reader=drive_id):
 
 
 def accepted(store,job):
+    if job.get('output_archive'):return False  # historical delivery, restore before rework
     cfg=store.inputs()[1]
     with store.connect() as c:
-        return dd.qa_ready(job) and (automation_policy.current(c,cfg,job) or job.get('approval_current') or dd.chat_authorized(c,job)) and dd.scope_current(c,job)
+        return dd.scope_current(c,job) and ((bool(dd.fallback_grant(job,cfg)) and dd.fallback_scope_current(c,job)) or
+            (dd.qa_ready(job) and (automation_policy.current(c,cfg,job) or job.get('approval_current') or dd.chat_authorized(c,job))))
 
 
-def old_slot(c,job,asset,library=False):
+
+def bulk_correction_grant(job, cfg, at=None):
+    """One attended batch exception, exact signatures only; timing remains independent."""
+    at = at or datetime.now(timezone.utc)
+    for grant in (cfg.get('desktop_delivery') or {}).get('bulk_correction_exceptions', []):
+        if not isinstance(grant, dict):continue
+        try:expires = datetime.fromisoformat(grant.get('expires_at', ''))
+        except (ValueError, TypeError):continue
+        if (expires.tzinfo is not None and at < expires and grant.get('id')
+                and isinstance(grant.get('basis'), str) and grant['basis'].strip()
+                and isinstance(grant.get('review_signatures'), dict)
+                and grant['review_signatures'].get(job['id']) == job['review_signature']):
+            return grant
+    return None
+
+
+def historical_same_category_replacement(store, job, evidence, snapshot, old, transfer_id):
+    """Bind a distinct sourced product to the exact discarded predecessor context."""
+    from contextlib import closing
+    from product_types import product_type, validate_product_identity
+    try:
+        with closing(store.connect()) as c:
+            row = c.execute('SELECT t.*,s.slot AS current_slot FROM desktop_transfers t '
+                            'JOIN desktop_slots s ON s.transfer_id=t.id AND s.job=t.job '
+                            'WHERE t.id=? AND t.job=?', (transfer_id, job['id'])).fetchone()
+        if (not row or row['status'] != 'cloud_verified' or json.loads(row['body']) != old
+                or row['job'] != old.get('job') or row['slot'] != old.get('slot')
+                or row['sha256'] != old.get('sha256') or row['current_slot'] != old.get('slot')):
+            return False
+        replacement = evidence.get('historical_product_replacement')
+        descriptor = replacement.get('review') if isinstance(replacement, dict) else None
+        if not isinstance(descriptor, dict) or set(descriptor) != {'path', 'sha256'}:
+            return False
+        path = store.root / descriptor['path']
+        if (path.is_symlink() or not path.resolve().is_relative_to(store.root.resolve())
+                or not path.is_file() or sha(path) != descriptor['sha256']):
+            return False
+        previous = json.loads(path.read_text())
+        category = product_type(evidence)
+        source = evidence['source_binding']; prior_source = previous['source_binding']
+        if (product_type(previous) != category or prior_source.get('job') != snapshot.get('id')
+                or snapshot.get('id') != job['id']
+                or prior_source.get('source_row') != snapshot.get('source_row')
+                or source.get('source_row') != prior_source.get('source_row')
+                or job.get('source_row') != source.get('source_row')
+                or prior_source.get('brief_revision') != snapshot.get('brief_revision')
+                or prior_source.get('source_sha256') != snapshot.get('source_snapshot_sha256')
+                or source.get('source_sha256') == prior_source.get('source_sha256')
+                or source.get('source_file_id') != prior_source.get('source_file_id')
+                or previous.get('product_name') != snapshot.get('selected_product')
+                or not previous.get('product_name')):
+            return False
+        normalize = lambda value: ' '.join(value.split()).casefold()
+        old_identity = previous[category + '_identity']; new_identity = evidence[category + '_identity']
+        validate_product_identity(old_identity, store.root)
+        validate_product_identity(new_identity, store.root)
+        signature = lambda identity: tuple(normalize(identity['identity'][key]['value'])
+                                           for key in ('brand', 'model', 'variant'))
+        if (normalize(previous['product_name']) == normalize(evidence['product_name'])
+                or signature(old_identity) == signature(new_identity)
+                or store.draft_context(snapshot, previous) != old.get('context')):
+            return False
+        return True
+    except (ValueError, OSError, KeyError, TypeError):
+        return False
+
+
+def authenticated_product_replacement(store, job, asset, old, transfer_id):
+    """A new scheduled product leaf never inherits an old product's file ID."""
+    import image_request
+    import output_archive
+    from product_types import product_type
+    evidence = store.evidence(job['id'])
+    route = job.get('route') or {}
+    source = evidence.get('source_binding') or {}
+    category = product_type(evidence)
+    if (category not in ('handbag', 'jewelry') or job.get('product_type') != category or route.get('level') != 'product'
+            or route.get('product_type') != category or route.get('product_name') != evidence.get('product_name')
+            or not route.get('verified_at') or not route.get('verification_basis') or not route.get('parent_id')
+            or not route.get('id') or route['id'] == old.get('parent_id')
+            or not job.get('brief_revision') or route.get('source_revision') != job['brief_revision']
+            or source.get('job') != job['id'] or source.get('brief_revision') != job['brief_revision']
+            or not source.get('source_sha256') or not source.get('source_file_id') or not source.get('source_row')):
+        return False
+    historical = output_archive.record(store, job['id']) or {}
+    snapshot = historical.get('snapshot') or {}
+    if (historical.get('mode') != 'final_outputs_only' or historical.get('status') != 'removed'
+            or transfer_id not in historical.get('final_transfer_ids', [])
+            or snapshot.get('brief_revision') == job['brief_revision']
+            or snapshot.get('product') == evidence.get('product_name')):
+        return False
+    if (product_type(snapshot) == category
+            and not historical_same_category_replacement(store, job, evidence, snapshot, old, transfer_id)):
+        return False
+    current = next((a for a in evidence.get('assets', []) if a.get('asset_id') == asset.get('asset_id')
+                    and a.get('path') == asset.get('path')), None)
+    if (not current or current.get('sha256') != asset['file']['sha256']
+            or not current.get('generation_binding') or not current.get('master_sha256')):
+        return False
+    chain = image_request.verify_chain(current.get('generation_binding'), root=store.root,
+                                       expected_master_sha256=current.get('master_sha256'))
+    contract = chain['contract']
+    return (chain['job'] == job['id'] and product_type(contract) == category
+            and contract.get('product') == evidence.get('product_name')
+            and contract.get(category + '_identity') == evidence.get(category + '_identity')
+            and (contract.get('source_binding') or contract.get('source_schedule_binding')) == source)
+
+
+def old_slot(c,job,asset,library=False,store=None):
+    from scent_card_retirement import retired_slot
+    alias=dd.legacy_notes_delivery(asset)
+    if alias and library:raise ValueError('Legacy scent-card alias cannot target a library')
     slot=('library:' if library else '')+dd.asset_slot(asset)
     row=c.execute('SELECT t.* FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE s.job=? AND s.slot=?',(job['id'],slot)).fetchone()
     if row:
         if row['status'] not in ('handed_to_drive','cloud_verified'):raise ValueError('Prior desktop transfer needs reconciliation')
-        return json.loads(row['body'])
+        body=json.loads(row['body'])
+        if not library and body.get('parent_id') != job.get('route', {}).get('id'):
+            if not alias and store and authenticated_product_replacement(store, job, asset, body, row['id']):
+                return None
+            raise ValueError('Scheduled product route changed; prior file identity requires reconciliation')
+    # A proven new product leaf has no legacy perfume file to retire or reuse.
+    # Every ordinary same-parent/connector path retains its retirement checks.
+    retired = retired_slot(c,job,asset) if not library else False
+    if row:
+        if alias:
+            from desktop_name_migration import alias_name_matches
+            if (any(body.get(k)!=alias[k] for k in ('slot','asset_id','remote_id','parent_id'))
+                    or not alias_name_matches(c,body,alias)):
+                raise ValueError('Legacy scent-card alias does not match the existing desktop receipt')
+            if body.get('job')!=job['id'] or alias['parent_id']!=job.get('route',{}).get('id'):
+                raise ValueError('Legacy scent-card alias destination changed')
+            competing=c.execute('SELECT 1 FROM desktop_slots WHERE job=? AND slot=?',
+                (job['id'],'notes:square:with-scent-photo')).fetchone()
+            if competing:raise ValueError('Competing scent-photo delivery slot requires reconciliation')
+        from desktop_name_migration import effective_receipt
+        return effective_receipt(c,row['id'],body)
+    if retired:return None # Never revive a retired connector receipt or old file ID.
+    if alias:raise ValueError('Legacy scent-card alias requires an existing desktop receipt')
     if library:return None # Never reuse the scheduled copy's receipt or file ID.
     previous=dd.replacement_for(c,job['id'],asset,job['route']['id'])
     if previous:
@@ -110,15 +254,46 @@ def old_slot(c,job,asset,library=False):
 
 
 def readable_filename(asset, suffix):
-    roles={'hero':'01-context','detail':'02-scent-studio','extra':'03-scent-photo',
+    alias=dd.legacy_notes_delivery(asset)
+    if alias and asset.get('delivery_naming_revision') != 'five-photos-r1':
+        if suffix.lower()!='.png':raise ValueError('Legacy scent-card alias requires PNG output')
+        return alias['destination_name']
+    roles={'hero':'01-context','detail':'02-scent-studio','extra':'03-scent-photo','studio_alt':'03b-studio-alternative',
            'notes':'04-scent-list','celebrity':'05-celebrity','video':'06-video','story':'07-still-story'}
+    if asset.get('delivery_naming_revision') == 'five-photos-r1':
+        from photo_set import workflow_fields
+        if asset.get('product_type') in ('handbag', 'jewelry') and not workflow_fields(asset):
+            raise ValueError('Five-photo naming applies only to perfumes unless enrolled in the next all-item workflow')
+        roles.update(hero='01-context', detail='02-studio', extra='03-studio',
+                     studio_alt='04-studio-with-box', studio_fifth='05-studio-no-box',
+                     notes='06-scent-list', celebrity='07-celebrity', video='08-video', story='09-still-story')
+        fourth_gate=asset.get('fourth_closed_box_gate') or {}
+        if (asset.get('role')=='studio_alt' and fourth_gate.get('ok') is True
+                and fourth_gate.get('packaging_mode')=='box_free_fallback'):
+            roles['studio_alt']='04-studio-no-box'
+    if asset.get('product_type') in ('handbag', 'jewelry'):
+        roles.update(detail='02-product-studio', extra='03-product-photo', notes='04-product-details')
+        if asset.get('role') == 'notes' and asset.get('card_kind') != 'product_details':
+            raise ValueError('Handbag notes role requires verified product-details content')
+    from photo_set import workflow_fields
+    if workflow_fields(asset):
+        roles.update(hero='01-context', detail='02-studio', extra='03-studio',
+                     studio_alt='04-studio', studio_fifth='05-studio',
+                     notes='06-scent-list', celebrity='07-celebrity', video='08-video', story='09-still-story')
+        if asset.get('product_type') in ('handbag', 'jewelry'):
+            if asset['role']=='notes':raise ValueError('List cards remain perfume-only')
+            roles.update(celebrity='06-celebrity', video='07-video', story='08-still-story')
     from collection_reuse import ELEMENTS
     roles.update({'collection-'+name:f'{i+1:02d}-element-'+name for i,name in enumerate(ELEMENTS)})
     role=asset['role'];profile=asset.get('export_profile',role)
     if role not in roles or not re.fullmatch(r'[a-z0-9-]+',profile):raise ValueError('Invalid role/format filename')
     dd.asset_slot(asset)  # Validate variant before it becomes a path component.
     variant='-with-'+asset['photo_variant'] if asset.get('photo_variant') else ''
+    if asset.get('scent_card_design') == dd.SURROUND:
+        variant=' - Layout 2'+variant
     if asset.get('notes_product'):variant='-'+asset['notes_product']+variant
+    if asset.get('card_kind') == 'product_details' and asset.get('product_key'):
+        variant='-'+asset['product_key']+variant
     return roles[role]+variant+' - '+format_label(profile)+suffix.lower()
 
 def format_label(profile):
@@ -126,12 +301,27 @@ def format_label(profile):
     return labels.get(profile,profile)
 
 
-def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None):
+def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None,seasonal_authority=None,first_try_authority=None):
+    if a.get('role')=='seasonal' or j['id']=='2026-10-16-evening##seasonal-graphic' or seasonal_authority is not None:
+        from desktop_seasonal_graphic import authorize_plan
+        filename=authorize_plan(store,j,a,dest,seasonal_authority)
+    from weekly_drive_retention import deny_path
+    deny_path(store.inputs()[1], dest)
+    from campaign_file_holds import require_allowed
+    require_allowed(store.root,store.inputs()[1],j['id'],a['file']['sha256'])
+    from obsolete_schedule_archive import deny_archived_target
+    deny_archived_target(store.root, dest)
+    if first_try_authority:
+        from first_try_delivery import authorize_plan
+        authorize_plan(store,j,a,first_try_authority)
+    if dd.is_square_card(a) and not first_try_authority:
+        from scent_card_variants import verify_card_asset
+        verify_card_asset(store.root,a,job_id=j['id'])
     if library and (a['role']!='celebrity' or not parent_id):raise ValueError('Invalid celebrity library target')
-    if filename and (not library or Path(filename).name!=filename or '/' in filename or '\\' in filename):raise ValueError('Invalid library filename')
+    if filename and seasonal_authority is None and (not library or Path(filename).name!=filename or '/' in filename or '\\' in filename):raise ValueError('Invalid library filename')
     slot=('library:' if library else '')+dd.asset_slot(a)
     with store.connect() as c:
-        old=old_slot(c,j,a,library=library)
+        old=old_slot(c,j,a,library=library,store=store)
         pending=c.execute("SELECT id FROM desktop_transfers WHERE job=? AND status IN ('reserved','needs_attention')",(j['id'],)).fetchone()
         if pending:raise ValueError('Unfinished local transfer; inspect it before continuing')
     source=(store.root/a['path']).resolve()
@@ -139,7 +329,8 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None):
         raise ValueError('Only current finished image/video exports may leave the project')
     if sha(source)!=a['file']['sha256']:raise ValueError('Source export changed')
     naming=store.inputs()[1].get('desktop_delivery',{}).get('readable_filenames',False)
-    desired=filename or (readable_filename(a,source.suffix) if naming else None)
+    naming_asset={**a,'delivery_naming_revision':old['delivery_naming_revision']} if old and old.get('delivery_naming_revision') else a
+    desired=filename or (readable_filename(naming_asset,source.suffix) if naming else None)
     rename_from=None
     if old:
         if library and (old.get('parent_id')!=parent_id or Path(old['destination']).parent!=dest):
@@ -160,7 +351,22 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None):
         name=desired or f"{j['date']}_{j['slot']}_{slug}_{a['role']}_{a.get('export_profile',a['role'])}{source.suffix.lower()}"
         path=dest/name;remote=None
         if path.exists():raise ValueError('Unrecorded destination file exists; reconcile instead of duplicating')
-    return {'job':j['id'],'asset_id':a['asset_id'],'slot':slot,'sha256':a['file']['sha256'],
+    from historical_logo_corrections import deny_superseded
+    with store.connect() as c:deny_superseded(c,remote,a['file']['sha256'])
+    fallback=dd.fallback_grant(j,store.inputs()[1])
+    # A partial batch records what it is NOT: the roles still pending and excluded candidates.
+    partial={'partial_release':{**({'scope':j['delivery_partial_scope'],'policy_revision':j.get('delivery_partial_revision'),'coverage':j.get('delivery_coverage')} if j.get('delivery_partial_scope') else {}),'pending_roles':j.get('delivery_pending_roles',[]),
+        'excluded':[{k:x.get(k) for k in ('asset_id','sha256','reasons')} for x in j.get('delivery_excluded',[])]}} if j.get('delivery_partial') else {}
+    return {'job':j['id'],'asset_id':a['asset_id'],'slot':slot,'sha256':a['file']['sha256'],**partial,
+        **({'first_try_delivery':first_try_authority,'quality_pass_claimed':False,'known_defects':a.get('known_defects',[])} if first_try_authority else {}),
+        **({'cloud_derived_half_card':a['cloud_derived_half_card']} if first_try_authority and a.get('cloud_derived_half_card') else {}),
+        **({'cloud_derived_ordinary':a['cloud_derived_ordinary']} if first_try_authority and a.get('cloud_derived_ordinary') else {}),
+        **({'delivery_naming_revision':naming_asset['delivery_naming_revision']} if naming_asset.get('delivery_naming_revision') else {}),
+        **({'name_migration_id':old['name_migration_id']} if old and old.get('name_migration_id') else {}),
+        'palette_qa':a.get('palette_qa_gate') if a.get('palette_qa_required') else None,
+        'bottle_scale_qa':a.get('bottle_scale_qa_gate') if a.get('bottle_scale_qa_required') else None,
+        'visual_qa_advisory':({'authorization_basis':a['visual_qa_advisory']['authorization_basis'], 'qa_status':a.get('qa',{}).get('status','missing'), 'qa':a.get('qa'), 'observed_gate':a.get('image_qa_gate')} if a.get('visual_qa_advisory') else None),
+        'fallback_acceptance':({'grant':fallback['id'],'basis':fallback['basis'],'known_defects':a.get('qa',{}).get('known_defects',[])} if fallback else None),
         'signature':j['review_signature'],'context':j['review_context'],'source':str(source),'destination':str(path),
         'destination_name':name,'rename_from':rename_from,'parent_id':parent_id if library else j['route']['id'],'remote_id':remote,'previous':old,'bytes':source.stat().st_size}
 
@@ -208,6 +414,8 @@ def recover(store,token):
             elif not uploads_enabled(store.inputs()[1]):
                 result['outcome']='upload_switch_off_not_restored'
             else:
+                from weekly_drive_retention import deny_path
+                deny_path(store.inputs()[1], dest)
                 old_bytes=backup.read_bytes()
                 if hashlib.sha256(old_bytes).hexdigest()!=previous['sha256']:raise ValueError('Backup changed')
                 # Open once; prove identity and the torn content through this descriptor, then
@@ -263,10 +471,27 @@ def recover_interrupted(store):
 
 
 def write_file(store,body):
+    if body.get('first_try_delivery'):
+        from first_try_delivery import recheck_before_write
+        recheck_before_write(store,body)
+    from desktop_seasonal_graphic import guard_write
+    guard_write(store,body)
+    from desktop_generated_master import guard_write as guard_generated
+    guard_generated(store,body)
+    if body.get('retained_final_replacement'):
+        from desktop_retained_final_replacements import authorize_write as authorize_retained
+        authorize_retained(store,body)
+    from campaign_file_holds import require_allowed
+    current_cfg=store.inputs()[1]
+    from weekly_drive_retention import deny_path
+    deny_path(current_cfg, body['destination'])
+    if body.get('rename_from'):deny_path(current_cfg, body['rename_from'])
+    require_allowed(store.root,current_cfg,body['job'],body['sha256'])
     # Fresh master-switch check for every family (schedule, celebrity, category, brand logos).
-    if not uploads_enabled(store.inputs()[1]):raise ValueError('Upload master switch is off; nothing written')
-    token=dd.digest([body['job'],body['slot'],body['sha256'],body['parent_id'],body['destination_name']])
+    if not uploads_enabled(current_cfg):raise ValueError('Upload master switch is off; nothing written')
+    from desktop_transfer_identity import write_transfer_token
     with store.connect() as c:
+        token=write_transfer_token(store,body,c)
         if c.execute('SELECT 1 FROM desktop_transfers WHERE id=?',(token,)).fetchone():raise ValueError('Transfer already exists; never retry a write blindly')
     staging=store.root/'data/state/desktop-staging'/token;staging.mkdir(parents=True,exist_ok=True)
     frozen=staging/'content';shutil.copyfile(body['source'],frozen)
@@ -276,9 +501,25 @@ def write_file(store,body):
     if body['previous']:
         shutil.copyfile(previous_path,staging/'previous-content')
         if sha(staging/'previous-content')!=body['previous']['sha256']:raise ValueError('Destination changed during backup')
+    from historical_logo_corrections import authorize_write, deny_superseded
+    with store.connect() as c:deny_superseded(c,body.get('remote_id'),body['sha256'])
+    if body.get('historical_logo_correction'):
+        authorize_write(store,body)
+    elif body.get('prepared_delivery'):
+        from desktop_prepared_delivery import authorize_write as authorize_prepared
+        authorize_prepared(store,body)
+    elif body.get('retained_final_replacement'):
+        authorize_retained(store,body)
+    if body.get('seasonal_graphic'):
+        from desktop_seasonal_graphic import authorize_write as authorize_seasonal
+        authorize_seasonal(store,body)
+    if body.get('generated_master'):
+        from desktop_generated_master import authorize_write as authorize_generated
+        authorize_generated(store,body)
     body['phase']='reserved'
     with store.connect() as c:
         c.execute('BEGIN IMMEDIATE')
+        if write_transfer_token(store,body,c)!=token:raise ValueError('Transfer identity changed before reservation')
         if c.execute('SELECT 1 FROM desktop_transfers WHERE id=?',(token,)).fetchone():raise ValueError('Transfer already exists; never retry a write blindly')
         c.execute('INSERT INTO desktop_transfers VALUES(?,?,?,?,?,?,?,?)',(token,body['job'],body['slot'],body['sha256'],body['signature'],'reserved',json.dumps(body),dd.stamp()))
     try:
@@ -296,11 +537,27 @@ def write_file(store,body):
             if drive_id(dest)!=body['remote_id']:raise ValueError('Drive identity changed during rename')
             set_phase(store,token,body,'renamed',renamed_at=dd.stamp())
         if not uploads_enabled(store.inputs()[1]):raise ValueError('Upload master switch turned off before write; nothing changed')
+        require_allowed(store.root,store.inputs()[1],body['job'],body['sha256'])
+        if body.get('historical_logo_correction'):
+            from historical_logo_corrections import recheck_before_write
+            recheck_before_write(store,body)
+        elif body.get('prepared_delivery'):
+            from desktop_prepared_delivery import recheck_before_write
+            recheck_before_write(store,body)
+        elif body.get('retained_final_replacement'):
+            from desktop_retained_final_replacements import recheck_before_write
+            recheck_before_write(store,body)
+        if body.get('seasonal_graphic'):
+            from desktop_seasonal_graphic import recheck_before_write as recheck_seasonal
+            recheck_seasonal(store,body)
+        if body.get('generated_master'):
+            from desktop_generated_master import recheck_before_write as recheck_generated
+            recheck_generated(store,body)
         if body['previous']:
             # Open first, then prove the opened descriptor is the verified Drive file: the path must
             # still resolve to the descriptor's inode AND carry the expected Drive ID. Writes then go
             # to that descriptor, so a later path swap cannot redirect them.
-            fd=os.open(dest,os.O_WRONLY|os.O_NOFOLLOW)
+            fd=os.open(dest,(os.O_RDWR if body.get('historical_logo_correction') or body.get('prepared_delivery') or body.get('retained_final_replacement') or body.get('seasonal_graphic') or body.get('generated_master') or body.get('first_try_delivery') else os.O_WRONLY)|os.O_NOFOLLOW)
             try:
                 inode=os.fstat(fd).st_ino
                 if dest.is_symlink() or os.stat(dest).st_ino!=inode or drive_id(dest)!=body['remote_id']:
@@ -313,6 +570,49 @@ def write_file(store,body):
             fd=os.open(dest,os.O_WRONLY|os.O_NOFOLLOW|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,'wb') as out, frozen.open('rb') as src:
             # Retain the existing file inode and Google Drive ID; no atomic replacement.
+            if body.get('historical_logo_correction') or ((body.get('prepared_delivery') or body.get('retained_final_replacement') or body.get('seasonal_graphic') or body.get('generated_master') or body.get('first_try_delivery')) and body['previous']):
+                if body.get('historical_logo_correction'):
+                    from historical_logo_corrections import recheck_before_write, check_authority
+                elif body.get('prepared_delivery'):
+                    from desktop_prepared_delivery import recheck_before_write, check_authority
+                elif body.get('seasonal_graphic'):
+                    from desktop_seasonal_graphic import recheck_before_write, check_authority
+                elif body.get('first_try_delivery'):
+                    from first_try_delivery import recheck_before_write, check_authority
+                elif body.get('generated_master'):
+                    from desktop_generated_master import recheck_before_write, check_authority
+                else:
+                    from desktop_retained_final_replacements import recheck_before_write, check_authority
+                recheck_before_write(store,body)
+                before=os.fstat(out.fileno());seen=hashlib.sha256()
+                while block:=os.read(out.fileno(),1024*1024):seen.update(block)
+                after=os.fstat(out.fileno())
+                if (seen.hexdigest()!=body['previous']['sha256'] or
+                        (before.st_mtime_ns,before.st_size)!=(after.st_mtime_ns,after.st_size)):
+                    raise ValueError('Historical destination bytes changed on opened descriptor')
+                os.lseek(out.fileno(),0,os.SEEK_SET)
+                path_stat=os.stat(dest)
+                if (dest.is_symlink() or (path_stat.st_dev,path_stat.st_ino)!=(after.st_dev,after.st_ino)
+                        or drive_id(dest)!=body['remote_id']):
+                    raise ValueError('Historical path no longer identifies opened destination')
+                check_authority(store,body)
+                latest=os.fstat(out.fileno())
+                if (latest.st_mtime_ns,latest.st_size)!=(after.st_mtime_ns,after.st_size):
+                    raise ValueError('Historical destination changed after descriptor verification')
+            elif body.get('prepared_delivery') or body.get('seasonal_graphic') or body.get('generated_master') or body.get('first_try_delivery'):
+                if body.get('first_try_delivery'):
+                    from first_try_delivery import check_authority
+                elif body.get('seasonal_graphic'):
+                    from desktop_seasonal_graphic import check_authority
+                elif body.get('generated_master'):
+                    from desktop_generated_master import check_authority
+                else:
+                    from desktop_prepared_delivery import check_authority
+                check_authority(store,body)
+                opened=os.fstat(out.fileno());current=os.stat(dest)
+                if (dest.is_symlink() or (opened.st_dev,opened.st_ino)!=(current.st_dev,current.st_ino)
+                        or drive_id(dest.parent)!=body['parent_id']):
+                    raise ValueError('New prepared destination no longer identifies opened file')
             shutil.copyfileobj(src,out);out.truncate();out.flush();os.fsync(out.fileno())
         if sha(dest)!=body['sha256']:raise ValueError('Destination readback differs')
         try:current_id=drive_id(dest)
@@ -321,7 +621,14 @@ def write_file(store,body):
         body.update(phase='handed',remote_id=current_id,handed_at=dd.stamp(),verification='Local exact-byte readback only; Google Drive desktop manages cloud synchronization')
         with store.connect() as c:
             c.execute('UPDATE desktop_transfers SET status=?,body=?,updated=? WHERE id=?',('handed_to_drive',json.dumps(body),dd.stamp(),token))
-            c.execute('INSERT OR REPLACE INTO desktop_slots VALUES(?,?,?)',(body['job'],body['slot'],token))
+            if body.get('historical_logo_correction'):
+                from historical_logo_corrections import record_completed
+                record_completed(c,body,token)
+            else:
+                if body.get('generated_master'):
+                    from desktop_generated_master import record_handoff
+                    record_handoff(c,body,token)
+                c.execute('INSERT OR REPLACE INTO desktop_slots VALUES(?,?,?)',(body['job'],body['slot'],token))
         # Exact bytes now live at the destination and in outputs/; drop the duplicate snapshot.
         # previous-content (the replaced Drive bytes) is kept for the retention window.
         frozen.unlink(missing_ok=True)
@@ -346,6 +653,9 @@ def reconcile_ids(store):
 
 def source_matches(store,job,live):
     if live.get('brief_revision')==job['brief_revision']:return True
+    # Child selections bind the complete raw row and exact perfume. Re-select and
+    # re-review changed inputs; legacy parent reconciliations cannot waive them.
+    if job.get('parent_job_id') or live.get('parent_job_id'):return False
     path=store.root/'data/state/delivery-source-reconciliations.json'
     records=json.loads(path.read_text()) if path.exists() else []
     return any(r.get('job')==job['id'] and r.get('old_revision')==job['brief_revision']
@@ -354,6 +664,64 @@ def source_matches(store,job,live):
 
 
 def tick(store,dry_run=False):
+    from scene_proof_cache import proof_session
+    queue,cfg=store.inputs()
+    with proof_session(dd.digest(cfg)):
+        final_cleanup=None
+        if cfg.get('desktop_delivery',{}).get('output_archive',{}).get('mode')=='final_outputs_only':
+            # This branch returns before _tick, so recover dead-run reservations here, under the caller's lock.
+            if not dry_run:
+                recovered=recover_interrupted(store)
+                if recovered:
+                    return {'status':'blocked','reason':'Interrupted transfer recovered; reconcile before further delivery','recovered':recovered}
+            import output_archive
+            from first_try_cleanup import ENROLLMENT, REVISION as completion_revision
+            enrollment=store.root/ENROLLMENT
+            if enrollment.exists():
+                if enrollment.is_symlink():raise ValueError('Symlinked first-try completion enrollment')
+                completion=json.loads(enrollment.read_text())
+                if completion.get('revision')!=completion_revision or not isinstance(completion.get('jobs'),dict):
+                    raise ValueError('Invalid first-try completion enrollment')
+                enrolled={job for job,record in completion['jobs'].items() if isinstance(record,dict)
+                    and record.get('root_registered') is True and record.get('no_active_production') is True
+                    and record.get('quality_pass_claimed') is False}
+                cohort=[raw for raw in queue['jobs'] if raw['id'] in enrolled]
+                def technical_removed(raw):
+                    archived=output_archive.archived_view(store,raw)
+                    return bool(archived and (archived.get('technical_availability_complete') is True
+                        or archived.get('photo_set_complete') is True)
+                        and archived.get('output_archive',{}).get('status')=='removed'
+                        and archived.get('output_archive',{}).get('restore_required') is False)
+                cleanup_cohort=[raw for raw in cohort if not technical_removed(raw)]
+                # [] means all historical transfers to output_archive. Never use it
+                # for an empty first-try cohort; preserve unenrolled/active work.
+                final_cleanup=(output_archive.run(store,cleanup_cohort,cfg,dry_run=dry_run) if cleanup_cohort else
+                    {'status':'no_pending_enrolled_cleanup','jobs':[]})
+                availability={}
+                for raw in cohort:
+                    complete=technical_removed(raw)
+                    availability[raw['id']]={'status':'technical_complete_outputs_removed' if complete else 'enrolled_completion_cleanup_pending',
+                        'quality_pass_claimed':False}
+                # First-try manifests are dispatched before tick by the locked CLI.
+                # Old failed QA is not a reason to replay Store.state(), renderers,
+                # notifications or production. Explicit broad cleanup stays available.
+                return {'status':'first_try_completion_checkpoint','jobs':availability,'output_cleanup':final_cleanup,
+                    'unenrolled_jobs_preserved':len(queue['jobs'])-len(cohort),'quality_pass_claimed':False,
+                    'next_action':'Reconcile pending cleanup or enroll an explicit first-try manifest; no automatic visual retry.'}
+            final_cleanup={'status':'no_enrolled_cleanup','jobs':[]}
+            return {'status':'first_try_completion_enrollment_required','output_cleanup':final_cleanup,
+                'next_action':'Enroll exact completed jobs or a first-try publish manifest; no historical QA replay.'}
+        result=_tick(store,dry_run=dry_run)
+        if final_cleanup is not None:result['output_cleanup']=final_cleanup
+        if final_cleanup is None and result.get('status') in ('running','dry_run'):
+            import output_archive
+            try:result['output_archive']=output_archive.run(store,store.state()['jobs'],cfg,dry_run=dry_run)
+            except (ValueError,OSError,KeyError,TypeError) as exc:
+                result['output_archive']={'status':'held','reason':str(exc)}
+        return result
+
+
+def _tick(store,dry_run=False):
     queue,cfg=store.inputs();d=cfg.get('desktop_delivery',{})
     if not uploads_enabled(cfg) and not dry_run:return {'status':'disabled'}
     if not shutil.which('ffprobe'):
@@ -370,10 +738,23 @@ def tick(store,dry_run=False):
         recovered=recover_interrupted(store)
         if recovered:
             return {'status':'blocked','reason':'Interrupted transfer recovered; reconcile before further delivery','recovered':recovered}
+    from desktop_name_migration import run as migrate_names
+    try:name_migration=migrate_names(store,dry_run=dry_run)
+    except (ValueError,OSError,KeyError,TypeError) as exc:return {'status':'held_name_migration','reason':str(exc)}
+    if name_migration['status'] not in ('disabled','cloud_verified','no_changes'):
+        return {'status':'name_migration','migration':name_migration}
+    from obsolete_schedule_archive import run as archive_obsolete_folders
+    try: folder_archive=archive_obsolete_folders(store,cfg,dry_run=dry_run)
+    except (ValueError,OSError,KeyError,TypeError) as exc:
+        return {'status':'held_obsolete_folder_archive','reason':str(exc)}
+    from historical_logo_corrections import run as correct_historical_logos
+    try:historical_logos=correct_historical_logos(store,cfg,dry_run=dry_run)
+    except (ValueError,OSError,KeyError,TypeError) as exc:historical_logos={'status':'held','reason':str(exc)}
     root,source=config_paths(cfg)
-    from read_schedule import read_schedule
+    from assignment_delivery_source import snapshot, owner_matches
     try:
-        live=read_schedule(source,cfg) # read-only Posting Schedule; never save XLSM or execute macros
+        source_snapshot=snapshot(source,cfg,queue['jobs'])
+        live={'jobs':list(source_snapshot['expected'].values()),'groups':[]}
     except OSError as exc:
         # A File Provider hydration failure must hold date-bound campaigns,
         # not unrelated, independently verified reusable library assets.
@@ -383,32 +764,57 @@ def tick(store,dry_run=False):
         try:category_library=sync_categories(store,cfg,dry_run=dry_run)
         except (ValueError,OSError) as library_error:category_library={'held':str(library_error)}
         return {'status':'partial','schedule':{'status':'read_failed','reason':str(exc)},
+                'obsolete_schedule_archive':folder_archive,'historical_logo_corrections':historical_logos,
                 'jobs':{'status':'held_schedule_unavailable'},
                 'celebrity_library':{'status':'held_schedule_unavailable'},
                 'category_library':category_library,
                 'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
     expected={j['id']:j for j in live['jobs']}
+    raw_jobs={j['id']:j for j in queue['jobs']}
     with store.connect() as c:
         c.execute('BEGIN IMMEDIATE')
         routes=json.loads((store.root/'data/state/folder-routes.json').read_text())['routes']
         for raw in queue['jobs']:
             j=store.decorate(c,raw,cfg,routes)
+            current=expected.get(j['id'],{})
+            if j['date'] in source_snapshot['held_dates'] or not owner_matches(raw,current) or not source_matches(store,j,current):
+                continue
             r=automation_policy.evaluate(c,cfg,j)
             if r['accepted']:
-                dd.authorize_scope(c,j,'policy_acceptance',cfg['automation_policy']['authorization_basis']);dd.enqueue(c,j)
+                dd.authorize_scope(c,j,'policy_accepted_advisory_visual_qa' if r['status']=='policy_accepted_advisory_visual_qa' else 'policy_acceptance',cfg['desktop_delivery']['advisory_visual_qa']['authorization_basis'] if r['status']=='policy_accepted_advisory_visual_qa' else cfg['automation_policy']['authorization_basis']);dd.enqueue(c,j)
     reconcile_ids(store)
+    from normal_delivery_quality import capture, conclude, current as current_quality
+    quality_authority=capture(store,[raw['id'] for raw in queue['jobs']])
     jobs=store.state()['jobs'];results={};chosen_day=None
     for j in sorted(jobs,key=lambda x:(x['date'],x['id'])):
-        if not accepted(store,j):continue
+        from weekly_drive_retention import deny_job
+        try:deny_job(cfg, j)
+        except ValueError as exc:
+            results[j['id']]={'status':'retired_week','reason':str(exc)};continue
+        if j['date'] in source_snapshot['held_dates']:
+            results[j['id']]={'status':'held_source_date','reason':source_snapshot['held_dates'][j['date']]};continue
+        if not owner_matches(raw_jobs.get(j['id'],{}),expected.get(j['id'],{})):
+            results[j['id']]={'status':'source_assignment_or_row_changed'};continue
+        quality_accepted=accepted(store,j)
+        if not quality_accepted:continue
+        try:quality=conclude(store,quality_authority,j,quality_accepted)
+        except (ValueError,OSError) as exc:
+            results[j['id']]={'status':'held_quality_preflight','reason':str(exc)}
+            continue
         if not source_matches(store,j,expected.get(j['id'],{})):
             results[j['id']]={'status':'source_changed'};continue
         with store.connect() as c:when=delivery_schedule.eligibility(c,j,queue,cfg)
         if when['status']!='due':results[j['id']]=when;continue
-        if chosen_day and chosen_day!=j['date']:continue # one posting-day batch per tick
+        bulk = bulk_correction_grant(j,cfg)
+        if chosen_day and chosen_day!=j['date'] and not bulk:continue # ordinary release stays one day
         try:
             dest=destination(j,cfg)
             # Plan the entire set before any write. A malformed format cannot partially release a set.
-            plans=[plan_file(store,j,a,dest) for a in dd.delivery_files(j)]
+            from campaign_file_holds import partition
+            allowed_files,held_files=partition(store.root,cfg,j['id'],dd.delivery_files(j))
+            plans=[plan_file(store,j,a,dest) for a in allowed_files]
+            for body in plans:
+                if body and held_files:body['persistent_file_exclusions']=held_files
             plans=[p for p in plans if p]
         except (ValueError, OSError) as exc:
             # No writes have occurred: hold this set without starving unrelated days.
@@ -416,51 +822,117 @@ def tick(store,dry_run=False):
             continue
         # An already delivered day must not consume this tick's daily batch.
         # Otherwise a still-valid onboarding exception starves every later day.
-        if plans:chosen_day=j['date']
+        if plans and not bulk:chosen_day=j['date']
+        if bulk:
+            for body in plans:body['bulk_correction_exception'] = {'id':bulk['id'], 'basis':bulk['basis'], 'expires_at':bulk['expires_at']}
         done=[]
         for body in plans:
             if dry_run:continue
-            fresh=dd.get_job(store,j['id']);current_cfg=store.inputs()[1]
-            if not uploads_enabled(current_cfg) or not accepted(store,fresh) or fresh['review_signature']!=body['signature']:
+            fresh=current_quality(store,quality,j['id']);current_queue,current_cfg=store.inputs()
+            if not uploads_enabled(current_cfg) or fresh['review_signature']!=body['signature']:
                 raise ValueError('Acceptance or feedback changed before delivery')
+            if body.get('bulk_correction_exception'):
+                current_bulk = bulk_correction_grant(fresh,current_cfg)
+                if not current_bulk or current_bulk['id'] != body['bulk_correction_exception']['id']:
+                    raise ValueError('Bulk correction exception changed before delivery')
             with store.connect() as c:
                 if delivery_schedule.eligibility(c,fresh,store.inputs()[0],current_cfg)['status']!='due':raise ValueError('Delivery window closed')
             destination(fresh,current_cfg)
+            _,current_source_path=config_paths(current_cfg)
+            current_raw=next((row for row in current_queue['jobs'] if row['id']==fresh['id']),{})
+            current_source=snapshot(current_source_path,current_cfg,[current_raw])
+            current_row=current_source['expected'].get(fresh['id'],{})
+            if current_source['held_dates'] or not owner_matches(current_raw,current_row) or not source_matches(store,fresh,current_row):
+                raise ValueError('Source assignment, row or brief changed before delivery')
             if not done:
                 delivery_notifications.notify_once(store,current_cfg,
                     'upload-start:'+dd.digest([[p['job'],p['slot'],p['sha256'],p['parent_id']] for p in plans]),
                     'Belle House · Upload starting',
-                    f"{j.get('evidence',{}).get('product_name') or j['product']} · {len(plans)} files. Google Drive will sync them to the shared folder.")
+                    f"{j.get('evidence',{}).get('product_name') or j['product']} · {len(plans)} files"
+                    +(f" (partial set; still pending: {', '.join(j.get('delivery_pending_roles',[]))})" if j.get('delivery_partial') else '')
+                    +(f" ({len(held_files)} exact files held for logo rework)" if held_files else "")
+                    +". Google Drive will sync them to the shared folder.")
             done.append(write_file(store,body))
-        results[j['id']]={'status':'planned' if dry_run else 'handed_to_drive','changed_files':len(plans),'transfers':done,'timing':when}
+        results[j['id']]={'status':('planned_partial' if dry_run else 'partial_handoff') if held_files and plans else 'held_files' if held_files else 'planned' if dry_run else 'handed_to_drive','changed_files':len(plans),'transfers':done,'timing':when,'persistent_file_exclusions':held_files,'partial_due_to_file_holds':bool(held_files)}
     from celebrity_library import sync_library
-    library=sync_library(store,cfg,expected,dry_run=dry_run)
+    from read_schedule import read_schedule
+    try:
+        _,maintenance_source=config_paths(cfg)
+        maintenance_live=read_schedule(maintenance_source,cfg)
+        maintenance_expected={row['id']:row for row in maintenance_live['jobs']}
+        maintenance_error=None
+    except (ValueError,OSError,KeyError,TypeError) as exc:
+        maintenance_expected=None;maintenance_error=str(exc)
+    library=sync_library(store,cfg,maintenance_expected,dry_run=dry_run) if maintenance_expected is not None else {'status':'held','reason':'Full source membership unavailable: '+maintenance_error}
     from category_delivery import sync as sync_categories
     try:category_library=sync_categories(store,cfg,dry_run=dry_run)
     except (ValueError,OSError) as exc:category_library={'held':str(exc)}
+    from scent_card_retirement import run as retire_old_scent_cards
+    try:retirement=retire_old_scent_cards(store,cfg,maintenance_expected,dry_run=dry_run) if maintenance_expected is not None else {'status':'held','reason':'Full source membership unavailable: '+maintenance_error}
+    except (ValueError,OSError) as exc:retirement={'status':'held','reason':str(exc)}
     staging=prune_staging(store,d.get('staging_retention_days',14)) if not dry_run else None
-    return {'status':'dry_run' if dry_run else 'running','jobs':results,'celebrity_library':library,'category_library':category_library,'staging':staging,'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
+    return {'status':'dry_run' if dry_run else 'running','jobs':results,'groups':live.get('groups',[]),'source_validation':source_snapshot,'celebrity_library':library,'category_library':category_library,'obsolete_schedule_archive':folder_archive,'historical_logo_corrections':historical_logos,'scent_card_retirement':retirement,'staging':staging,'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
 
 
-def prune_staging(store,days,now=None):
+def retire_scent_cards(store, dry_run=False):
+    """Attended maintenance through this worker's lock and ordinary source/destination gates."""
+    cfg = store.inputs()[1]
+    if not uploads_enabled(cfg):return {'status':'disabled'}
+    for name in ('folder-order-migration.json','facebook-month-migration.json'):
+        path = store.root/'data/state'/name
+        if path.exists() and json.loads(path.read_text()).get('status') != 'completed':
+            return {'status':'blocked','reason':'Folder migration needs completion or reconciliation'}
+    if not shutil.which('ffprobe'):
+        return {'status':'blocked','reason':'Video inspection tool ffprobe is unavailable'}
+    if not dry_run and subprocess.run(['pgrep','-f','/Google Drive.app/Contents/MacOS/Google Drive'],capture_output=True).returncode != 0:
+        return {'status':'blocked','reason':'Google Drive desktop is not running'}
+    with store.connect() as c:
+        if c.execute("SELECT 1 FROM desktop_transfers WHERE status='reserved'").fetchone():
+            return {'status':'blocked','reason':'Interrupted upload must be reconciled by a normal worker tick first'}
+    _,source = config_paths(cfg)
+    from read_schedule import read_schedule
+    live = read_schedule(source,cfg) # Same read-only source intake as a normal worker tick.
+    reconcile_ids(store)
+    from scent_card_retirement import run
+    return run(store,cfg,{j['id']:j for j in live['jobs']},dry_run=dry_run)
+
+
+def prune_staging(store,days,now=None,opened=None):
     """Bound local staging. Unresolved transfers are never touched.
 
     The frozen upload snapshot is removed after handoff (the same bytes are in Drive and
-    outputs/). The backup of replaced Drive bytes is kept for `days` after handoff.
+    outputs/). Replacement backups are discarded once the replacement is cloud
+    verified; unresolved handoffs retain their existing bounded window.
     """
     base=store.root/'data/state/desktop-staging'
     if not base.is_dir():return {'removed_dirs':0,'removed_snapshots':0}
+    if opened is None:
+        from output_archive import active_files
+        opened=active_files()
     now=now or datetime.now(timezone.utc);limit=days*86400
     with store.connect() as c:
         rows={r['id']:(r['status'],json.loads(r['body'])) for r in c.execute('SELECT id,status,body FROM desktop_transfers').fetchall()}
+        current_verified={json.loads(r['body']).get('remote_id') for r in c.execute("SELECT t.body FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE t.status='cloud_verified'")}
+        current_verified.discard(None)
+        job_statuses={}
+        for r in c.execute('SELECT t.job,t.status FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id'):
+            job_statuses.setdefault(r['job'],set()).add(r['status'])
+        completed_jobs={job for job,statuses in job_statuses.items() if statuses=={'cloud_verified'}}
+        completed_jobs-={r['job'] for r in c.execute("SELECT job FROM desktop_transfers WHERE status='reserved'")}
+        retired=set()
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scent_card_retirements'").fetchone():
+            retired={json.loads(r['body']).get('entry',{}).get('transfer_id') for r in c.execute("SELECT body FROM scent_card_retirements WHERE status='cloud_absent_from_parent_verified'")}
     removed_dirs=removed_snapshots=0
     for folder in base.iterdir():
         if folder.is_symlink() or not folder.is_dir():continue
+        if any(x==str(folder) or x.startswith(str(folder)+'/') for x in opened):continue
         status,body=rows.get(folder.name,(None,{}))
         if status is None:
             # A snapshot abandoned before its reservation row existed; nothing was written.
             if now.timestamp()-folder.stat().st_mtime>limit:shutil.rmtree(folder);removed_dirs+=1
             continue
+        if status=='cloud_verified' or (status in ('handed_to_drive','retired_from_drive') and body.get('job') in completed_jobs) or (status=='handed_to_drive' and body.get('remote_id') in current_verified) or (status=='retired_from_drive' and folder.name in retired):
+            shutil.rmtree(folder);removed_dirs+=1;continue
         if status not in ('handed_to_drive','cloud_verified'):continue
         handed=body.get('handed_at')
         if handed and (now-datetime.fromisoformat(handed)).total_seconds()>limit:
@@ -594,11 +1066,17 @@ def replan_day(store,day,basis):
 
 def main():
     from dashboard import Store
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access'])
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access','retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','first-try-delivery'])
+    parser.add_argument('--request',help='provision-folders: exact local JSON request')
+    parser.add_argument('--dry-run',action='store_true',help='retire-scent-cards: validate without removing files')
     parser.add_argument('--python',help='install: worker interpreter (default: the current one)')
     parser.add_argument('--nonce',help=argparse.SUPPRESS)
+    parser.add_argument('--job',help='archive/restore: exact job ID')
     parser.add_argument('--day',help='replan-day: posting date YYYY-MM-DD');parser.add_argument('--basis',help='replan-day: why the schedule changed')
     args=parser.parse_args();s=Store()
+    # Only this desktop-owned Store uses selected-delivery QA. Website defaults
+    # still evaluate every historical candidate; per-file get_job inherits this.
+    s.delivery_view=args.command in {'tick','check','retire-scent-cards','deliver-required','cleanup-outputs'}
     with s.connect() as c:init(c)
     if args.command=='install':print(json.dumps(install(s,args.python)));return
     if args.command=='probe-access':print(json.dumps(probe_access(s,args.nonce or '')));return
@@ -606,14 +1084,87 @@ def main():
     if args.command=='status':print((s.root/'data/state/desktop-delivery-status.json').read_text());return
     with (s.root/'data/state/desktop-delivery.lock').open('a') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:return
+        except BlockingIOError:
+            if args.command in {'retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job'}:print(json.dumps({'status':'worker_busy','reason':'The desktop worker owns the delivery lock'}))
+            return
         status_path=s.root/'data/state/desktop-delivery-status.json'
         try:previous=json.loads(status_path.read_text()) if status_path.exists() else {}
         except ValueError:previous={}
         rotate_log(s.root/'data/state/desktop-worker.log')
         try:
-            save_status(s.root,{'status':'checking' if args.command=='check' else 'running','trigger':'read_only_check' if args.command=='check' else 'local_scheduled_worker'})
-            result=tick(s,dry_run=args.command=='check')
+            save_status(s.root,{'status':'checking' if args.command=='check' else 'running','trigger':'attended_scent_card_retirement' if args.command=='retire-scent-cards' else 'read_only_check' if args.command=='check' else 'local_scheduled_worker'})
+            if args.command in {'cleanup-outputs','verify-output-archive','restore-output-job'}:
+                import output_archive
+                if args.command=='restore-output-job':
+                    if not args.job:raise ValueError('Exact archived job ID required')
+                    if args.dry_run:raise ValueError('Restore is explicit; dry-run is not supported')
+                    result=output_archive.concise(output_archive.restore(s,args.job))
+                elif args.command=='verify-output-archive':
+                    if not args.request:raise ValueError('Exact archive cloud readback request required')
+                    if args.dry_run:raise ValueError('Verification does not support dry-run')
+                    request=json.loads(Path(args.request).read_text())
+                    result=output_archive.verify_request(s,request)
+                    # Same lock, exact fresh byte proof: cleanup can follow immediately.
+                    result=output_archive.concise(output_archive.cleanup(s,request['job']))
+                else:
+                    jobs=s.inputs()[0]['jobs'] if s.inputs()[1].get('desktop_delivery',{}).get('output_archive',{}).get('mode')=='final_outputs_only' else s.state()['jobs']
+                    if args.job:jobs=[j for j in jobs if j['id']==args.job]
+                    if not jobs and args.job:raise ValueError('Unknown posting job')
+                    result=output_archive.run(s,jobs,s.inputs()[1],dry_run=args.dry_run)
+            elif args.command=='deliver-seasonal':
+                if args.dry_run:raise ValueError('deliver-seasonal has no dry-run')
+                import desktop_seasonal_graphic
+                if not args.request:raise ValueError('Exact source-bound editorial request required')
+                result=desktop_seasonal_graphic.run(s,json.loads(Path(args.request).read_text()),desktop_lock=lock)
+            elif args.command=='deliver-generated-master':
+                if args.dry_run:raise ValueError('deliver-generated-master has no dry-run')
+                import desktop_generated_master
+                if not args.request:raise ValueError('Exact root-sealed generated-master request required')
+                result=desktop_generated_master.run(s,json.loads(Path(args.request).read_text()),desktop_lock=lock)
+            elif args.command=='deliver-required':
+                import desktop_required_delivery
+                if not args.request:raise ValueError('Exact required-deliverable request required')
+                result=desktop_required_delivery.run(s,json.loads(Path(args.request).read_text()))
+            elif args.command=='prepared-delivery':
+                import desktop_prepared_delivery
+                if not args.request:raise ValueError('Exact prepared worker request required')
+                result=desktop_prepared_delivery.run(s,json.loads(Path(args.request).read_text()),desktop_lock=lock)
+            elif args.command=='replace-retained':
+                import desktop_retained_final_replacements
+                from scene_proof_cache import proof_session
+                if not args.request:raise ValueError('Exact retained-family replacement request required')
+                retained_request=json.loads(Path(args.request).read_text())
+                with proof_session(dd.digest(s.inputs()[1])):
+                    result=(desktop_retained_final_replacements.validate_request(s,retained_request,desktop_lock=lock)
+                            if args.dry_run else desktop_retained_final_replacements.run(s,retained_request,desktop_lock=lock))
+            elif args.command in {'rename-files','verify-name-migration','reconcile-name-migration'}:
+                import desktop_name_migration
+                if args.command=='rename-files':result=desktop_name_migration.run(s,dry_run=args.dry_run)
+                else:
+                    if not args.request:raise ValueError('Exact rename readback or reconciliation JSON required')
+                    request=json.loads(Path(args.request).read_text())
+                    result=(desktop_name_migration.verify_cloud(s,request['id'],request['readback']) if args.command=='verify-name-migration' else desktop_name_migration.reconcile(s,request['id']))
+            elif args.command=='provision-folders':
+                import desktop_folder_provision
+                if not args.request:raise ValueError('Exact provisioning request is required')
+                result=desktop_folder_provision.provision(s.root,s.inputs()[1],json.loads(Path(args.request).read_text()),dry_run=args.dry_run)
+            elif args.command=='first-try-delivery':
+                import first_try_delivery
+                if not args.request:raise ValueError('Pinned first-try manifest required')
+                result=first_try_delivery.validate_manifest(s,args.request) if args.dry_run else first_try_delivery.publish(s,args.request,desktop_lock=lock)
+            elif args.command in {'tick','check'} and __import__('first_try_delivery').pending_manifest(s.root):
+                import first_try_delivery
+                manifest=first_try_delivery.pending_manifest(s.root)
+                result=first_try_delivery.validate_manifest(s,manifest) if args.command=='check' else first_try_delivery.publish(s,manifest,desktop_lock=lock)
+            elif args.command in {'tick','check'} and __import__('completed_artifact_cleanup').pending(s.root):
+                import completed_artifact_cleanup
+                try:
+                    result=completed_artifact_cleanup.run_pending(s,lock,dry_run=args.command=='check')
+                except (ValueError,OSError,KeyError,TypeError) as exc:
+                    result={'status':'local_cleanup_held','reason':str(exc),'files_preserved':True}
+                if result is None:result=tick(s,dry_run=args.command=='check')
+            else:
+                result=retire_scent_cards(s,dry_run=args.dry_run) if args.command=='retire-scent-cards' else tick(s,dry_run=args.command=='check')
         except Exception as exc:
             import traceback
             traceback.print_exc()  # Local worker log: identify the failed read without exposing file contents.
@@ -648,16 +1199,22 @@ def delivery_summary(c,j):
     if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='desktop_transfers'").fetchone():return {}
     rows=[]
     for a in dd.delivery_files(j):
-        slot=dd.asset_slot(a)
+        try:slot=dd.asset_slot(a)
+        except ValueError:continue  # Invalid candidates remain held by expansion/preflight.
         r=c.execute('SELECT t.* FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE s.job=? AND s.slot=?',(j['id'],slot)).fetchone()
         if r and a.get('file') and r['sha256']==a['file']['sha256']:
-            rows.append(dict(r))
+            from desktop_name_migration import effective_receipt
+            entry=dict(r)
+            try:entry['body']=json.dumps(effective_receipt(c,r['id'],json.loads(r['body'])))
+            except ValueError:entry['status']='name_migration_pending'
+            rows.append(entry)
     if not rows:return {}
     return {'handed_to_drive':sum(r['status'] in ('handed_to_drive','cloud_verified') for r in rows),
         'cloud_verified':sum(r['status']=='cloud_verified' for r in rows),'status':'drive_sync',
         'files':[{'id':json.loads(r['body'])['remote_id'],'name':json.loads(r['body'])['destination_name']}
                  for r in rows if r['status']=='cloud_verified'],
-        'note':'Released locally to Google Drive desktop; sync is handled by Google, without an AI run.'}
+        'note':'Released locally to Google Drive desktop; sync is handled by Google, without an AI run.',
+        **({'partial':True,'pending_roles':j.get('delivery_pending_roles',[]),'scope':j.get('delivery_partial_scope','partial_base_set'),**({'coverage':j['delivery_coverage'],'policy_revision':j.get('delivery_partial_revision')} if j.get('delivery_coverage') else {})} if j.get('delivery_partial') else {})}
 
 
 def verify_cloud(store,token,metadata):
@@ -667,7 +1224,9 @@ def verify_cloud(store,token,metadata):
         row=c.execute('SELECT * FROM desktop_transfers WHERE id=?',(token,)).fetchone()
         if not row or row['status'] not in ('handed_to_drive','cloud_verified'):raise ValueError('No completed desktop handoff')
         b=json.loads(row['body'])
-        if not b.get('remote_id') or m.get('id')!=b['remote_id'] or m.get('trashed') or m.get('title',m.get('name'))!=b['destination_name'] or m.get('parent_ids',m.get('parents'))!=[b['parent_id']] or int(m.get('size') or 0)!=b['bytes']:
+        from desktop_name_migration import effective_receipt
+        effective=effective_receipt(c,token,b)
+        if not effective.get('remote_id') or m.get('id')!=effective['remote_id'] or m.get('trashed') or m.get('title',m.get('name'))!=effective['destination_name'] or m.get('parent_ids',m.get('parents'))!=[effective['parent_id']] or int(m.get('size') or 0)!=effective['bytes']:
             raise ValueError('Cloud file metadata differs from handed-off file')
         b['cloud_readback']={'checked_at':dd.stamp(),'metadata':metadata,'basis':'Remote metadata ID/name/parent/size; local SHA256 is not claimed as a remote checksum'}
         c.execute("UPDATE desktop_transfers SET status='cloud_verified',body=?,updated=? WHERE id=?",(json.dumps(b),dd.stamp(),token))

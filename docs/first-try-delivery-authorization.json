@@ -1,0 +1,35 @@
+{
+  "revision": "first-try-delivery-authorization-r1",
+  "recorded_at": "2026-10-09T16:54:58.602209+00:00",
+  "authority": "Quentin explicit instructions in current conversation",
+  "quotes": [
+    "we shouldn't miss one cformat. We should stop retrying until it works and upload directly to save time and usage. if something is really bad we will iterate on it later",
+    "I want to change the workflow so that we upload the first try. We start we stop retrying again and again.",
+    "we upload the first try and if we have issue we're gonna iterate through the prompt system and the workflow system so that it fixes the real issue rather than parsing and iterating again and again without fixing the source."
+  ],
+  "future_default": {
+    "generation_attempts_per_photograph": 1,
+    "automatic_visual_repair_or_retry": false,
+    "visual_quality_blocks_exports_or_uploads": false,
+    "required_formats_all_have_available_version": true,
+    "defect_feedback_target": "prompts and workflow; further generation only on explicit user instruction"
+  },
+  "current_run": {
+    "posting_dates": [
+      "2026-10-12",
+      "2026-10-18"
+    ],
+    "action": "Use current existing generated versions; render only missing required members and upload ready members. Preserve existing cloud versions and truthful defect reports.",
+    "new_model_calls": false,
+    "additional_visual_tests": false,
+    "qa_claim": "Retain existing actual results; new unreviewed outputs are advisory, never inferred quality passes."
+  },
+  "preserved_controls": [
+    "Skip Simon and real/original-footage rows",
+    "No expired or current-week regeneration",
+    "Authentic generation input provenance and live scheduled item assignment",
+    "Correct owned Drive destination, required naming, decodable files and byte integrity",
+    "Perfume-only scent cards; five photographs; all required formats"
+  ],
+  "cleanup": "After verified handoffs, remove local generated outputs/intermediates/rejections/disposable logs as workflow expects; retain Drive deliverables, required inputs and delivery receipts."
+}

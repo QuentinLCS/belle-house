@@ -10,16 +10,28 @@ the orchestrator applies it here, which:
     with the before/after hashes and the previous bytes kept under
     data/state/state-patch-backups/.
 
+Also orchestrator-only: data/state/image-context-history.json (written by
+image_set_direction.ledger_record), data/state/image-qa-legacy.json (root installation),
+and data/state/source-use-audits.json (exact-file provenance decisions).
+
 Patch format: {"set": {"key": value, ...}, "assets": [{"id": ..., ...}, ...]}
+Orchestrator-only replacement: {"replace_document": object_or_list}. Restricted
+to reviews, data/queue.json and delivery-source-reconciliations.json; requires
+an expected SHA-256 and retains original bytes in the normal backup/journal.
+Use desktop_transaction(root) and pass its desktop_lock handle to apply() for
+worker exclusion across a root-owned sequence. Each file is atomic; this does
+not promise crash-atomic multi-file rollback. Archive/verify old state first.
   set     replaces whole top-level keys (must be owned by the role).
   assets  upserts entries of the job's "assets" list by "id" (compositor), or for
           role "visual-qa" only updates the "qa" field of existing assets.
 """
 import argparse
+from contextlib import contextmanager, nullcontext
 import fcntl
 import hashlib
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +41,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # Top-level keys of data/state/reviews/<job>.json each role may replace.
 OWNERSHIP = {
     'product-intake': {'product_name', 'official_url', 'concentration', 'size', 'reference_path',
-                       'identity_note', 'captured_on', 'bottle_references'},
+                       'identity_note', 'captured_on', 'bottle_references', 'product_type',
+                       'handbag_identity', 'jewelry_identity', 'product_details_assessment'},
+    'product-details-assessor': {'product_details_assessment'},
     'scent-assessor': {'scent_assessment', 'scent_card_descriptions'},
     'celebrity-researcher': {'celebrity_assessment'},
     'art-director': {'image_revision_notes', 'creative_revision', 'generation_contract_revision', 'scene_contracts'},
@@ -38,8 +52,17 @@ OWNERSHIP = {
     'visual-qa': set(),
 }
 ASSET_ROLES = {'compositor', 'visual-qa'}
+# Orchestrator-only shared files with fixed paths: the image context ledger and the legacy
+# image-QA registry (pinned in config image_qa_policy), and exact-file source-use audits.
+ORCHESTRATOR_FILES = ('data/state/image-context-history.json', 'data/state/image-qa-legacy.json',
+                      'data/state/source-use-audits.json', 'memory/feedback-rules.json',
+                      'data/state/active-reference-run.json', 'data/state/first-try-delivery-pending.json',
+                      'data/state/first-try-generation-attempts.json', 'data/state/first-try-cleanup-completion.json',
+                      'data/state/completed-artifact-cleanup-pending.json',
+                      'data/state/production-batches.json')
 # Fields only independent QA (qa) or the review/acceptance system may set.
-COMPOSITOR_FORBIDDEN = {'qa', 'review', 'approved', 'approval', 'policy_accepted', 'delivery_approved'}
+COMPOSITOR_FORBIDDEN = {'qa', 'review', 'approved', 'approval', 'policy_accepted', 'delivery_approved',
+                        'image_qa_gate', 'image_qa_required', 'palette_qa_gate', 'palette_qa_required', 'bottle_scale_qa_required', 'bottle_scale_qa_gate', 'fourth_closed_box_required', 'fourth_closed_box_gate', 'celebrity_advisory_gate'}
 
 
 def sha(data):
@@ -61,20 +84,48 @@ def target_kind(path, root):
     path = path.resolve()
     if path == (root / 'config/workflow.json').resolve():
         return 'config'
+    if path == (root / 'data/state/folder-routes.json').resolve():
+        return 'folder_routes'
+    if path == (root / 'data/queue.json').resolve():
+        return 'queue'
+    if path == (root / 'data/state/delivery-source-reconciliations.json').resolve():
+        return 'source_reconciliations'
     reviews = (root / 'data/state/reviews').resolve()
     if path.parent == reviews and path.suffix == '.json' and not path.name.startswith('.'):
         return 'review'
-    raise ValueError('Only config/workflow.json and data/state/reviews/<job>.json are patchable')
+    if path in {(root / p).resolve() for p in ORCHESTRATOR_FILES}:
+        return 'orchestrator_state'
+    if path.parent == (root / 'data/state/day-plans').resolve() and re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json', path.name):
+        datetime.strptime(path.stem, '%Y-%m-%d')
+        return 'orchestrator_state'
+    raise ValueError('Only config/workflow.json, data/state/reviews/<job>.json and the image ledger/legacy registry/source-use audits, queue/source reconciliations are patchable')
 
 
 def check(role, kind, patch):
+    if isinstance(patch,dict) and 'replace_document' in patch:
+        if role!='orchestrator':raise ValueError('Only the orchestrator may replace a document')
+        if kind not in {'review','queue','source_reconciliations'} or set(patch)!={'replace_document'}:
+            raise ValueError('Document replacement is restricted to reviews, queue and source reconciliations and cannot be mixed')
+        document=patch['replace_document']
+        if kind=='source_reconciliations':
+            if not isinstance(document,list) or any(not isinstance(r,dict) for r in document):
+                raise ValueError('Source reconciliation document must be a list of objects')
+        elif not isinstance(document,dict):
+            raise ValueError('Review/queue document must be an object')
+        if kind=='queue' and (not isinstance(document.get('jobs'),list) or any(not isinstance(j,dict) or not isinstance(j.get('id'),str) or not j['id'] for j in document['jobs']) or len({j['id'] for j in document['jobs']})!=len(document['jobs'])):
+            raise ValueError('Queue document requires uniquely identified job objects')
+        if kind=='review' and 'assets' in document and (not isinstance(document['assets'],list) or any(not isinstance(a,dict) or not a.get('id') for a in document['assets'])):
+            raise ValueError('Review assets must be identified objects')
+        return
+    if kind in {'queue','source_reconciliations'}:
+        raise ValueError('Queue/source reconciliation writes require orchestrator replace_document')
     if not isinstance(patch, dict) or set(patch) - {'set', 'assets'} or not patch:
         raise ValueError('Patch must be {"set": {...}} and/or {"assets": [...]}')
-    if kind == 'config':
+    if kind in ('config', 'orchestrator_state', 'folder_routes'):
         if role != 'orchestrator':
-            raise ValueError('Only the orchestrator may change config/workflow.json')
+            raise ValueError('Only the orchestrator may change this shared file')
         if 'assets' in patch:
-            raise ValueError('config/workflow.json has no assets list')
+            raise ValueError('This file has no assets list')
         return
     if role == 'orchestrator':
         return
@@ -95,6 +146,8 @@ def check(role, kind, patch):
 
 
 def merge(current, role, patch):
+    if 'replace_document' in patch:
+        return patch['replace_document']
     result = dict(current)
     result.update(patch.get('set', {}))
     if 'assets' in patch:
@@ -117,20 +170,46 @@ def merge(current, role, patch):
 
 def lock_path(kind, path, root):
     # Config shares the delivery worker's lock so the worker never reads a half-applied change.
-    return root / 'data/state/desktop-delivery.lock' if kind == 'config' else path.with_name('.' + path.name + '.lock')
+    return root / 'data/state/desktop-delivery.lock' if kind in {'config','queue','source_reconciliations','folder_routes'} else path.with_name('.' + path.name + '.lock')
 
 
-def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_seconds=120):
+@contextmanager
+def desktop_transaction(root=ROOT, wait_seconds=120):
+    """Exclude the desktop worker during a root-owned sequence, not a multi-file rollback."""
+    path=Path(root).resolve()/'data/state/desktop-delivery.lock'
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.open('a') as handle:
+        deadline=time.monotonic()+wait_seconds
+        while True:
+            try:
+                fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB);break
+            except BlockingIOError:
+                if time.monotonic()>deadline:raise ValueError('Desktop worker stayed locked; try again')
+                time.sleep(1)
+        yield handle
+
+
+def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_seconds=120, desktop_lock=None):
     root = Path(root).resolve()
     path = Path(path) if Path(path).is_absolute() else root / path
     path = canonical(path, root)
     kind = target_kind(path, root)
     check(role, kind, patch)
+    if 'replace_document' in patch and (not isinstance(expect_sha256,str) or not re.fullmatch(r'[0-9a-f]{64}',expect_sha256)):
+        raise ValueError('Document replacement requires an exact expected SHA-256')
     if not basis.strip():
         raise ValueError('Record a basis (why this change is made)')
     lock_file = lock_path(kind, path, root)
     lock_file.parent.mkdir(parents=True, exist_ok=True)
-    with lock_file.open('a') as lock:
+    borrowed=desktop_lock is not None and kind in {'config','queue','source_reconciliations','folder_routes'}
+    if desktop_lock is not None:
+        if role!='orchestrator':raise ValueError('Only orchestrator may reuse desktop transaction lock')
+        expected_lock=root/'data/state/desktop-delivery.lock'
+        try:
+            info=os.fstat(desktop_lock.fileno());target=expected_lock.stat()
+            if (info.st_dev,info.st_ino)!=(target.st_dev,target.st_ino):raise ValueError('Wrong desktop transaction lock handle')
+        except (AttributeError,OSError) as exc:raise ValueError('Invalid desktop transaction lock handle') from exc
+    with (nullcontext(desktop_lock) if borrowed else lock_file.open('a')) as lock:
         deadline = time.monotonic() + wait_seconds
         while True:
             try:
@@ -152,7 +231,8 @@ def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_secon
         (backups / (sha(before)[:16] + '.json')).write_bytes(before)
         record = {'at': stamp(), 'file': str(path.relative_to(root)), 'role': role, 'basis': basis,
                   'before_sha256': sha(before), 'after_sha256': sha(data),
-                  'keys': sorted(patch.get('set', {})), 'assets': [a['id'] for a in patch.get('assets', [])]}
+                  'keys': sorted(patch.get('set', {})), 'assets': [a['id'] for a in patch.get('assets', [])],
+                  **({'operation':'replace_document'} if 'replace_document' in patch else {})}
         journal_path = root / 'data/state/state-patches.jsonl'
         def journal(entry):
             with journal_path.open('a') as f:
@@ -169,7 +249,60 @@ def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_secon
         except BaseException:
             Path(tmp_name).unlink(missing_ok=True); raise
         journal({**record, 'phase': 'applied'})
+        try:
+            cfg=json.loads((root/'config/workflow.json').read_text()) if (root/'config/workflow.json').is_file() else {}
+            if cfg.get('desktop_delivery',{}).get('output_archive',{}).get('mode')=='final_outputs_only':
+                prune_backups(root,keep=2,locked_path=path)
+        except (ValueError,OSError) as exc:
+            record['backup_cleanup']={'status':'held','reason':str(exc)}
         return record
+
+
+def prune_backups(root=ROOT, keep=2, locked_path=None):
+    """Bound successful state snapshots while retaining receipts and crash recovery.
+
+    Only before-images of recorded applied patches are eligible. Unknown files,
+    unpaired write intents and files whose state lock is busy are preserved.
+    """
+    root=Path(root).resolve()
+    if keep<1:raise ValueError('Retain at least one state snapshot')
+    journal=root/'data/state/state-patches.jsonl'
+    if not journal.is_file():return {'removed_files':0,'local_bytes_removed':0}
+    rows=[json.loads(line) for line in journal.read_text().splitlines() if line.strip()]
+    applied={};intents={};completed=set()
+    for i,r in enumerate(rows):
+        key=(r.get('file'),r.get('before_sha256'),r.get('after_sha256'),r.get('at'))
+        if r.get('phase')=='intent':intents[key]=r
+        elif r.get('phase') in ('applied',None):
+            completed.add(key);applied.setdefault(r['file'],{})[r['before_sha256']]=i
+    unresolved={r['before_sha256'] for key,r in intents.items() if key not in completed}
+    removed=total=0
+    for rel,hashes in applied.items():
+        path=root/rel
+        if not path.is_relative_to(root) or path.is_symlink() or not path.is_file():continue
+        if locked_path is not None and path!=Path(locked_path):continue
+        try:kind=target_kind(path,root)
+        except ValueError:continue
+        folder=root/'data/state/state-patch-backups'/path.name
+        if folder.is_symlink() or not folder.is_dir():continue
+        handle=None
+        try:
+            if locked_path is None:
+                handle=lock_path(kind,path,root).open('a')
+                try:fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                except BlockingIOError:continue
+            candidates=[]
+            for digest,index in hashes.items():
+                backup=folder/(digest[:16]+'.json')
+                if digest not in unresolved and backup.is_file() and not backup.is_symlink():candidates.append((index,backup,digest))
+            candidates.sort(key=lambda x:x[0],reverse=True)
+            for _,backup,digest in candidates[keep:]:
+                data=backup.read_bytes()
+                if sha(data)!=digest:continue
+                backup.unlink();removed+=1;total+=len(data)
+        finally:
+            if handle is not None:handle.close()
+    return {'removed_files':removed,'local_bytes_removed':total,'retained_per_file':keep}
 
 
 def qa_context(job, root=ROOT):
@@ -177,9 +310,19 @@ def qa_context(job, root=ROOT):
     import sys
     sys.path.insert(0, str(Path(root) / 'scripts'))
     from dashboard import Store
+    from image_set_direction import iso_week, load_ledger, week_entries
     j = next(x for x in Store(root).state()['jobs'] if x['id'] == job)
+    chosen = {a['role']: a.get('master_sha256') for a in j.get('delivery_files', []) if a['role'] in ('hero', 'detail', 'extra', 'studio_alt', 'studio_fifth')}
+    week = iso_week(j['date'])
+    _, ledger, _ = load_ledger(root)
     return {'job': job, 'review_context': j['review_context'],
+            # Observed image QA binds these: the set's current masters and the week's current masters.
+            'set_masters': chosen, 'iso_week': week,
+            'week_masters': [{k: e.get(k) for k in ('job', 'role', 'master_sha256', 'master_path', 'composition', 'light_setup')}
+                             for e in week_entries(ledger, week, exclude_job=job)],
             'assets': [{'id': a['asset_id'], 'role': a['role'], 'path': a.get('path'), 'sha256': (a.get('file') or {}).get('sha256'),
+                        'master_sha256': a.get('master_sha256'), 'generation_binding': a.get('generation_binding'),
+                        'image_qa_gate_issues': (a.get('image_qa_gate') or {}).get('issues'),
                         'shot_contract_revision': a.get('shot_contract_revision')} for a in j['assets'] if a.get('file')]}
 
 

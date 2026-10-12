@@ -1,0 +1,17 @@
+# Jewelry production
+
+Current r122 (11 October 2026): every future jewellery set includes one natural worn view of the exact item. Prefer its context hero, otherwise one worn studio; retain five photographs, four studios, one palette and all grouped variants. Use a suitable inspected creative original and concise physical wearing limits in existing `source_constraints`; report exact-sheet conflicts to root. Historical instructions below remain history.
+
+New bracelets use explicit `product_type: jewelry`; never reclassify them as handbags or perfumes. Unknown categories and unresolved exact variants remain source-pending. Root owns schedule bindings, shared reviews, catalog entries and exact destination routes.
+
+The `jewelry_identity` object uses `product_type: jewelry`, `identity`, and authenticated original `references`. Identity fields are `brand`, `model`, `variant`, `size`, `material`, `color`, `stones`, `closure`, `branding`, and `construction`. Each known fact has a nonempty `value` and `reference_ids` pointing to local hash-bound, decodable original media with source URL, creator, permitted use and view coverage. Brand, model, variant, material and color are mandatory sourced facts. Optional unknown facts use exactly `status: unknown`, `value: unknown`, and `reference_ids: []`; unknown surfaces or details must stay unshown. Perfume facts and handbag anatomy are rejected.
+
+Each row requires four fresh 4:3 masters under `scene-contract-r4`: `hero`, `studio` (exported as `detail`), `extra`, and `studio_alt`. Pin `jewelry_identity`, `jewelry_views`, exact original identity inputs, current schedule context and the current freshly inspected Drive inspiration run. The dedicated `image-prompt-compiler-jewelry-r1` preserves the complete authentic bracelet and coherent palette. Existing scene diversity, light, reference, generation-chain, logo and independent native/mobile review gates still apply.
+
+Prominence inspection records `product_type: jewelry`, `includes_complete_bracelet: true`, actual whole-product source bounds and `closure_visibility` with `visible`, exact `reference_ids`, and a concrete observation. An unknown closure must be hidden and explicitly confirmed `unknown_not_invented: true`. No handles/straps/body geometry is inherited from bags.
+
+Both square layouts use `card_kind: product_details` with `product_type: jewelry`, a source-pinned exact jewelry fact sheet and independently reviewed Vietnamese translations. Allowed groups are CHẤT LIỆU (material/color), THIẾT KẾ (construction/closure), CHI TIẾT (stones/branding/brand/model/variant), and KÍCH THƯỚC (size). Unknown facts cannot become labels. Illustrations require explicit original-image reuse rights; reference-only originals can supply identity truth and text, never copied detail art. Each of the four photographs requires both layouts and ordinary exports. Existing advisory visual delivery rules remain truthful; source identity and exact byte/destination gates remain mandatory.
+
+Jewelry routes require `level: product`, `product_type: jewelry`, exact folder `id`, `parent_id`, and approved `product_name`, following the existing verified slot/name/date hierarchy. The desktop worker owns delivery and cloud verification.
+
+Jewelry video is explicitly pending. Video planning/export/submission rejects jewelry before a paid call because a source-view/readable-payoff jewelry motion contract has not yet been implemented. Never fall back to a perfume or handbag video compiler. Existing videos are unchanged.

@@ -57,6 +57,9 @@ def load(root=ROOT):
 def bottle_ready(product, cfg, root=ROOT):
     """Validate evidence/QA binding, not infer visual quality from PNG alpha."""
     from PIL import Image
+    from product_types import product_type
+    if product_type(product) != 'perfume':
+        raise ValueError('Scent/bottle library requires perfume product_type')
     if not product.get('active') or not all(product.get(k) for k in ('id', 'name', 'brand', 'source_url', 'source_revision')):
         raise ValueError('Exact active product identity and source revision required')
     cutout = product.get('cutout', {})

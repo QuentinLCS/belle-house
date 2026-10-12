@@ -1,0 +1,111 @@
+{
+  "revision": "photo-set-expansion-r1",
+  "job": "REQUIRED: exact existing job",
+  "new_role": "studio_alt",
+  "instructions": "For additive backfill only. Keep the existing three masters and executed contracts unchanged. Existing paths are repository-root-relative. Pin this exact file from the new studio_alt r4 contract using photo_set_expansion:{path,sha256}, with descriptor path relative to that contract. Exact legacy masters may use kind legacy_registry with the current root-pinned registry path and hash; never invent bindings. Compare actual retained photographs independently. New palette and complete four-role set_variety must match the new contract.",
+  "palette": [
+    "REQUIRED: same observed family palette"
+  ],
+  "set_variety": {
+    "hero": {
+      "setting_family": "REQUIRED",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    },
+    "studio": {
+      "setting_family": "REQUIRED",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    },
+    "extra": {
+      "setting_family": "REQUIRED",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    },
+    "studio_alt": {
+      "setting_family": "REQUIRED",
+      "support": "REQUIRED",
+      "pose": "REQUIRED",
+      "viewpoint": "REQUIRED",
+      "subject_scale": "REQUIRED"
+    }
+  },
+  "existing_masters": {
+    "hero": {
+      "path": "REQUIRED: root-relative unchanged native image",
+      "sha256": "REQUIRED",
+      "provenance": {
+        "kind": "generation_binding",
+        "path": "REQUIRED: root-relative original binding",
+        "sha256": "REQUIRED"
+      },
+      "observed": {
+        "reviewer": "REQUIRED: independent reviewer",
+        "checked_at": "REQUIRED: ISO timestamp with timezone",
+        "independent_review": true,
+        "description": "REQUIRED: actual retained image composition observed; at least 30 characters",
+        "composition": {
+          "setting_family": "REQUIRED",
+          "support": "REQUIRED",
+          "pose": "REQUIRED",
+          "viewpoint": "REQUIRED",
+          "subject_scale": "REQUIRED"
+        }
+      }
+    },
+    "detail": {
+      "path": "REQUIRED: root-relative unchanged native image",
+      "sha256": "REQUIRED",
+      "provenance": {
+        "kind": "generation_binding",
+        "path": "REQUIRED: root-relative original binding",
+        "sha256": "REQUIRED"
+      },
+      "observed": {
+        "reviewer": "REQUIRED: independent reviewer",
+        "checked_at": "REQUIRED: ISO timestamp with timezone",
+        "independent_review": true,
+        "description": "REQUIRED: actual retained image composition observed; at least 30 characters",
+        "composition": {
+          "setting_family": "REQUIRED",
+          "support": "REQUIRED",
+          "pose": "REQUIRED",
+          "viewpoint": "REQUIRED",
+          "subject_scale": "REQUIRED"
+        }
+      }
+    },
+    "extra": {
+      "path": "REQUIRED: root-relative unchanged native image",
+      "sha256": "REQUIRED",
+      "provenance": {
+        "kind": "generation_binding",
+        "path": "REQUIRED: root-relative original binding",
+        "sha256": "REQUIRED"
+      },
+      "observed": {
+        "reviewer": "REQUIRED: independent reviewer",
+        "checked_at": "REQUIRED: ISO timestamp with timezone",
+        "independent_review": true,
+        "description": "REQUIRED: actual retained image composition observed; at least 30 characters",
+        "composition": {
+          "setting_family": "REQUIRED",
+          "support": "REQUIRED",
+          "pose": "REQUIRED",
+          "viewpoint": "REQUIRED",
+          "subject_scale": "REQUIRED"
+        }
+      }
+    }
+  },
+  "retained_card_manifest": {
+    "path": "REQUIRED: root-relative current original dual-card manifest",
+    "sha256": "REQUIRED: exact original manifest hash"
+  }
+}

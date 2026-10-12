@@ -161,6 +161,10 @@ def checked_examples(root, manifest):
 
 
 def sync_examples(store, config, cfg, root, dry_run=False):
+    import output_archive
+    archived=output_archive.record(store,'category-examples')
+    if archived and archived['status'] in ('removed','removing','restoring'):
+        return {'status':'archived_delivered' if archived['fingerprint']==output_archive.fingerprint(store,'category-examples') else 'archived_restore_required'}
     policy = cfg.get('examples', {})
     if not policy.get('enabled'):
         return {'status': 'disabled'}
@@ -253,6 +257,11 @@ def sync(store, config, dry_run=False):
         except (OSError, ValueError) as exc:
             results['bottle_inventory'] = {'status': 'read_failed_last_good_preserved', 'reason': str(exc)}
         for plan in ledger['plans']:
+            import output_archive
+            archived=output_archive.record(store,plan['id'])
+            if archived and archived['status'] in ('removed','removing','restoring'):
+                results.setdefault('roundups',{})[plan['id']]={'status':'archived_delivered' if archived['fingerprint']==output_archive.fingerprint(store,plan['id']) else 'archived_restore_required'}
+                continue
             if plan['status'] in ('planned', 'cancelled'):
                 continue
             try:
