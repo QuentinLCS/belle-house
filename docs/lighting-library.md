@@ -14,6 +14,8 @@ The week audit (`outputs/week-2026-10-05-diversity-audit/report.md`) found many 
 
 Soft, high-key and coastal light remain valid choices. The aim is that the chosen light visibly shapes contrast, form, shadows and reflections, not that every photograph becomes dramatic. Across the week, a repeated `light_setup` with the same support/pose/viewpoint needs a typed reason (see `scripts/image_set_direction.py`).
 
+Current r124 (12 October 2026): choose each photograph's `light_setup` and key colour for it and its set, listing the key source first in `lighting.sources`. Neutral, cool, warm, coloured and mixed light are all valid, with no quota; warm is a choice, not a house default, even in studios. `lighting-choice-r1` puts that setup and colour in the prompt, e.g. `- Light: hard raking, cool blue-grey; backdrop/surfaces/props palette: …`, so the creative original's light is adapted, not copied.
+
 ## Lines, shafts and reflections
 
 A beam seen from the side in air needs scattering from haze, mist or particles. For a clean premium look use very light atmosphere behind the bottle, a directional source, and shadow edges to shape the shaft. Thick smoke is unnecessary. A strip of light projected onto a surface, a window-blind shadow, or a narrow softbox reflection on glass needs no atmospheric haze. Do not make light behave like a solid luminous ribbon. Keep labels clear.

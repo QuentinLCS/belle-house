@@ -78,7 +78,7 @@
       {
         "position": "REQUIRED",
         "visibility": "REQUIRED: in frame | off frame | hidden behind scenery",
-        "colour": "REQUIRED",
+        "colour": "REQUIRED: list the key source first; choose its colour for this photograph and set, e.g. neutral white, cool blue-grey or warm amber (AGENTS r124)",
         "dominance": "REQUIRED"
       }
     ]
@@ -212,6 +212,7 @@
   "inspiration_usage_policy": "product-reference-variety-r1",
   "framing_policy_revision": "primary-object-framing-r1",
   "creative_adaptation_revision": "creative-adaptation-r2",
+  "lighting_choice_revision": "lighting-choice-r1",
   "boxed_group_centering_revision": "REQUIRED for perfume studio roles with packaging_visible true: boxed-group-centering-r1 with the matching --boxed-group guide (AGENTS r121); omit for hero, box-free roles, bags and jewellery",
   "first_try_workflow_revision": "first-try-workflow-r1"
 }
