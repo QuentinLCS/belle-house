@@ -90,7 +90,7 @@ class LegacyNotesDeliveryTests(unittest.TestCase):
             self.body['sha256'] = desktop.sha(old)
             self.record()
             asset = {**self.asset, 'path': 'outputs/new.png', 'file': {'sha256': desktop.sha(source)}}
-            job = {**self.job, 'review_signature': 'new-signature', 'review_context': 'same-context'}
+            job = {**self.job, 'review_signature': 'new-signature', 'review_context': 'same-context', 'source_sha256': 'f' * 64}
             class Store:
                 def connect(inner): return self.c
                 def inputs(inner): return {}, {'desktop_delivery': {'readable_filenames': True}}
@@ -105,6 +105,7 @@ class LegacyNotesDeliveryTests(unittest.TestCase):
             self.assertEqual(plan['remote_id'], 'old-drive-id')
             self.assertEqual(plan['destination'], str(old))
             self.assertIsNone(plan['rename_from'])
+            self.assertNotIn('source_sha256', plan)  # only first-try plans record it; frozen plan shapes stay unchanged
             self.assertEqual(old.read_bytes(), b'old image bytes')
             # Simulate the completed handoff receipt; stable asset IDs make the alias durable.
             old.write_bytes(source.read_bytes())

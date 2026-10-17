@@ -413,7 +413,9 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None,seasonal
         'fallback_acceptance':({'grant':fallback['id'],'basis':fallback['basis'],'known_defects':a.get('qa',{}).get('known_defects',[])} if fallback else None),
         'signature':j['review_signature'],'context':j['review_context'],'source':str(source),'destination':str(path),
         'destination_name':name,'rename_from':rename_from,'parent_id':parent_id if library else j['route']['id'],'remote_id':remote,'previous':old,'bytes':source.stat().st_size,
-        'source_sha256':j.get('source_sha256')}  # the schedule version this delivery was made from (verified row moves)
+        # first-try only: the schedule version this delivery was made from (verified row moves); other routes freeze
+        # and compare their plan bodies exactly, so their shape stays unchanged
+        **({'source_sha256':j.get('source_sha256')} if first_try_authority else {})}
 
 
 def set_phase(store,token,body,phase,**extra):

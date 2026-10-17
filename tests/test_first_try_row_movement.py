@@ -203,6 +203,7 @@ class DeliveredSlot(Moved):
         with self.assertRaisesRegex(ValueError,'Existing file ID changed'):plan(a,remote='file-2')
         out.write_bytes(b'revised hero bytes');revised=plan({**a,'file':{'sha256':desktop.sha(out)}})
         self.assertEqual((revised['destination'],revised['remote_id'],revised['previous']['sha256'],revised['signature']),(str(done),'file-1',h,j['review_signature']))
+        self.assertEqual(revised['source_sha256'],j['source_sha256'])  # a first-try plan records the version it was made from
 
 if __name__=='__main__':
     unittest.main()
