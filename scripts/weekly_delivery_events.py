@@ -171,7 +171,7 @@ def workflow_finished(store,*,desktop_lock,now=None):
             else:
                 stopped=res.get('status')=='blocked';out['published'].append({'week_start':week,'subset':subset,'publish':res})
             if armed:events._write(p,{**event,'status':'superseded_by_workflow','publish_status':res.get('status')})
-        except (ValueError,OSError,KeyError,sqlite3.Error) as exc:
+        except (ValueError,OSError,KeyError,TypeError,sqlite3.Error) as exc:
             out['held'].append({'week_start':week,'status':'held','reason':str(exc)})
     out['day_event_migration']=migrate_day_events(store,today,covered,live,now)
     out['held']+=[x for x in out['day_event_migration'] if x['status']!='migrated']

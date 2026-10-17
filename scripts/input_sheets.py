@@ -1344,9 +1344,9 @@ def _one_per_role(d, root, derived_rel):
     """r3 is one-off: once any immutable r3 request exists for this job/role, only that same derived contract may
     reach preparation again (where request immutability then refuses); another source never gets a second bundle."""
     import re
-    from inspiration_selection import _usage_records
     derived_name = re.compile(r'\.' + re.escape(AUTO_ADDITIONAL_REVISION) + r'-[0-9a-f]{12}\.json$')
-    for path in _usage_records(root):
+    records = list(_r3_records(root))  # one walk of the project for both kinds of evidence
+    for path in (p for p in records if p.name != DERIVATION_FILE):
         try:
             record = json.loads(path.read_text())
         except ValueError as error:
@@ -1364,7 +1364,7 @@ def _one_per_role(d, root, derived_rel):
         if r3 and (record.get('job'), record.get('role')) == (d['job'], d['role']) and pinned != derived_rel:
             raise ValueError(f'{AUTO_ADDITIONAL_REVISION} already prepared {path} for {d["job"]} {d["role"]}; '
                              'it is one-off and never prepares another source for the same role')
-    for path in _staged_receipts(root):  # a bundle staged before an interruption, with no request yet
+    for path in (p for p in records if p.name == DERIVATION_FILE):  # staged before an interruption, no request yet
         try:
             receipt = json.loads(path.read_text())
         except ValueError as error:
@@ -1378,13 +1378,23 @@ def _one_per_role(d, root, derived_rel):
                              'it is one-off and never prepares another source for the same role')
 
 
-def _staged_receipts(root):
-    """Every published automatic derivation receipt (input-auto/<bundle>/derivation.json) under root."""
+def _r3_records(root):
+    """In one walk: every immutable request.json and durable inspiration-usage.json (the directories
+    inspiration_selection._usage_records skips are skipped here too) and every published automatic derivation
+    receipt (input-auto/<bundle>/derivation.json)."""
     excluded = {'node_modules', '.venv', 'venv', '.git', '__pycache__', '.cache', 'validation-snapshots'}
     for base, dirs, filenames in os.walk(root):
         dirs[:] = [name for name in dirs if name not in excluded]
+        for name in ('request.json', 'inspiration-usage.json'):
+            if name in filenames:
+                yield Path(base) / name
         if DERIVATION_FILE in filenames and Path(base).parent.name == 'input-auto':
             yield Path(base) / DERIVATION_FILE
+
+
+def _staged_receipts(root):
+    """Every published automatic derivation receipt under root."""
+    return (p for p in _r3_records(root) if p.name == DERIVATION_FILE)
 
 
 def auto_preview(contract_path, root):

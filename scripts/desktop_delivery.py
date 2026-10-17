@@ -941,24 +941,31 @@ def _tick(store,dry_run=False):
                     +". Google Drive will sync them to the shared folder.")
             done.append(write_file(store,body))
         results[j['id']]={'status':('planned_partial' if dry_run else 'partial_handoff') if held_files and plans else 'held_files' if held_files else 'planned' if dry_run else 'handed_to_drive','changed_files':len(plans),'transfers':done,'timing':when,'persistent_file_exclusions':held_files,'partial_due_to_file_holds':bool(held_files)}
+    library,category_library,retirement=_maintenance(store,cfg,queue['jobs'],source,dry_run)  # after the scheduled loop
+    staging=prune_staging(store,d.get('staging_retention_days',14)) if not dry_run else None
+    return {'status':'dry_run' if dry_run else 'running','jobs':results,'groups':live.get('groups',[]),'source_validation':source_snapshot,'celebrity_library':library,'category_library':category_library,'obsolete_schedule_archive':folder_archive,'historical_logo_corrections':historical_logos,'scent_card_retirement':retirement,'staging':staging,'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
+
+
+def _maintenance(store,cfg,jobs,source,dry_run):
+    """Library sync, category library and scent-card retirement, after the tick's scheduled loop.
+    AGENTS r128: they get the date-scoped exact-Quentin rows read here, fresh (a row may have changed while other jobs
+    were delivered), never the tick-start copy. A row this read does not hold (another assignment, a held date) is
+    absent, so those steps hold that job; they never delete by absence. A failed read holds both source-bound steps."""
+    from assignment_delivery_source import snapshot, WORKBOOK_ERRORS
     from celebrity_library import sync_library
-    from read_schedule import read_schedule
     try:
-        _,maintenance_source=config_paths(cfg)
-        maintenance_live=read_schedule(maintenance_source,cfg)
-        maintenance_expected={row['id']:row for row in maintenance_live['jobs']}
-        maintenance_error=None
-    except (ValueError,OSError,KeyError,TypeError) as exc:
-        maintenance_expected=None;maintenance_error=str(exc)
-    library=sync_library(store,cfg,maintenance_expected,dry_run=dry_run) if maintenance_expected is not None else {'status':'held','reason':'Full source membership unavailable: '+maintenance_error}
+        expected=snapshot(source,cfg,jobs)['expected'];error=None
+    except (ValueError,OSError,KeyError,TypeError,*WORKBOOK_ERRORS) as exc:
+        expected=None;error=str(exc)
+    held={'status':'held','reason':'Full source membership unavailable: '+str(error)}
+    library=sync_library(store,cfg,expected,dry_run=dry_run) if expected is not None else held
     from category_delivery import sync as sync_categories
     try:category_library=sync_categories(store,cfg,dry_run=dry_run)
     except (ValueError,OSError) as exc:category_library={'held':str(exc)}
     from scent_card_retirement import run as retire_old_scent_cards
-    try:retirement=retire_old_scent_cards(store,cfg,maintenance_expected,dry_run=dry_run) if maintenance_expected is not None else {'status':'held','reason':'Full source membership unavailable: '+maintenance_error}
+    try:retirement=retire_old_scent_cards(store,cfg,expected,dry_run=dry_run) if expected is not None else held
     except (ValueError,OSError) as exc:retirement={'status':'held','reason':str(exc)}
-    staging=prune_staging(store,d.get('staging_retention_days',14)) if not dry_run else None
-    return {'status':'dry_run' if dry_run else 'running','jobs':results,'groups':live.get('groups',[]),'source_validation':source_snapshot,'celebrity_library':library,'category_library':category_library,'obsolete_schedule_archive':folder_archive,'historical_logo_corrections':historical_logos,'scent_card_retirement':retirement,'staging':staging,'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
+    return library,category_library,retirement
 
 
 def retire_scent_cards(store, dry_run=False):
@@ -977,11 +984,11 @@ def retire_scent_cards(store, dry_run=False):
         if c.execute("SELECT 1 FROM desktop_transfers WHERE status='reserved'").fetchone():
             return {'status':'blocked','reason':'Interrupted upload must be reconciled by a normal worker tick first'}
     _,source = config_paths(cfg)
-    from read_schedule import read_schedule
-    live = read_schedule(source,cfg) # Same read-only source intake as a normal worker tick.
+    from assignment_delivery_source import snapshot
+    live = snapshot(source,cfg,store.inputs()[0]['jobs'])  # the date-scoped exact-Quentin intake of a worker tick (r128)
     reconcile_ids(store)
     from scent_card_retirement import run
-    return run(store,cfg,{j['id']:j for j in live['jobs']},dry_run=dry_run)
+    return run(store,cfg,live['expected'],dry_run=dry_run)
 
 
 def prune_staging(store,days,now=None,opened=None):

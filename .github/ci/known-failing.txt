@@ -18,7 +18,6 @@ test_desktop_product_replacement
 test_desktop_retained_final_replacements  # CI runner only: identity path containment vs the runner temp folder
 test_desktop_seasonal_graphic
 test_element_batch
-test_first_try_card_layout  # needs the gitignored display font in assets/
 test_five_photo_sets
 test_four_photo_sets
 test_fresh_row_visuals
@@ -44,11 +43,6 @@ test_scent_card_surround
 test_scent_categories
 test_schedule
 test_scoped_footage
-test_source_carousel  # needs the gitignored assets/brand logos
-test_source_carousel_brand_alias  # needs the gitignored assets/brand logos
-test_source_carousel_integration  # needs the gitignored assets/brand logos
-test_source_carousel_review_preimage.ReplayTests  # needs the gitignored assets/brand logos (its other tests run)
-test_source_editorial  # needs the gitignored assets/brand logos
 test_story_byte_reuse
 test_studio_set_ingredients
 test_surround_dense_advisory

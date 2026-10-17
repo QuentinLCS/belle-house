@@ -396,6 +396,33 @@ class SuccessorArchiveTests(unittest.TestCase):
         self._point(sub,{f'tnew{n}' for n in range(10,20)});self._point(ex,{f'tnew{n}' for n in range(20,COUNT)})
         self.assertEqual(self.run_archive()['status'],'completed')
 
+    # r125 calendar_horizon, the rollback route: transfers pin a day subset or a day wake's execution manifest.
+    def _day_subset(self,today=date(2026,10,15)):
+        import delivery_events
+        ident=delivery_events.enrollment(self.root)
+        with patch('delivery_events._delivered',return_value=False):groups,_=delivery_events.subsets(self.store,ident,today,{})
+        day,d=next((day,d) for day,d in groups.items() if JOB in Path(d['path']).read_text())
+        return day,{'path':str(Path(d['path']).resolve()),'sha256':d['sha256']}
+
+    def test_day_subset_and_day_wake_execution_transfers_accepted(self):
+        import delivery_events
+        day,sub=self._day_subset()
+        rows=json.loads(Path(sub['path']).read_text())['exports']
+        d=delivery_events._execution(self.store,{'posting_date':day,'subset':sub},rows)
+        ex={'path':str(Path(d['path']).resolve()),'sha256':d['sha256']}
+        self._point(sub,{f'tnew{n}' for n in range(10,20)});self._point(ex,{f'tnew{n}' for n in range(20,COUNT)})
+        self.assertEqual(self.run_archive(True)['successor']['members'],COUNT)
+        self.assertEqual(self.run_archive()['status'],'completed')
+
+    def test_day_manifest_outside_the_successor_week_refused(self):
+        day,sub=self._day_subset()
+        body=json.loads(Path(sub['path']).read_text());body['derived_from']['posting_date']='2026-10-30'
+        p=Path(sub['path']).with_name('outside.json');p.write_text(json.dumps(body,indent=2,sort_keys=True))
+        moved={'path':str(p.resolve()),'sha256':desktop.sha(p)}
+        self._point(moved,{'tnew7'})
+        with self.assertRaisesRegex(ValueError,'lineage|outside the successor week'):self.run_archive(True)
+        self.assert_unmoved()
+
     def test_subset_from_stale_enrollment_refused(self):
         self._enroll(self.manifest_desc,indent=2);sub=self._subset();self._enroll(self.manifest_desc)
         self.assertEqual(desktop.sha(self.epath),self.successor['enrollment']['sha256'])

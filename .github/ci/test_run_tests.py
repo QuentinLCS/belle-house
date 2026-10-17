@@ -24,6 +24,10 @@ class SelectionTests(unittest.TestCase):
         kept = run_tests.select([suite], {'test_a.Replay'})
         self.assertEqual([type(t).__name__ for t in kept], ['Root'])
 
+    def test_a_renamed_class_entry_is_reported(self):
+        tests = [case('test_a')]  # its class is Case
+        self.assertEqual(run_tests.stale_classes(tests, {'test_a', 'test_a.Case', 'test_a.Gone'}), {'test_a.Gone'})
+
     def test_nested_suites_are_flattened(self):
         nested = unittest.TestSuite([unittest.TestSuite([case('test_a')]), case('tests.test_b')])
         self.assertEqual(len(run_tests.select([nested], set())), 2)

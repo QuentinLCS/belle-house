@@ -165,11 +165,11 @@ class DeliveredSlot(Moved):
                  patch.object(ftd.desktop,'destination',return_value=dest),patch.object(ftd.desktop,'uploads_enabled',return_value=True):
                 return ftd.recheck_before_write(store,body,check_release=False)
         self.assertTrue(check(receipt()))  # cleanup accepts the receipt delivered before the adopted movement
-        for change in ({'source_sha256':None},{'phase':'writing'}):  # no recorded version / a new write: strict
-            with self.subTest(change=change),self.assertRaisesRegex(ValueError,'Current row/route changed'):check(receipt(**change))
-        with self.assertRaisesRegex(ValueError,'Current row/route changed'):  # a changed route is not a row movement
+        for change,why in (({'source_sha256':None},'recorded no schedule version'),({'phase':'writing'},'new write always binds')):
+            with self.subTest(change=change),self.assertRaisesRegex(ValueError,'Current row/route changed: .*'+why):check(receipt(**change))
+        with self.assertRaisesRegex(ValueError,'Current row/route changed: .*raw row or route'):  # a changed route is not a row movement
             check(receipt(),job={**j,'route':{'id':'route-2'}})
-        with self.assertRaisesRegex(ValueError,'Current row/route changed'):  # nor is a changed brief
+        with self.assertRaisesRegex(ValueError,'Current row/route changed: no verified row movement'):  # nor is a changed brief
             check(receipt(),job={**j,'brief_revision':'another brief'})
 
     def test_exact_existing_destination_is_skipped_despite_new_signature(self):

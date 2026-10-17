@@ -70,7 +70,7 @@ class Scoped(unittest.TestCase):
         self.gate_ok=True;self.eligibility=lambda store,j,a,cfg,advisory=False:{'mode':'advisory','assignment':{'source_row':95,'raw_assignment':'Quentin','brief_revision':'b1'}}
         self.due='due';self.writes=[]
         for target,name,fn in ((celebrity_advisory,'evaluate',lambda *a:{'ok':self.gate_ok,'issues':[] if self.gate_ok else ['portrait fit stale']}),
-                               (celebrity_library,'_advisory',lambda store,j,a,cfg,authority:self.eligibility(store,j,a,cfg,advisory=True)),
+                               (celebrity_library,'full_card_advisory',lambda store,j,a,cfg,authority:self.eligibility(store,j,a,cfg,advisory=True)),
                                (dd,'get_job',lambda store,jid:copy.deepcopy(self.job)),
                                (__import__('delivery_schedule'),'eligibility',lambda *a,**k:{'status':self.due})):
             p=patch.object(target,name,side_effect=fn);p.start();self.addCleanup(p.stop)

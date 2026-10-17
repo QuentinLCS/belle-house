@@ -89,7 +89,8 @@ def _critical_review(store,qa,digest,context,effective):
     return {'path':ref['path'],'sha256':ref['sha256'],'checked_at':ref['checked_at']}
 
 
-def _advisory(store,j,a,cfg,authority):
+def full_card_advisory(store,j,a,cfg,authority):
+    """r130 full-card advisory evidence for one exact celebrity card, QA passed or failed; raises with the hold reason."""
     import celebrity_advisory
     from set_palette_qa import release_ready as palette_ready
     from bottle_scale_qa import release_ready as scale_ready
@@ -136,7 +137,7 @@ def library_eligibility(store,j,a,cfg,advisory=False):
     if qa_passed(j,a):return {'mode':'qa_passed'}
     authority=advisory_authority(cfg) if advisory else None
     if not authority:return None
-    return _advisory(store,j,a,cfg,authority)
+    return full_card_advisory(store,j,a,cfg,authority)
 
 
 def init(c):

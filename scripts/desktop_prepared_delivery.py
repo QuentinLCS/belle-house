@@ -320,9 +320,10 @@ def current_job_checks(store, j, cfg, workbook):
     require(desktop.uploads_enabled(cfg) and desktop.accepted(store, j), 'Current full-family acceptance missing')
     _, current_workbook = desktop.config_paths(cfg)
     require(current_workbook == workbook, 'Source workbook path or identity changed')
-    from read_schedule import read_schedule
-    expected = {x['id']: x for x in read_schedule(workbook, cfg)['jobs']}
-    require(desktop.source_matches(store, j, expected.get(j['id'], {})), 'Live source changed')
+    from assignment_delivery_source import snapshot
+    live = snapshot(workbook, cfg, [j])  # date-scoped exact-Quentin row (AGENTS r128), as every other delivery route
+    require(j['date'] not in live['held_dates'], 'Live source date held: ' + str(live['held_dates'].get(j['date'])))
+    require(desktop.source_matches(store, j, live['expected'].get(j['id'], {})), 'Live source changed')
     with closing(store.connect()) as c:
         require(delivery_schedule.eligibility(c, j, store.inputs()[0], cfg)['status'] == 'due', 'Timing window closed')
     require(desktop.bulk_correction_grant(j, cfg), 'Exact bounded bulk grant missing/expired')

@@ -57,20 +57,18 @@ def authorize(store,job,request,cfg,at=None):
     with store.connect() as c:
         when=delivery_schedule.eligibility(c,job,store.inputs()[0],cfg,at)
     require(when.get('status')=='due','Celebrity-only delivery is not due: '+str(when.get('status')))
-    members=[];qa={};assignment=None
+    members=[];qa={}
     for a in files:
         require(not a.get('comments') and (a.get('review') or {}).get('choice') not in {'reject','clear'},'Celebrity feedback remains blocking')
         gate=celebrity_advisory.evaluate(store,job,a,job.get('review_context'),cfg)  # live, never a stored gate
         require(gate.get('ok') is True,'Current celebrity source proof failed: '+'; '.join(gate.get('issues') or ['unknown']))
         # r130 for this scope: full-card native/mobile QA and a pinned independent critical review for every card,
         # passed ones too (library_eligibility's strict QA-passed shortcut is only for the ordinary library path).
-        mode=celebrity_library._advisory(store,job,a,cfg,library)  # raises with the hold reason
-        require(mode is not None,'Celebrity card is not eligible')
-        if mode.get('assignment'):assignment=mode['assignment']
+        mode=celebrity_library.full_card_advisory(store,job,a,cfg,library)  # raises with the hold reason
+        assignment=mode['assignment']  # the live exact-Quentin row it re-read
         members.append({'asset_id':a['asset_id'],'profile':a['export_profile'],'slot':dd.asset_slot(a),'sha256':a['file']['sha256']})
         q=a.get('qa') or {}
         qa[a['export_profile']]={'status':q.get('status'),'known_defects':list(q.get('known_defects') or []),'mode':mode['mode']}
-    assignment=assignment or celebrity_library.current_assignment(store,job,cfg)
     scope={'revision':REVISION,'job':job['id'],'signature':job['review_signature'],'review_context':job.get('review_context'),
            'family':{k:files[0][k] for k in ('format_family','export_manifest','export_manifest_sha256')},'files':members,
            'authorities':{'current_celebrity_advisory':celebrity_advisory.REVISION,'library_advisory':library['signature']},

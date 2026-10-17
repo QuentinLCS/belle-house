@@ -121,6 +121,16 @@ def validate_inventory(inventory, snapshot, *, preparing=False, now=None, run_id
     return files, all_reviews, checked
 
 
+def validate_active_run_inventory(inventory, snapshot, root):
+    """Fresh preparation or unattempted dispatch on a route without a contract review (source carousel, source
+    editorial): the whole r83 inventory check against the active workflow run."""
+    from reference_run import ACTIVE
+    path = Path(root) / ACTIVE
+    if not path.is_file():
+        raise ValueError('No active workflow run: run scripts/reference_run.py begin, then list and review Drive again')
+    validate_inventory(inventory, snapshot, preparing=True, run_id=json.loads(path.read_text()).get('run_id'), root=root)
+
+
 def validate(d, contract_path, *, preparing=False, now=None, run_id=None, root=None, replay_path=None):
     review = d.get('drive_reference_review')
     if not review:
