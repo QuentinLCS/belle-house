@@ -189,6 +189,15 @@ class HDSubmission(unittest.TestCase):
   cfg={'monthly_generation_cap_usd':30,'video_format_policy':{'monthly_planned_allowance_usd':2.5}}
   account={'balance_checked_at':datetime.now(timezone.utc).isoformat(),'verified_on':'2026-09-27','expires_at':(datetime.now(timezone.utc)+timedelta(days=1)).isoformat(),'model_activation_verified':True,'pack':'Dreamina-Seedance-2.0-pack-1000ktokens','remaining_pack_tokens':7000000}
   with self.assertRaisesRegex(ValueError,'Protected monthly budget'):reserve('feature','hash',account,cfg,self.db,duration=12,posting_day='2026-10-09')
+ def test_queued_joint_selection_without_markers_reserves_and_sends_nothing(self):
+  # AGENTS r136: the queued selection alone proves a joint row; review and plan carry no row_product_group
+  from unittest.mock import patch
+  from production_scope import effective_production
+  queue={'jobs':[{'id':'2026-10-07-morning','source_row':1,'product_selection':{'members':[{'slug':'a','product':'A'},{'slug':'b','product':'B'}]}}]}
+  with patch('production_scope.load_effective',return_value=(effective_production(queue,{}),{})),patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'Joint row-product video is not supported'):_seedance.submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  self.assertFalse(self.db.exists() and connect(self.db).execute('SELECT 1 FROM requests').fetchone())
  def test_source_mutation_blocks(self):
   from seedance import prepare_payload
   (self.root/'prompt.txt').write_text('Changed after authorization')

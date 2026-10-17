@@ -410,11 +410,7 @@ def load_effective(root):
         raise ValueError(f'AGENTS r110: data/queue.json is unreadable ({error}); no current queue evidence') from error
     if not isinstance(raw, dict) or not isinstance(raw.get('jobs'), list):
         raise ValueError('AGENTS r110: data/queue.json has no jobs list; no current queue evidence')
-    from read_schedule import expand_multi_perfume_jobs
-    routes_path = root / 'data/state/folder-routes.json'
-    routes = (json.loads(routes_path.read_text()).get('routes', cfg.get('folder_routes', {}))
-              if routes_path.is_file() else cfg.get('folder_routes', {}))
-    queue = expand_multi_perfume_jobs(raw, {**cfg, 'folder_routes': routes})
+    queue = _expand(root, raw, cfg)
     scope = effective_production(queue, cfg)
     # AGENTS r128: expansion rebuilds children from the parent row, so a stored child can never
     # bypass its parent's assignment. A stored child whose recorded assignment differs from the
@@ -474,8 +470,22 @@ def require_new_production(root, job_id, *, purpose):
                      'Root reports the notice; history and bound requests stay unchanged; not a retry authorization.')
 
 
+def _expand(root, raw, cfg):
+    """The expanded queue Store.inputs uses: joint and multi-perfume children exist only after this."""
+    from read_schedule import expand_multi_perfume_jobs
+    routes_path = Path(root) / 'data/state/folder-routes.json'
+    routes = (json.loads(routes_path.read_text()).get('routes', cfg.get('folder_routes', {}))
+              if routes_path.is_file() else cfg.get('folder_routes', {}))
+    return expand_multi_perfume_jobs(raw, {**cfg, 'folder_routes': routes})
+
+
 def _queue_job(root, job_id):
-    jobs = json.loads((Path(root) / 'data/queue.json').read_text()).get('jobs', [])
+    """The job as the effective scope classified it: from the expanded queue, so a child that exists
+    only after selection expansion reaches its live-row check instead of being refused as missing."""
+    root = Path(root)
+    cfg_path = root / 'config/workflow.json'
+    cfg = json.loads(cfg_path.read_text()) if cfg_path.is_file() else {}
+    jobs = _expand(root, json.loads((root / 'data/queue.json').read_text()), cfg).get('jobs', [])
     hits = [j for j in jobs if isinstance(j, dict) and j.get('id') == job_id]
     if len(hits) != 1:
         raise ValueError(f'AGENTS r126: {job_id} is missing or ambiguous in the current queue')

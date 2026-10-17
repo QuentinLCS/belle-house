@@ -351,6 +351,17 @@ def automatic_authorized(cfg, plan, request_id, plan_hash, duration, root):
     return day
 
 
+def refuse_joint_video(root,job,evidence,plan):
+    """AGENTS r136: never a lead-only video of a joint row. The queued selection decides, even when the
+    review and the plan omit the group marker."""
+    from row_product_group import KEY, UNSUPPORTED, selection_members
+    from production_scope import load_effective, classify
+    if KEY in evidence or KEY in plan:
+        raise ValueError(UNSUPPORTED)
+    if selection_members(classify(load_effective(root)[0] or {},job)[1]) is not None:
+        raise ValueError(UNSUPPORTED)
+
+
 def submit(plan_path, request_id, root=ROOT, db=DB):
     # Read the plan once: the payload and both authorization checks bind to these exact bytes.
     root=Path(root);plan_bytes=plan_path.read_bytes();plan_hash=hashlib.sha256(plan_bytes).hexdigest();p=json.loads(plan_bytes)
@@ -393,9 +404,7 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
     from product_types import product_type
     if product_type(p) == 'jewelry':
         raise ValueError('Jewelry video explicitly pending; no perfume fallback or paid submission')
-    from row_product_group import KEY as ROW_GROUP, UNSUPPORTED as ROW_VIDEO
-    if ROW_GROUP in ev or ROW_GROUP in p:
-        raise ValueError(ROW_VIDEO)  # AGENTS r136: never a lead-only video of a joint row
+    refuse_joint_video(root,job,ev,p)
     if product_type(p)!=product_type(ev):
         raise ValueError('Video plan product type does not match current product evidence')
     if product_type(p)=='handbag' and p.get('handbag_identity')!=ev.get('handbag_identity'):

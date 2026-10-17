@@ -110,6 +110,32 @@ class Expansion(unittest.TestCase):
         scope = effective_production(result, {})
         self.assertEqual([j['id'] for j in scope['ordinary']], [JOB])
 
+    def queue_root(self):
+        """A root whose saved queue holds only the parent: the joint child exists only after expansion."""
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup); root = Path(tmp.name)
+        (root / 'config').mkdir(); (root / 'data/state/reviews').mkdir(parents=True)
+        (root / 'config/workflow.json').write_text(json.dumps({'product_selections': {PARENT: {
+            'source_revision': self.parent['brief_revision'], 'products': self.products, 'joint': self.joint}},
+            'folder_routes': self.routes}))
+        (root / 'data/queue.json').write_text(json.dumps({'jobs': [self.parent]}))
+        return root
+
+    def test_an_expanded_child_reaches_its_live_assignment_check(self):
+        from production_scope import require_new_production
+        root = self.queue_root(); seen = []
+        def live(cfg, raw):
+            seen.append(raw['id']); return {**raw, 'raw_assignment': 'Quentin'}
+        with patch('production_scope._live_row', side_effect=live):
+            self.assertEqual(require_new_production(root, JOB, purpose='test')['status'], 'ordinary')
+        self.assertEqual(seen, [JOB])  # checked against the expanded child, not refused as missing
+
+    def test_video_is_refused_from_the_queued_selection_without_any_marker(self):
+        import seedance
+        root = self.queue_root()
+        with self.assertRaisesRegex(ValueError, 'Joint row-product video is not supported'):
+            seedance.refuse_joint_video(root, JOB, {}, {'product_type': 'jewelry'})
+        seedance.refuse_joint_video(root, 'another-job', {}, {})  # a job that is not a joint child passes
+
     def test_unmarked_selection_still_splits_byte_identically(self):
         result = self.expand(joint=False)
         self.assertEqual([j['id'] for j in result['jobs']], [f'{PARENT}--b-zero1-359730', f'{PARENT}--serpenti-viper-362421'])
