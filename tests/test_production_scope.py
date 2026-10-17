@@ -21,8 +21,8 @@ CHILDREN = [FRIDAY + '--' + slug for slug in SLUGS]
 # the historical seasonal-combined-r1 collage (FRIDAY##seasonal-graphic), which stays history.
 DRAFT = FRIDAY + '##seasonal-generated-draft-r2'
 ROUTE = 'root-managed-generated-master-format-exports-r2'
-MASTER = {'path': 'outputs/next-week-20261009/seasonal-generated-draft-r2/master.png',
-          'sha256': '2185278375e537404b7b3a97ab61a654ef78a30ec26e6ed1a351c8d94c5ff70b'}
+MASTER = {'path': 'outputs/next-week-20261009/seasonal-generated-draft-r4/master.png',  # the approved master config pins
+          'sha256': '2ed1cdcd28e7d62544ab12f34054c99883dd89ed1d6fddc5a98551ea0de29964'}
 
 
 def row(job_id, source_row, product, **extra):

@@ -58,6 +58,36 @@ class RelocatedRecordTests(unittest.TestCase):
         finally:
             record.chmod(0o644)
 
+    def test_live_spec_naming_the_old_absolute_path_protects_the_moved_file(self):
+        (self.root / 'data/state/cleanup-retained-receipts/retire.jsonl').unlink()  # only the live declaration protects it
+        spec = self.root / 'outputs/batch/notes-spec.json'; spec.parent.mkdir(parents=True)
+        spec.write_text(json.dumps({'layers': [{'notes': [{'png': self.old + '/outputs/library/original.png'}]}]}))
+        declared = reusable_inputs.discover(str(self.root))
+        moved = os.path.join(str(self.root), 'outputs/library/original.png')
+        self.assertIn(moved, declared)
+        self.assertEqual(reusable_inputs.protected_within(str(self.root), ['outputs/library'], declared).keys(),
+                         {'outputs/library/original.png'})  # the cleanup boundary sees it at its current place
+
+    def test_review_planned_spec_recorded_under_the_old_root_is_still_read(self):
+        (self.root / 'data/state/cleanup-retained-receipts/retire.jsonl').unlink()  # only the live declaration protects it
+        spec = self.root / 'docs/planned-spec.json'; spec.parent.mkdir(parents=True)  # not scanned: only the review names it
+        spec.write_text(json.dumps({'layers': [{'notes': [{'png': 'outputs/library/original.png'}]}]}))
+        reviews = self.root / 'data/state/reviews'; reviews.mkdir(parents=True)
+        (reviews / 'job.json').write_text(json.dumps({'scent_assessment': {'planned_notes_specs': [
+            {'path': self.old + '/docs/planned-spec.json', 'sha256': reusable_inputs._sha(str(spec))}]}}))
+        declared = reusable_inputs.discover(str(self.root))
+        self.assertIn(os.path.join(str(self.root), 'outputs/library/original.png'), declared)
+
+    def test_a_warm_cache_still_sees_the_record_become_unreadable(self):
+        record = self.root / reusable_inputs.RELOCATIONS
+        self.assertEqual(reusable_inputs._previous_roots(str(self.root)), [self.old])  # warm
+        record.chmod(0)
+        try:
+            with self.assertRaisesRegex(ValueError, 'relocation record unreadable'):
+                reusable_inputs._previous_roots(str(self.root))
+        finally:
+            record.chmod(0o644)
+
     def test_bundle_dependency_record_is_recognised_after_the_move(self):
         self.assertTrue(reusable_inputs._dependencies_persisted(str(self.root), self.bundle_now))
         self.assertFalse(reusable_inputs._dependencies_persisted(str(self.root), self.bundle_now.replace('0123456789ab', 'ffffffffffff')))

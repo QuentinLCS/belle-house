@@ -312,7 +312,8 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
     # the change-aware refresh sees declarations added while members were hashed.
     paths = {str(p) for _, p, *_ in plans}
     member_ids = {(m['device'], m['inode']) for m, *_ in plans}
-    for index in (declared, reusable_inputs.refresh(store.root, declared, store=store)):
+    fresh = reusable_inputs.refresh(store.root, declared, store=store)
+    for index in (declared, fresh):
         ids = reusable_inputs.identities(store.root, index)
         clash = sorted(str(p) for m, p, _, exists, *_ in plans if exists and (m['device'], m['inode']) in ids)
         require(not clash, 'Reusable library input is not disposable: ' + (clash[0] if clash else ''))
@@ -323,6 +324,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
         except OSError:
             return path in paths
         return (st.st_dev, st.st_ino) in member_ids
+    declared = fresh  # durable records come from the freshest index: a declaration seen only by the refresh counts too
     orphaning = {k: v for k, v in declared.items() if os.path.exists(k) and not member(k)
                  and all(member(d['source']) for d in v['declared_by'])}
     # A bundle losing its receipt or manifest loses the only list of what it retains (originals, source draft,

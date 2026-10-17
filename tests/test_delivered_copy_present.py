@@ -1,5 +1,5 @@
 """desktop_delivery.delivered_copy_present: proof that a recorded delivery is still exactly the file in Drive."""
-import os, sys, tempfile, time, unittest
+import json, os, sqlite3, sys, tempfile, time, unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -17,18 +17,15 @@ class DeliveredCopyTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name) / 'Week'; self.folder.mkdir()
         self.file = self.folder / 'hero.png'; self.file.write_bytes(b'x' * 10)
-        self.t = float(int(time.time()) - 600)  # whole seconds: exact through isoformat and utime
+        self.t = float(int(time.time()) - 600)  # whole seconds: exact through utime
         os.utime(self.file, (self.t, self.t))
         self.body = {'destination': str(self.file), 'remote_id': 'ID1', 'bytes': 10, 'sha256': desktop.sha(self.file),
                      'handed_at': stamp(self.t + 2)}
+        self.marker = {'mtime': self.t, 'sha256': self.body['sha256']}
         ids = patch.object(desktop, 'drive_id', side_effect=lambda p: 'ID1'); self.drive_id = ids.start(); self.addCleanup(ids.stop)
 
     def online_only(self):
         p = patch.object(desktop, '_dataless', return_value=True); p.start(); self.addCleanup(p.stop)
-
-    def readback(self, modified, wrapped=True):
-        meta = {'id': 'ID1', 'modified_time': stamp(modified)}
-        return {'metadata': {'structuredContent': meta}} if wrapped else {'metadata': meta}
 
     # copies Drive keeps on this Mac: exact bytes
     def test_local_copy_is_delivered_only_with_its_exact_bytes(self):
@@ -52,41 +49,67 @@ class DeliveredCopyTests(unittest.TestCase):
         with self.assertRaises(OSError):
             desktop.delivered_copy_present(unbound)
 
-    # online-only copies: content-version evidence, never a download
-    def test_online_only_copy_uses_drive_modified_time_without_reading_bytes(self):
+    # online-only copies: the marker of the last exact-byte check, never a download
+    def test_online_only_copy_needs_its_byte_check_marker_and_never_reads_bytes(self):
         self.online_only()
         with patch.object(desktop, 'sha', side_effect=AssertionError('online-only bytes must not be read')):
-            for wrapped in (True, False):
-                body = {**self.body, 'cloud_readback': self.readback(self.t, wrapped)}
-                self.assertTrue(desktop.delivered_copy_present(body))
-                os.utime(self.file, (self.t + 60, self.t + 60))  # edited in Drive a minute later
-                self.assertFalse(desktop.delivered_copy_present(body))
-                os.utime(self.file, (self.t, self.t))
+            self.assertTrue(desktop.delivered_copy_present(self.body, self.marker))
+            # Drive's readback (ID, name, parent, size, modified_time) is not content evidence
+            readback = {'metadata': {'structuredContent': {'id': 'ID1', 'modified_time': stamp(self.t + 60)}}}
+            os.utime(self.file, (self.t + 60, self.t + 60))
+            with self.assertRaisesRegex(OSError, 'changed time since its last byte check'):
+                desktop.delivered_copy_present({**self.body, 'cloud_readback': readback}, self.marker)
+            with self.assertRaisesRegex(OSError, 'no content-version evidence'):
+                desktop.delivered_copy_present({**self.body, 'cloud_readback': readback})
 
-    def test_online_only_copy_timestamp_boundaries(self):
+    def test_online_only_copy_newer_than_its_marker_is_unverifiable_not_delivered(self):
         self.online_only()
-        body = {**self.body, 'cloud_readback': self.readback(self.t)}
-        for delay, delivered in ((0.7, True), (1.0, True), (1.2, False), (5.0, False)):
+        for delay in (0.001, 1.0, 20.0):
             with self.subTest(delay=delay):
                 os.utime(self.file, (self.t + delay, self.t + delay))
-                self.assertIs(desktop.delivered_copy_present(body), delivered)
-
-    def test_online_only_copy_uses_a_content_verified_marker_exactly(self):
-        self.online_only()
-        marked = {**self.body, 'content_verified': {'mtime': self.t, 'sha256': self.body['sha256']}}
-        self.assertTrue(desktop.delivered_copy_present(marked))
-        os.utime(self.file, (self.t + 1, self.t + 1))  # any later edit moves the time
-        self.assertFalse(desktop.delivered_copy_present(marked))
-        stale = {**marked, 'content_verified': {'mtime': self.t + 1, 'sha256': 'f' * 64}}  # marker for other bytes
-        with self.assertRaisesRegex(OSError, 'no content-version evidence'):
-            desktop.delivered_copy_present(stale)
+                with self.assertRaisesRegex(OSError, 'changed time since its last byte check'):
+                    desktop.delivered_copy_present(self.body, self.marker)
+        with self.assertRaisesRegex(OSError, 'no content-version evidence'):  # a marker for other bytes
+            desktop.delivered_copy_present(self.body, {'mtime': self.t + 99, 'sha256': 'f' * 64})
 
     def test_online_only_copy_without_evidence_or_id_is_unverifiable(self):
         self.online_only()
         with self.assertRaisesRegex(OSError, 'no content-version evidence'):  # the handoff time is not evidence
             desktop.delivered_copy_present(self.body)
         with self.assertRaisesRegex(OSError, 'online-only'):
-            desktop.delivered_copy_present({**self.body, 'remote_id': None})
+            desktop.delivered_copy_present({**self.body, 'remote_id': None}, self.marker)
+
+    # markers: their own table, from an unchanged instance only, never inside the (identity-pinned) receipt
+    def db(self):
+        c = sqlite3.connect(':memory:'); c.execute('CREATE TABLE desktop_transfers(id,body)')
+        c.execute('INSERT INTO desktop_transfers VALUES(?,?)', ('t', json.dumps(self.body)))
+        return c
+
+    def test_marker_follows_the_local_copy_once_drive_settles_its_time_without_touching_the_receipt(self):
+        c = self.db(); raw = c.execute('SELECT body FROM desktop_transfers').fetchone()[0]
+        os.utime(self.file, (self.t + 12, self.t + 12))  # Drive moved the time after the upload settled
+        self.assertTrue(desktop.refresh_content_marker(c, 't', self.body, self.file))
+        self.assertEqual(desktop.content_marker(c, 't'), {'sha256': self.body['sha256'], 'mtime': self.t + 12})
+        self.assertEqual(c.execute('SELECT body FROM desktop_transfers').fetchone()[0], raw)  # pinned receipts stay valid
+        self.assertFalse(desktop.refresh_content_marker(c, 't', self.body, self.file))  # already current
+        self.file.write_bytes(b'y' * 10); os.utime(self.file, (self.t + 30, self.t + 30))
+        self.assertFalse(desktop.refresh_content_marker(c, 't', self.body, self.file))  # other bytes: never marked
+        self.assertEqual(desktop.content_marker(c, 't')['mtime'], self.t + 12)
+        with patch.object(desktop, '_dataless', return_value=True):  # online-only: never read to refresh
+            self.assertFalse(desktop.refresh_content_marker(c, 't', self.body, self.file))
+
+    def test_an_edit_while_hashing_never_produces_a_marker(self):
+        c = self.db(); real = os.fstat; calls = []
+        def fstat(fd):  # the copy is edited in Drive between the first and the last look
+            st = real(fd); calls.append(st)
+            if len(calls) % 2 == 0:  # every hashing attempt sees the edit
+                os.utime(self.file, (self.t + 5, self.t + 5)); st = real(fd)
+            return st
+        with patch.object(desktop.os, 'fstat', side_effect=fstat):
+            with self.assertRaisesRegex(OSError, 'changed while it was hashed'):
+                desktop.record_marker(c, 't', self.file, self.body['sha256'], 'test')
+            self.assertFalse(desktop.refresh_content_marker(c, 't', self.body, self.file))  # best effort: no marker, no error
+        self.assertIsNone(desktop.content_marker(c, 't'))
 
     def test_unreachable_drive_folder_raises_instead_of_republishing(self):
         with self.assertRaisesRegex(OSError, 'Drive destination unavailable'):

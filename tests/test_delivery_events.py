@@ -104,7 +104,7 @@ class EventTests(unittest.TestCase):
         op={'remote_id':None,'parent_id':'P','sha256':None,'job':None,'asset_slot':None,'old_name':None,'new_name':'renamed.png'}
         with self.store.connect() as c:
             names.init(c);c.execute('INSERT INTO desktop_name_migrations VALUES(?,?,?,?,?,?)',('m-'+transfer,'x',transfer,status,json.dumps({'operation':op}),'now'))
-        return lambda body:body['destination']=='/D/renamed.png'  # only the renamed file exists in Drive
+        return lambda body,marker=None:body['destination']=='/D/renamed.png'  # only the renamed file exists in Drive
     def test_renamed_delivery_stays_delivered_and_an_unverified_rename_holds(self):
         present=self.rename('t')
         with patch.object(events.desktop,'delivered_copy_present',side_effect=present):
@@ -127,6 +127,30 @@ class EventTests(unittest.TestCase):
             r=self.release(at(2026,10,15,9,0))
         self.assertEqual((r['status'],list(r['jobs']),self.published),('held',['2026-10-22-morning'],[]))
         self.assertEqual(self.event()['status'],'armed')
+    def test_release_wake_skips_members_delivered_since_arming(self):
+        self.arm()
+        with self.store.connect() as c:  # the armed date's member was handed through another route meanwhile
+            c.execute("INSERT INTO desktop_transfers VALUES('t22','2026-10-22-morning','hero:square','s2026-10-22','sig','cloud_verified',?,'now')",(json.dumps({'signature':'sig','parent_id':'P','destination':'/D/f.png'}),))
+            c.execute("INSERT INTO desktop_slots VALUES('2026-10-22-morning','hero:square','t22')")
+        r=self.release(at(2026,10,15,9,0))
+        self.assertEqual((r['status'],r['publish'],self.published,self.event()['status']),('no_pending',None,[],'consumed'))
+
+    def test_partially_delivered_day_wake_publishes_only_the_pending_member(self):
+        m={'revision':'first-try-delivery-manifest-r1','authorization':{'path':'auth.json','sha256':'a'},
+           'exports':[{'job':'2026-10-22-morning','slot':slot,'sha256':'s'+slot,'path':f'outputs/{slot}.png'} for slot in ('hero:square','hero:feed')]}
+        mp=self.root/'manifest-two-slots.json';mp.write_text(json.dumps(m))
+        (self.root/events.ENROLLMENT).write_text(json.dumps({'revision':'first-try-delivery-enrollment-r1','manifest':{'path':mp.name,'sha256':desktop.sha(mp)}}))
+        self.store.jobs+=[{'id':'2026-10-22-morning','date':'2026-10-22'}]
+        self.finish(at(2026,10,13,12));self.published.clear()
+        with self.store.connect() as c:  # one of the two members was handed through another route meanwhile
+            c.execute("INSERT INTO desktop_transfers VALUES('tsq','2026-10-22-morning','hero:square','shero:square','sig','cloud_verified',?,'now')",(json.dumps({'signature':'sig','parent_id':'P','destination':'/D/f.png'}),))
+            c.execute("INSERT INTO desktop_slots VALUES('2026-10-22-morning','hero:square','tsq')")
+        r=self.release(at(2026,10,15,9,0))
+        self.assertEqual((r['status'],len(self.published)),('released',1))
+        execution=json.loads(Path(self.published[0]).read_text())
+        self.assertEqual([x['slot'] for x in execution['exports']],['hero:feed'])  # the delivered member is not resubmitted
+        self.assertEqual(self.event()['execution']['path'],self.published[0])
+
     def test_wake_unlinks_its_own_plist_never_boots_itself_out_and_consumes_once(self):
         self.arm();r=self.release(at(2026,10,15,9,0))
         self.assertEqual((r['status'],r['self_bootout']),('released',False));self.assertFalse(events.plist_path('2026-10-22').exists())

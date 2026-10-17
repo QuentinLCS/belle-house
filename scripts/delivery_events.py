@@ -56,9 +56,13 @@ def _delivered(store,job,slot,sha,live):
     sig,parent,dest=live[job]
     if not (row['signature']==b.get('signature')==sig and b.get('parent_id')==parent and str(Path(b.get('destination') or '.').parent)==dest):
         return False
-    try:return desktop.delivered_copy_present(b)  # the recorded file must still be the one in Drive
+    with store.connect() as c:marker=desktop.content_marker(c,row['id'])
+    try:present=desktop.delivered_copy_present(b,marker)  # the recorded file must still be the one in Drive
     except OSError as exc:  # unverifiable is not delivered, and it holds publishing (reported like a live-binding failure)
         live[job]='Drive copy unverifiable: '+str(exc);return False
+    if present:  # a local copy just proven byte-exact moves its marker to the time Drive settled on
+        with store.connect() as c:desktop.refresh_content_marker(c,row['id'],b,b['destination'])
+    return present
 
 def subsets(store,ident,today,live):
     """Immutable per-date subsets of the pinned manifest. Past dates and exact delivered members are dropped
@@ -195,16 +199,32 @@ def release_event(store,day,*,desktop_lock,now=None):
     if ident is None or (ident['sha256'],ident['manifest'])!=(event['enrollment_sha256'],event['manifest']):
         return {**base,'status':'held','reason':'Root enrollment missing or changed since arming; this event never consumes another manifest'}
     verify_subset(store,event);runtime(store.root)
-    live={};_pending_slots(store,event['subset'],live)
+    live={};pending=_pending_slots(store,event['subset'],live)
     unverified=sorted(k for k,v in live.items() if isinstance(v,str))
     if unverified:  # before claiming or publishing anything, as workflow-finished does; the saved event stays armed
         return {**base,'status':'held','reason':'Unverifiable job or Drive copy; saved event stays armed for workflow-finished','jobs':{k:live[k] for k in unverified}}
-    _probe(store,'release-'+day)
-    _write(p,{**event,'status':'claimed','claimed_at':now.isoformat()})
-    result=ftd.publish(store,event['subset']['path'],desktop_lock=desktop_lock)
-    _write(p,{**event,'status':'consumed','claimed_at':now.isoformat(),'publish_status':result.get('status')})
+    # Only members not exactly delivered since arming are submitted, through an immutable execution manifest.
+    rows=[r for r in json.loads(ftd.pin(store.root,event['subset']).read_text())['exports'] if (r['job'],r['slot'],r['sha256']) in pending]
+    if not rows:
+        _write(p,{**event,'status':'consumed','claimed_at':now.isoformat(),'publish_status':'no_pending'})
+        return {**base,'status':'no_pending','publish':None,'celebrity_library':_library_boundary(store,desktop_lock,False)}
+    execution=_execution(store,event,rows);_probe(store,'release-'+day)
+    _write(p,{**event,'status':'claimed','claimed_at':now.isoformat(),'execution':execution})
+    result=ftd.publish(store,execution['path'],desktop_lock=desktop_lock)
+    _write(p,{**event,'status':'consumed','claimed_at':now.isoformat(),'execution':execution,'publish_status':result.get('status')})
     library=_library_boundary(store,desktop_lock,result.get('status')=='blocked')
     return {**base,'status':'blocked' if result.get('status')=='blocked' else 'released','publish':result,'celebrity_library':library}
+
+def _execution(store,event,rows):
+    """Immutable execution manifest for one day wake: only the saved subset's pending rows, bound to that subset and
+    the pinned manifest. Content-addressed, since transfers pin it for recheck and recovery."""
+    sub=json.loads(ftd.pin(store.root,event['subset']).read_text())
+    body={**{k:v for k,v in sub.items() if k!='exports'},'exports':rows,'derived_from':{**sub['derived_from'],'subset':event['subset']}}
+    data=json.dumps(body,indent=2,sort_keys=True).encode();digest=hashlib.sha256(data).hexdigest()
+    path=event_path(store.root,event['posting_date']).parent/f"{event['posting_date']}-exec-{digest[:16]}.manifest.json"
+    if not path.is_file():_write(path,data)
+    require(desktop.sha(path)==digest,'Day execution manifest changed: '+str(path))
+    return {'path':str(path),'sha256':digest}
 
 def busy(day):
     """Lock busy at the wake: no retry loop. The saved event stays armed, and the next locked

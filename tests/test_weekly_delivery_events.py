@@ -289,7 +289,7 @@ class WeeklyEventTests(unittest.TestCase):
         op={'remote_id':None,'parent_id':'P','sha256':None,'job':None,'asset_slot':None,'old_name':None,'new_name':'renamed.png'}
         with self.store.connect() as c:
             names.init(c);c.execute('INSERT INTO desktop_name_migrations VALUES(?,?,?,?,?,?)',('m-'+transfer,'x',transfer,status,json.dumps({'operation':op}),'now'))
-        return lambda body:body['destination']=='/D/renamed.png'  # only the renamed file exists in Drive
+        return lambda body,marker=None:body['destination']=='/D/renamed.png'  # only the renamed file exists in Drive
     def test_renamed_delivery_stays_delivered_and_an_unverified_rename_holds(self):
         present=self.rename('t2026-10-15')
         with patch.object(events.desktop,'delivered_copy_present',side_effect=present):

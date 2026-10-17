@@ -61,8 +61,10 @@ def retained_inputs(store, record_job, roots, protected, index):
     except (OSError,ValueError):prior=[]
     for item in prior:
         rel=item.get('path') if isinstance(item,dict) else None
-        if isinstance(rel,str) and rel not in seen and (store.root/rel).is_file():
-            items.append(item);seen.add(rel)
+        here=reusable_inputs._current(store.root,rel) if isinstance(rel,str) else None  # also re-roots an old absolute path
+        if here and os.path.isfile(here):
+            rel=os.path.relpath(here,store.root)
+            if rel not in seen:items.append({**item,'path':rel});seen.add(rel)
     return items
 
 

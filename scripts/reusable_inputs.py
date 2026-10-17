@@ -58,12 +58,19 @@ def _declare(out, root, value, pin, source, field):
     p = _path(root, value)
     if p is None:
         return
-    entry = out.setdefault(p, {'sha256': set(), 'declared_by': []})
-    if isinstance(pin, str) and len(pin) == 64:
-        entry['sha256'].add(pin)
     by = {'source': str(source), 'field': field}
-    if by not in entry['declared_by']:
-        entry['declared_by'].append(by)
+    for here in _here(root, p):  # an absolute path recorded before the project moved also protects its new location
+        entry = out.setdefault(os.path.normpath(here), {'sha256': set(), 'declared_by': []})
+        if isinstance(pin, str) and len(pin) == 64:
+            entry['sha256'].add(pin)
+        if by not in entry['declared_by']:
+            entry['declared_by'].append(by)
+
+
+def _current(root, value):
+    """The existing file a declared path names now: its recorded location, else where the project move put it."""
+    p = _path(root, value)
+    return next((h for h in _here(root, p) if os.path.isfile(h)), p) if p else None
 
 
 def _art(out, root, item, value, source, field):
@@ -172,11 +179,29 @@ def _bundle_files(directory):
 RELOCATIONS = 'data/state/project-relocations.json'  # {"previous_roots": [absolute paths this project lived at]}
 
 
+_RELOCATION_CACHE = {}
+
+
 def _previous_roots(root):
     """Recorded previous project roots. No record means the project never moved; a record that cannot be read or
     is malformed raises, so cleanup holds instead of protecting only the old, vanished locations."""
+    record = Path(root) / RELOCATIONS
     try:
-        data = (Path(root) / RELOCATIONS).read_bytes()
+        st = record.stat()
+    except FileNotFoundError:
+        return []
+    except OSError as exc:
+        raise ValueError('Project relocation record unreadable; cleanup held: ' + str(exc)) from exc
+    key = (str(record), st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino)  # ctime: permission changes too
+    if key not in _RELOCATION_CACHE:
+        _RELOCATION_CACHE.clear()
+        _RELOCATION_CACHE[key] = _read_previous_roots(record)
+    return _RELOCATION_CACHE[key]
+
+
+def _read_previous_roots(record):
+    try:
+        data = record.read_bytes()
     except FileNotFoundError:
         return []
     except OSError as exc:
@@ -402,7 +427,7 @@ def _reviews(out, root):
                 _declare(out, root, item.get('path'), item.get('sha256'), p,
                          'scent_assessment.current_card_illustration_bindings[].path')
         for item in _list(sa.get('planned_notes_specs')):
-            spec = _path(root, item.get('path')) if isinstance(item, dict) else None
+            spec = _current(root, item.get('path')) if isinstance(item, dict) else None
             # A missing or changed planned spec declares nothing new.
             if not spec or os.path.islink(spec) or not os.path.isfile(spec) or _sha(spec) != item.get('sha256'):
                 continue

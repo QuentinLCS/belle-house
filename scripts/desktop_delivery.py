@@ -56,7 +56,8 @@ def init(c):
     init_logo_corrections(c)
     c.executescript('''CREATE TABLE IF NOT EXISTS desktop_transfers(
       id TEXT PRIMARY KEY,job TEXT,slot TEXT,sha256 TEXT,signature TEXT,status TEXT,body TEXT,updated TEXT);
-      CREATE TABLE IF NOT EXISTS desktop_slots(job TEXT,slot TEXT,transfer_id TEXT,PRIMARY KEY(job,slot));''')
+      CREATE TABLE IF NOT EXISTS desktop_slots(job TEXT,slot TEXT,transfer_id TEXT,PRIMARY KEY(job,slot));
+      CREATE TABLE IF NOT EXISTS desktop_content_markers(transfer_id TEXT PRIMARY KEY,sha256 TEXT,mtime REAL,verified_at TEXT,basis TEXT);''')
 
 
 def save_status(root,body):
@@ -702,6 +703,8 @@ def write_file(store,body):
         body.update(phase='handed',remote_id=current_id,handed_at=dd.stamp(),verification='Local exact-byte readback only; Google Drive desktop manages cloud synchronization')
         with store.connect() as c:
             c.execute('UPDATE desktop_transfers SET status=?,body=?,updated=? WHERE id=?',('handed_to_drive',json.dumps(body),dd.stamp(),token))
+            try:record_marker(c,token,dest,body['sha256'],'exact-byte readback at handoff')
+            except OSError:pass  # no marker: a later local byte check or verify-delivered-copies provides it
             if body.get('historical_logo_correction'):
                 from historical_logo_corrections import record_completed
                 record_completed(c,body,token)
@@ -1155,13 +1158,13 @@ def event_mode_hold(store):
 
 def main():
     from dashboard import Store
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access','retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','first-try-delivery','workflow-finished','release-event','release-week'])
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access','retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','first-try-delivery','workflow-finished','release-event','release-week','verify-delivered-copies'])
     parser.add_argument('--request',help='provision-folders: exact local JSON request')
     parser.add_argument('--dry-run',action='store_true',help='retire-scent-cards: validate without removing files')
     parser.add_argument('--python',help='install: worker interpreter (default: the current one)')
     parser.add_argument('--nonce',help=argparse.SUPPRESS)
     parser.add_argument('--job',help='archive/restore: exact job ID')
-    parser.add_argument('--day',help='replan-day/release-event: posting date YYYY-MM-DD');parser.add_argument('--basis',help='replan-day: why the schedule changed')
+    parser.add_argument('--day',help='replan-day/release-event: posting date YYYY-MM-DD; verify-delivered-copies: first job date (default today)');parser.add_argument('--basis',help='replan-day: why the schedule changed')
     parser.add_argument('--week',help='release-week: Monday YYYY-MM-DD of the posting week')
     args=parser.parse_args();s=Store()
     if args.command=='release-event' and not re.fullmatch(r'\d{4}-\d{2}-\d{2}',args.day or ''):parser.error('release-event requires --day YYYY-MM-DD')
@@ -1181,7 +1184,7 @@ def main():
                 import delivery_events;print(json.dumps(delivery_events.busy(args.day)))
             elif args.command=='release-week':
                 import weekly_delivery_events;print(json.dumps(weekly_delivery_events.busy(args.week)))
-            elif args.command in {'retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','workflow-finished'}:print(json.dumps({'status':'worker_busy','reason':'The desktop worker owns the delivery lock'}))
+            elif args.command in {'retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','workflow-finished','verify-delivered-copies'}:print(json.dumps({'status':'worker_busy','reason':'The desktop worker owns the delivery lock'}))
             return
         status_path=s.root/'data/state/desktop-delivery-status.json'
         try:previous=json.loads(status_path.read_text()) if status_path.exists() else {}
@@ -1244,6 +1247,8 @@ def main():
                 import desktop_folder_provision
                 if not args.request:raise ValueError('Exact provisioning request is required')
                 result=desktop_folder_provision.provision(s.root,s.inputs()[1],json.loads(Path(args.request).read_text()),dry_run=args.dry_run)
+            elif args.command=='verify-delivered-copies':  # attended remedy: downloads online-only copies to prove them
+                result=verify_delivered_copies(s,lock,args.day or datetime.now().date().isoformat())
             elif args.command=='first-try-delivery':
                 import first_try_delivery
                 if not args.request:raise ValueError('Pinned first-try manifest required')
@@ -1299,12 +1304,12 @@ def log_signature(value):
     return dd.digest(strip(value))
 
 
-def delivered_copy_present(body):
+def delivered_copy_present(body,marker=None):
     """Proof that a recorded delivery is still exactly the file in Drive, without ever downloading it.
-    A copy Drive keeps on this Mac is hashed against the recorded sha256. An online-only copy needs content-version
-    evidence instead: Drive's own modified_time from the cloud readback, or a content_verified marker left by a one-time
-    exact-byte check (Drive moves the modification time on any edit). A missing file or another Drive ID or size is not
-    delivered; an unreachable folder, a copy without an ID or without that evidence raises, so a run holds."""
+    A copy Drive keeps on this Mac is hashed against the recorded sha256. An online-only copy needs the content marker of
+    its last exact-byte check (desktop_content_markers), and a modification time no newer than it (Drive moves it on any edit). A missing
+    file or another Drive ID or size is not delivered; an unreachable folder, a copy without an ID or evidence, or an
+    online-only copy changed since its last byte check raises, so a run holds instead of guessing."""
     path=Path(body.get('destination') or '')
     if not path.parent.is_dir():raise OSError('Drive destination unavailable: '+str(path.parent))
     if path.is_symlink() or not path.is_file():return False
@@ -1315,7 +1320,10 @@ def delivered_copy_present(body):
     if not _dataless(path):
         return bool(body.get('sha256')) and sha(path)==body['sha256']
     if not body.get('remote_id'):raise OSError('Unbound delivered copy is online-only; not downloaded to verify it: '+str(path))
-    return st.st_mtime<=_content_version_limit(body)
+    if st.st_mtime<=_content_version_limit(body,marker):return True
+    # Newer than the last byte check: an edit, or Drive's own time update after the upload settled. Never "delivered",
+    # never blindly re-sent: unverifiable until verify-delivered-copies re-proves the bytes.
+    raise OSError('Online-only delivered copy changed time since its last byte check: '+str(path))
 
 
 def _dataless(path):
@@ -1323,22 +1331,79 @@ def _dataless(path):
     return bool(os.stat(path).st_flags & 0x40000000)
 
 
-def _content_version_limit(body):
-    """Latest modification time of the delivered content for an online-only copy: Drive's recorded modified_time
-    (local copies observed at most 0.7 s later) or a content_verified marker's exact time. Nothing else is evidence."""
-    import ast
-    parse=lambda v:ast.literal_eval(v) if isinstance(v,str) else v
-    try:  # wrapped ({'structuredContent': {...}}) or unwrapped metadata, as verify_cloud accepts and stores them
-        metadata=parse(parse(body.get('cloud_readback') or {}).get('metadata') or {})
-        meta=parse(metadata.get('structuredContent',metadata)) or {}
-        modified=meta.get('modified_time') or meta.get('modifiedTime')
-    except (ValueError,SyntaxError,AttributeError):
-        modified=None
-    if modified:return datetime.fromisoformat(modified.replace('Z','+00:00')).timestamp()+1
-    marker=body.get('content_verified')
-    if isinstance(marker,dict) and isinstance(marker.get('mtime'),(int,float)) and marker.get('sha256')==body.get('sha256'):
+def stable_digest(path):
+    """(sha256, mtime) of one unchanged instance of path: hashed through an open descriptor, with its identity, size,
+    modification and change times equal before and after and the path still naming it. Raises when it changed."""
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+    try:
+        before=os.fstat(fd);h=hashlib.sha256()
+        with os.fdopen(os.dup(fd),'rb') as f:
+            for block in iter(lambda:f.read(1024*1024),b''):h.update(block)
+        after=os.fstat(fd);named=os.stat(path)
+    finally:
+        os.close(fd)
+    key=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+    if key(before)!=key(after) or key(named)!=key(after):raise OSError('Delivered copy changed while it was hashed: '+str(path))
+    return h.hexdigest(),after.st_mtime
+
+
+def record_marker(c,transfer_id,path,expected,basis):
+    """Store content-version evidence for a delivered copy, outside its (identity-pinned) transfer receipt: the time of
+    an unchanged instance proven to hold the expected bytes. Returns whether it was recorded."""
+    if not expected:return False
+    c.execute('CREATE TABLE IF NOT EXISTS desktop_content_markers(transfer_id TEXT PRIMARY KEY,sha256 TEXT,mtime REAL,verified_at TEXT,basis TEXT)')
+    digest,mtime=stable_digest(path)
+    if digest!=expected:return False
+    c.execute('INSERT OR REPLACE INTO desktop_content_markers VALUES(?,?,?,?,?)',(transfer_id,digest,mtime,dd.stamp(),basis))
+    return True
+
+
+def content_marker(c,transfer_id):
+    row=c.execute('SELECT sha256,mtime FROM desktop_content_markers WHERE transfer_id=?',(transfer_id,)).fetchone() if c.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='desktop_content_markers'").fetchone() else None
+    return {'sha256':row[0],'mtime':row[1]} if row else None
+
+
+def _content_version_limit(body,marker):
+    """Latest modification time of the delivered content for an online-only copy: the marker of the last exact-byte
+    check of these bytes. Drive's readback (ID, name, parent, size) never vouches for content."""
+    if body.get('sha256') and isinstance(marker,dict) and isinstance(marker.get('mtime'),(int,float)) and marker.get('sha256')==body['sha256']:
         return marker['mtime']
     raise OSError('Online-only delivered copy has no content-version evidence: '+str(body.get('destination')))
+
+
+def refresh_content_marker(c,transfer_id,body,path):
+    """While Drive keeps the copy on this Mac, re-prove its bytes and move its marker to its current time (Drive moves a
+    fresh upload's time once its sync settles). Best effort: never fails the run that proved the copy."""
+    try:
+        path=Path(path)
+        if not path.is_file() or _dataless(path) or not body.get('sha256'):return False
+        marker=content_marker(c,transfer_id)
+        if marker and marker['sha256']==body['sha256'] and marker['mtime']==os.stat(path).st_mtime:return False
+        return record_marker(c,transfer_id,path,body['sha256'],'exact-byte check of the local Drive copy')
+    except OSError:
+        return False
+
+
+def verify_delivered_copies(store,desktop_lock,since):
+    """Operator remedy: read every delivered copy dated since `since` at its current (rename-aware) path - downloading
+    online-only copies once - and record a content marker for each whose bytes equal the recorded sha256."""
+    from desktop_prepared_delivery import require_lock
+    from desktop_name_migration import effective_receipt
+    require_lock(store,desktop_lock);out={'checked':0,'marked':0,'missing':0,'differ':[],'changed_while_hashed':0,'unresolved':0}
+    with store.connect() as c:
+        rows=c.execute("SELECT t.id,t.body FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id "
+                       "WHERE t.status IN ('handed_to_drive','cloud_verified') AND s.job>=?",(since,)).fetchall()
+        for row in rows:
+            out['checked']+=1;body=json.loads(row['body'])
+            try:path=Path(effective_receipt(c,row['id'],body)['destination'])
+            except ValueError:out['unresolved']+=1;continue
+            if not path.is_file():out['missing']+=1;continue
+            try:marked=record_marker(c,row['id'],path,body.get('sha256'),'exact-byte check of the Drive copy (verify-delivered-copies)')
+            except OSError:out['changed_while_hashed']+=1;continue  # an online-only copy is downloaded once here
+            if marked:out['marked']+=1
+            else:out['differ'].append(str(path))
+    return out
 
 
 def worker_log():
@@ -1387,5 +1452,6 @@ def verify_cloud(store,token,metadata):
             raise ValueError('Cloud file metadata differs from handed-off file')
         b['cloud_readback']={'checked_at':dd.stamp(),'metadata':metadata,'basis':'Remote metadata ID/name/parent/size; local SHA256 is not claimed as a remote checksum'}
         c.execute("UPDATE desktop_transfers SET status='cloud_verified',body=?,updated=? WHERE id=?",(json.dumps(b),dd.stamp(),token))
+        refresh_content_marker(c,token,b,effective['destination'])  # Drive's time has settled by now
 
 if __name__=='__main__':main()
