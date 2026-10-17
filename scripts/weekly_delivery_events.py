@@ -2,7 +2,7 @@
 date of a Monday-Sunday week releases together at the previous Monday 09:00 local. Workflow completion publishes
 released weeks now (never a past date) and arms one saved event and one LaunchOnlyOnce `release-week` wake per
 later week, in a namespace apart from the r125 per-date events. No polling, generation, retry or connector upload."""
-import hashlib,json,os,plistlib,subprocess
+import hashlib,json,os,plistlib,sqlite3,subprocess
 from datetime import date,datetime,timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -164,14 +164,14 @@ def workflow_finished(store,*,desktop_lock,now=None):
             if armed:out['retired'].append(retire(week))
             probed=probed or events._probe(store,'workflow-finished')
             try:res=ftd.publish(store,subset['path'],desktop_lock=desktop_lock)
-            except (ValueError,OSError,KeyError) as exc:
+            except Exception as exc:  # any publisher error (e.g. a locked database), not only expected ones
                 # The publisher may have written before raising: stop this run's publishing; no retry here.
                 stopped=True;res={'status':'exception','reason':str(exc)}
                 out['held'].append({'week_start':week,'status':'held_publish_exception','reason':str(exc)})
             else:
                 stopped=res.get('status')=='blocked';out['published'].append({'week_start':week,'subset':subset,'publish':res})
             if armed:events._write(p,{**event,'status':'superseded_by_workflow','publish_status':res.get('status')})
-        except (ValueError,OSError,KeyError) as exc:
+        except (ValueError,OSError,KeyError,sqlite3.Error) as exc:
             out['held'].append({'week_start':week,'status':'held','reason':str(exc)})
     out['day_event_migration']=migrate_day_events(store,today,covered,live,now)
     out['held']+=[x for x in out['day_event_migration'] if x['status']!='migrated']
@@ -224,6 +224,9 @@ def release_week(store,week,*,desktop_lock,now=None):
     if ident is None or (ident['sha256'],ident['manifest'])!=(event['enrollment_sha256'],event['manifest']):
         return {**base,'status':'held','reason':'Root enrollment missing or changed since arming; this event never consumes another manifest'}
     verify_subset(store,event);events.runtime(store.root)
+    unresolved=events.unresolved_jobs(store,ident)
+    if unresolved:  # before claiming anything, as workflow-finished does; the saved event stays armed
+        return {**base,'status':'held','reason':'Enrolled job missing from the queue; saved event stays armed for workflow-finished','unresolved_jobs':unresolved}
     live={};today=now.astimezone(_zone(store.inputs()[1])).date();rows=_pending_rows(store,event['subset'],live,today)
     conflict=_day_conflicts(store,week,_keys(rows),today,live)
     if conflict:return {**base,'status':'held','reason':'Armed r125 day event holds members this week would not publish; saved event stays armed','day_events':conflict}

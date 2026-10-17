@@ -274,6 +274,7 @@ def _expected(d, root, contract_path=None, revision=None):
                           'icc_sha256': _sha(icc) if icc else None})
         images.append(image)
         profiles.append(icc)
+    require_rgba_sheet_profile([o['mode'] for o in originals], profiles)
     chunks = _partition(profiles)
     if len(chunks) + extra > MAX_INPUTS:
         raise ValueError('Sheets plus creative and guide inputs would still exceed the image tool limit')
@@ -936,6 +937,15 @@ def _probe(path, sha, unspecified_ok=False):
 PROFILE_SPACES = {'1': 'GRAY', 'L': 'GRAY', 'LA': 'GRAY', 'P': 'RGB', 'RGB': 'RGB', 'RGBA': 'RGB'}
 
 
+def require_rgba_sheet_profile(modes, profiles):
+    """Sheets are RGBA and keep their originals' profile: a greyscale original's embedded GRAY profile would be
+    attached to RGB(A) pixels, which no colour engine can transform. Refused before staging, never converted."""
+    gray = sorted({m for m, icc in zip(modes, profiles) if icc and PROFILE_SPACES.get(m) == 'GRAY'})
+    if gray:
+        raise ValueError(f'{"/".join(gray)} originals with an embedded GRAY profile cannot keep it on an RGBA sheet; '
+                         'refused, never converted')
+
+
 def _check_profile(path, icc, mode):
     """Every strategy: an embedded profile must parse and describe the original's own colour space. Only read;
     the bytes are never converted, rewritten or stripped, and a failure stops preparation before any canvas."""
@@ -964,6 +974,7 @@ def _decide(sizes, modes, profiles, budget):
     distinct = len(set(profiles))
     decision = {'sheet_budget': budget, 'distinct_profiles': distinct, 'native_sheet_pixels': None}
     if distinct <= budget:
+        require_rgba_sheet_profile(modes, profiles)  # native and copies keep each original's own profile
         chunks = _partition(profiles, budget)
         native = _fit(sizes, chunks, None)
         decision['native_sheet_pixels'] = native
@@ -1331,19 +1342,25 @@ def _auto_eligible(contract_path, root):
 def _one_per_role(d, root, derived_rel):
     """r3 is one-off: once any immutable r3 request exists for this job/role, only that same derived contract may
     reach preparation again (where request immutability then refuses); another source never gets a second bundle."""
+    import re
     from inspiration_selection import _usage_records
+    derived_name = re.compile(r'\.' + re.escape(AUTO_ADDITIONAL_REVISION) + r'-[0-9a-f]{12}\.json$')
     for path in _usage_records(root):
-        if path.name != 'request.json':
-            continue
         try:
             record = json.loads(path.read_text())
         except ValueError as error:
             raise ValueError(f'Unreadable immutable record {path}; reconcile before automatic preparation') from error
-        marker = record.get('input_sheets') if isinstance(record, dict) else None
-        contract = record.get('contract') if isinstance(record, dict) else None
-        if (isinstance(marker, dict) and marker.get('revision') == AUTO_ADDITIONAL_REVISION
-                and (record.get('job'), record.get('role')) == (d['job'], d['role'])
-                and not (isinstance(contract, dict) and contract.get('path') == derived_rel)):
+        if not isinstance(record, dict):
+            continue
+        contract = record.get('contract')
+        pinned = contract.get('path') if isinstance(contract, dict) else None
+        pinned = os.path.normpath(pinned) if isinstance(pinned, str) else None
+        if path.name == 'request.json':
+            marker = record.get('input_sheets')
+            r3 = isinstance(marker, dict) and marker.get('revision') == AUTO_ADDITIONAL_REVISION
+        else:  # the durable usage receipt outlives request cleanup; the derived contract's controlled name proves r3
+            r3 = pinned is not None and derived_name.search(pinned) is not None
+        if r3 and (record.get('job'), record.get('role')) == (d['job'], d['role']) and pinned != derived_rel:
             raise ValueError(f'{AUTO_ADDITIONAL_REVISION} already prepared {path} for {d["job"]} {d["role"]}; '
                              'it is one-off and never prepares another source for the same role')
 

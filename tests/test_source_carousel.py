@@ -974,6 +974,16 @@ class SheetICCTests(Env):
             with self.subTest(name), self.assertRaisesRegex(ValueError, 'different ICC colour profiles'):
                 sc.sheet_bytes(self.root, originals)
 
+    def test_greyscale_original_with_its_own_profile_is_refused_not_put_on_an_rgba_sheet(self):
+        def grey(name, icc):
+            path = self.root / f'outputs/icc/{name}.png'; path.parent.mkdir(parents=True, exist_ok=True)
+            Image.new('L', (90, 70), 120).save(path, format='PNG', **({'icc_profile': icc} if icc else {}))
+            return {'path': str(path.relative_to(self.root)), 'sha256': sc.sha_file(path)}
+        profiled = [grey(f'grey-icc-{k}', b'stand-in-gray-icc' * 24) for k in range(2)]
+        with self.assertRaisesRegex(ValueError, 'GRAY profile cannot keep it on an RGBA sheet'):
+            sc.sheet_bytes(self.root, profiled)
+        self.assertIsNone(sc.sheet_bytes(self.root, [grey(f'grey-bare-{k}', None) for k in range(2)])[2])  # no profile: kept as is
+
     def test_direct_originals_carry_no_sheet_fields(self):
         _, body = sc.read_request(self.requests['vampire']['path'])
         direct = [x for x in body['inputs'] if x['kind'] == 'authentic_original']

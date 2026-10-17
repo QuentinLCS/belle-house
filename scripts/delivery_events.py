@@ -1,7 +1,7 @@
 """Calendar-horizon first-try delivery. Workflow completion publishes explicitly enrolled posting dates
 today..today+7 (local date, any hour); each later date gets one saved event and one LaunchOnlyOnce
 launchd wake at posting_date-7 09:00. No polling, generation, retry or connector upload."""
-import hashlib,json,os,plistlib,subprocess
+import hashlib,json,os,plistlib,sqlite3,subprocess
 from datetime import date,datetime,timedelta,timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -89,6 +89,14 @@ def subsets(store,ident,today,live):
         out[day]={'path':str(p),'sha256':digest}
     return out,sorted(unresolved)
 
+def unresolved_jobs(store,ident):
+    """Enrolled jobs missing from the current queue. Any one holds every publish of the enrollment, including a
+    saved wake whose own subset is complete (AGENTS r125 unknown-job hold)."""
+    raw=Path(ident['manifest']['path']).read_bytes()
+    require(hashlib.sha256(raw).hexdigest()==ident['manifest']['sha256'],'Enrolled manifest changed')
+    jobs={j['id'] for j in store.inputs()[0]['jobs']}
+    return sorted({r['job'] for r in json.loads(raw)['exports'] if r['job'] not in jobs})
+
 def verify_subset(store,event):
     """The saved subset must derive exactly from the event's pinned manifest and lineage, for its date only."""
     sub=json.loads(ftd.pin(store.root,event['subset']).read_text());orig=json.loads(ftd.pin(store.root,event['manifest']).read_text())
@@ -163,12 +171,12 @@ def workflow_finished(store,*,desktop_lock,now=None):
             if armed:_write(p,{**event,'status':'superseded_by_workflow'});out['retired'].append(retire(day))
             probed=probed or _probe(store,'workflow-finished')
             try:res=ftd.publish(store,subset['path'],desktop_lock=desktop_lock)
-            except (ValueError,OSError,KeyError) as exc:
+            except Exception as exc:  # any publisher error (e.g. a locked database), not only expected ones
                 # The publisher may have written before raising: stop this run's publishing; no retry here.
                 stopped=True;out['held'].append({'posting_date':day,'status':'held_publish_exception','reason':str(exc)});continue
             stopped=res.get('status')=='blocked'
             out['published'].append({'posting_date':day,'subset':subset,'publish':res})
-        except (ValueError,OSError,KeyError) as exc:
+        except (ValueError,OSError,KeyError,sqlite3.Error) as exc:
             out['held'].append({'posting_date':day,'status':'held','reason':str(exc)})
     out['held']+=[{'job':k,'status':'live_binding_unverified','reason':v} for k,v in sorted(live.items()) if isinstance(v,str)]
     blocked=any(x['publish'].get('status')=='blocked' for x in out['published'])
@@ -204,6 +212,9 @@ def release_event(store,day,*,desktop_lock,now=None):
     if ident is None or (ident['sha256'],ident['manifest'])!=(event['enrollment_sha256'],event['manifest']):
         return {**base,'status':'held','reason':'Root enrollment missing or changed since arming; this event never consumes another manifest'}
     verify_subset(store,event);runtime(store.root)
+    unresolved=unresolved_jobs(store,ident)
+    if unresolved:  # before claiming anything, as workflow-finished does; the saved event stays armed
+        return {**base,'status':'held','reason':'Enrolled job missing from the queue; saved event stays armed for workflow-finished','unresolved_jobs':unresolved}
     live={};pending=_pending_slots(store,event['subset'],live)
     unverified=sorted(k for k,v in live.items() if isinstance(v,str))
     if unverified:  # before claiming or publishing anything, as workflow-finished does; the saved event stays armed

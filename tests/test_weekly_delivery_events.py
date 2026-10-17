@@ -227,6 +227,16 @@ class WeeklyEventTests(unittest.TestCase):
         self.assertIn({'week_start':'2026-10-19','status':'held_after_blocked_publish'},r['held'])
         self.assertEqual(self.migration(r)['2026-10-23'],'day_event_migration_hold')
         self.assertEqual((events.plist_path('2026-10-23').exists(),events.event_path(self.root,'2026-10-23').read_bytes()),(True,old['2026-10-23']))
+    def test_database_error_from_the_publisher_stops_publishing_and_still_arms(self):
+        self.result=sqlite3.OperationalError('database is locked')
+        r=self.finish(at(2026,10,15,10))
+        self.assertEqual((r['status'],len(self.published),[x['week_start'] for x in r['armed']]),('blocked',1,['2026-10-26']))
+        self.assertIn({'week_start':'2026-10-12','status':'held_publish_exception','reason':'database is locked'},r['held'])
+    def test_saved_week_wake_holds_while_any_enrolled_job_is_missing_from_the_queue(self):
+        self.arm();before=self.event()
+        self.store.jobs=[j for j in self.store.jobs if j['id']!='2026-10-23-morning']  # another week's member, not this subset's
+        r=self.release(at(2026,10,19,9))
+        self.assertEqual((r['status'],r['unresolved_jobs'],self.published,self.event()),('held',['2026-10-23-morning'],[],before))
     def test_partial_delivery_covers_only_exactly_delivered_members(self):
         old=self.day_arm();self.result={'status':'partial_delivery','deferred':[{'job':'2026-10-23-morning','slot':'hero:square','status':'waiting'}]}
         r=self.finish(at(2026,10,15,10))

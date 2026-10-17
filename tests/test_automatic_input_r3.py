@@ -182,6 +182,17 @@ class R3Tests(unittest.TestCase):
             sheets.preview(other, root)
         self.assertEqual(record['input_sheets']['revision'], sheets.AUTO_ADDITIONAL_REVISION)
 
+    def test_request_cleanup_never_resets_the_one_off_limit(self):
+        root, path, rid, _ = self.ready()
+        request = self.prepare(root, path)
+        record = json.loads(request.read_text())
+        from inspiration_selection import write_usage  # what production preparation writes beside the request
+        write_usage(root, record['inspiration_selection'], record['job'], record['role'], contract=record['contract'])
+        request.unlink()  # completed-output cleanup removed the immutable request
+        other, _ = additional(root, name='second.json')
+        with self.assertRaisesRegex(ValueError, 'one-off and never prepares another source'):
+            sheets.preview(other, root)
+
     def test_exact_five_role_scope_and_every_other_route_unchanged(self):
         self.assertEqual(len(sheets.AUTO_ADDITIONAL_ROLES), 5)
         for job, role in sheets.AUTO_ADDITIONAL_ROLES:

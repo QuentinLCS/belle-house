@@ -459,6 +459,7 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
                     raise ValueError('Video inspiration usage changed before submission')
             from video_studio_selection import validate as validate_studio
             validate_studio(p, root)  # exact current master/review/source again before the sole POST
+            refuse_joint_video(root,job,ev,p)  # a joint selection adopted after the reservation: release it, send nothing
             # Re-run every budget rule against fresh config and activation, excluding this reservation.
             with connect(db) as c:
                 c.execute('BEGIN IMMEDIATE')

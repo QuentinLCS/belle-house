@@ -117,6 +117,14 @@ class ArithmeticTests(unittest.TestCase):
             sheets._decide([(10, 10)] * 4, ['RGB', 'L', 'RGB', 'RGB'], [b'a', b'b', b'c', b'd'], 3)
         self.assertNotIsInstance(caught.exception, sheets.Infeasible)
 
+    def test_greyscale_originals_keep_no_gray_profile_on_native_or_copied_sheets(self):
+        for mode in ('L', 'LA'):
+            with self.subTest(mode), self.assertRaisesRegex(ValueError, 'GRAY profile cannot keep it on an RGBA sheet'):
+                sheets._decide([(10, 10)] * 2, [mode, 'RGB'], [b'gray', b'rgb'], 3)  # native: each keeps its own profile
+        with patch.object(sheets, 'AUTO_SHEET_PIXELS', 1000), self.assertRaisesRegex(ValueError, 'GRAY profile'):
+            sheets._decide([(4000, 4000)] * 2, ['L', 'L'], [b'gray', b'gray'], 3)  # copies too
+        self.assertEqual(sheets._decide([(10, 10)] * 2, ['L', 'RGB'], [None, b'rgb'], 3)[0], 'native')  # no profile: allowed
+
 
 class AutomaticInputCopyTests(unittest.TestCase):
     def project(self):

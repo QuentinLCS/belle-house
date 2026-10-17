@@ -95,6 +95,16 @@ class EventTests(unittest.TestCase):
         self.assertEqual((len(self.published),r['published'],r['status']),(1,[],'held'))
         self.assertIn('held_publish_exception',[x['status'] for x in r['held']])
         self.assertIn('held_after_blocked_publish',[x['status'] for x in r['held']])
+    def test_database_error_from_the_publisher_stops_publishing_and_still_arms(self):
+        self.result=sqlite3.OperationalError('database is locked')
+        r=self.finish(at(2026,10,13,0,5))
+        self.assertEqual(([x['posting_date'] for x in r['armed']],len(self.published)),(['2026-10-22'],1))
+        self.assertIn({'posting_date':'2026-10-20','status':'held_publish_exception','reason':'database is locked'},r['held'])
+    def test_saved_day_wake_holds_while_any_enrolled_job_is_missing_from_the_queue(self):
+        self.arm();before=self.event()
+        self.store.jobs=[j for j in self.store.jobs if j['id']!='2026-10-20-morning']  # another date's member
+        r=self.release(at(2026,10,15,9,0))
+        self.assertEqual((r['status'],r['unresolved_jobs'],self.published,self.event()),('held',['2026-10-20-morning'],[],before))
     def test_unverifiable_drive_copy_holds_publishing_but_still_arms_later_dates(self):
         with patch.object(events.desktop,'delivered_copy_present',side_effect=OSError('Google Drive file identity unavailable')):
             r=self.finish(at(2026,10,13,0,5))

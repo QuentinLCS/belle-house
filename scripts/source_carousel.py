@@ -667,11 +667,13 @@ def sheet_bytes(root, originals):
     """
     import input_sheets
     from PIL import Image
-    images, profiles = [], []
+    images, profiles, modes = [], [], []
     for original in originals:
-        _, icc, image = input_sheets._decode(pin(root, original, 'authentic original'), original['sha256'])
+        mode, icc, image = input_sheets._decode(pin(root, original, 'authentic original'), original['sha256'])
         images.append(image)
         profiles.append(icc or None)
+        modes.append(mode)
+    input_sheets.require_rgba_sheet_profile(modes, profiles)
     require(len(set(profiles)) == 1, 'authentic originals of one item carry different ICC colour profiles; a lossless '
                                      'sheet never converts colour, so they cannot share one sheet')
     icc = profiles[0]

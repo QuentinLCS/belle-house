@@ -198,6 +198,19 @@ class HDSubmission(unittest.TestCase):
    with self.assertRaisesRegex(ValueError,'Joint row-product video is not supported'):_seedance.submit(self.path,'one',self.root,self.db)
    mocked.assert_not_called()
   self.assertFalse(self.db.exists() and connect(self.db).execute('SELECT 1 FROM requests').fetchone())
+ def test_joint_selection_adopted_after_reservation_releases_it_and_sends_nothing(self):
+  from unittest.mock import patch
+  from production_scope import effective_production
+  single={'jobs':[{'id':'2026-10-07-morning','source_row':1}]}
+  joint={'jobs':[{**single['jobs'][0],'product_selection':{'members':[{'slug':'a','product':'A'},{'slug':'b','product':'B'}]}}]}
+  def current(root):  # the queue gains the joint selection once the reservation is committed
+   reserved=self.db.exists() and connect(self.db).execute('SELECT 1 FROM requests').fetchone()
+   return effective_production(joint if reserved else single,{}),{}
+  with patch('production_scope.load_effective',side_effect=current),patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'nothing was sent'):_seedance.submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  with connect(self.db) as c:r=c.execute('SELECT status,actual_usd FROM requests').fetchone()
+  self.assertEqual((r['status'],r['actual_usd']),('not_submitted',0))
  def test_source_mutation_blocks(self):
   from seedance import prepare_payload
   (self.root/'prompt.txt').write_text('Changed after authorization')
