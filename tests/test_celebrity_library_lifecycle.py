@@ -180,6 +180,25 @@ class LockTests(Lifecycle):
         self.assertEqual(seen,[('file-1','mirroring')]);self.assertEqual(consumer.call_count,1)
 
 
+class RenamedDatedCopyTests(Lifecycle):
+    def rename(self,status):
+        import desktop_name_migration as names
+        op={'remote_id':'file-1','parent_id':None,'sha256':SHA,'job':JOB,'asset_slot':SLOT,'old_name':'card.png','new_name':'renamed.png'}
+        with self.store.connect() as c:
+            names.init(c);c.execute('INSERT INTO desktop_name_migrations VALUES(?,?,?,?,?,?)',('m1','x','t-dated',status,json.dumps({'operation':op}),'now'))
+
+    def test_obligation_follows_an_authenticated_rename_and_holds_an_unresolved_one(self):
+        self.handoff(remote_id='file-1')
+        (self.root/'D'/'card.png').rename(self.root/'D'/'renamed.png');self.drive_ids['renamed.png']='file-1';self.bytes['renamed.png']=SHA
+        self.rename('cloud_verified')
+        with self.store.connect() as c:
+            self.assertEqual(library.verify_exact(c,JOB,SLOT,SHA),('ready','t-dated','exact dated copy bound'))  # the renamed copy
+        with self.store.connect() as c:c.execute("UPDATE desktop_name_migrations SET status='handed'")
+        with self.store.connect() as c:
+            state,_,detail=library.verify_exact(c,JOB,SLOT,SHA)
+        self.assertEqual(state,'held');self.assertIn('filename migration unresolved',detail)
+
+
 class BoundaryTests(Lifecycle):
     def test_release_event_and_blocked_workflow_boundaries(self):
         self.assertEqual(events._library_boundary(self.store,self.lock,True),{'status':'held_after_blocked_publish'})

@@ -123,6 +123,32 @@ class DbStore(Store):
 class DeliveredSlot(Moved):
     """A slot delivered before the adopted movement is not re-uploaded under the new source signature."""
     current=CurrentJob.current
+    def test_event_accounting_counts_a_delivery_made_before_an_adopted_move(self):
+        import delivery_events as events
+        old,_=self.current(self.plain,base(),'before')
+        j,cfg=self.current(self.q,[extra(17)]+base(),'after')
+        self.assertNotEqual(j['review_signature'],old['review_signature'])
+        dest=self.tmp/'drive/leaf';dest.mkdir(parents=True);done=dest/'01-hero-square.png';done.write_bytes(b'first-try hero bytes')
+        h=desktop.sha(done)
+        store=DbStore(self.tmp,self.q)
+        def record(**change):
+            body={'job':JOB,'slot':'hero:square','sha256':h,'signature':old['review_signature'],'destination':str(done),
+                  'destination_name':done.name,'parent_id':'route','remote_id':'file-1','source_sha256':old['source_sha256'],**change}
+            with store.connect() as c:
+                c.execute('DROP TABLE IF EXISTS desktop_transfers');c.execute('DROP TABLE IF EXISTS desktop_slots')
+                c.execute('CREATE TABLE desktop_transfers(id TEXT PRIMARY KEY,job TEXT,slot TEXT,sha256 TEXT,signature TEXT,status TEXT,body TEXT,updated TEXT)')
+                c.execute('CREATE TABLE desktop_slots(job TEXT,slot TEXT,transfer_id TEXT)')
+                c.execute('INSERT INTO desktop_transfers VALUES(?,?,?,?,?,?,?,?)',('t1',JOB,'hero:square',h,body['signature'],'cloud_verified',json.dumps(body),'now'))
+                c.execute('INSERT INTO desktop_slots VALUES(?,?,?)',(JOB,'hero:square','t1'))
+        def delivered():
+            with patch.object(events.ftd,'current_job',return_value=(j,cfg)),patch.object(events.desktop,'destination',return_value=dest),\
+                 patch.object(desktop,'drive_id',return_value='file-1'):
+                return events._delivered(store,JOB,'hero:square',h,{})
+        record();self.assertTrue(delivered())  # the publisher skips this identical file; the accounting agrees
+        record(source_sha256=None);self.assertFalse(delivered())  # no recorded version: never assumed to be a move
+        record(signature='other');self.assertFalse(delivered())  # a projection that does not reproduce it: still pending
+        record(source_sha256=j['source_sha256']);self.assertFalse(delivered())  # recorded at the current version: no move
+
     def test_exact_existing_destination_is_skipped_despite_new_signature(self):
         old,_=self.current(self.plain,base(),'before')
         j,_=self.current(self.q,[extra(17)]+base(),'after')

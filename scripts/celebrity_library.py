@@ -405,6 +405,9 @@ def verify_exact(c,job,slot,sha):
     if row['job']!=job or row['slot']!=slot or body.get('job',job)!=job or body.get('slot',slot)!=slot:return 'held',row['id'],'slot owner identity differs'
     if row['sha256']!=sha or body.get('sha256',sha)!=sha:return 'superseded',row['id'],'dated slot now holds different bytes'
     if row['status'] not in ('handed_to_drive','cloud_verified'):return 'waiting',row['id'],'dated transfer not yet handed'
+    from desktop_name_migration import effective_receipt
+    try:body=effective_receipt(c,row['id'],body)  # an authenticated same-ID rename names the current file
+    except ValueError as exc:return 'held',row['id'],'filename migration unresolved: '+str(exc)
     path=Path(body.get('destination') or '')
     try:
         if not body.get('destination') or path.is_symlink() or not path.is_file():return 'held',row['id'],'dated copy missing'

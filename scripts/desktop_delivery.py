@@ -412,7 +412,8 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None,seasonal
         'visual_qa_advisory':({'authorization_basis':a['visual_qa_advisory']['authorization_basis'], 'qa_status':a.get('qa',{}).get('status','missing'), 'qa':a.get('qa'), 'observed_gate':a.get('image_qa_gate')} if a.get('visual_qa_advisory') else None),
         'fallback_acceptance':({'grant':fallback['id'],'basis':fallback['basis'],'known_defects':a.get('qa',{}).get('known_defects',[])} if fallback else None),
         'signature':j['review_signature'],'context':j['review_context'],'source':str(source),'destination':str(path),
-        'destination_name':name,'rename_from':rename_from,'parent_id':parent_id if library else j['route']['id'],'remote_id':remote,'previous':old,'bytes':source.stat().st_size}
+        'destination_name':name,'rename_from':rename_from,'parent_id':parent_id if library else j['route']['id'],'remote_id':remote,'previous':old,'bytes':source.stat().st_size,
+        'source_sha256':j.get('source_sha256')}  # the schedule version this delivery was made from (verified row moves)
 
 
 def set_phase(store,token,body,phase,**extra):
@@ -1366,6 +1367,12 @@ def record_marker(c,transfer_id,path,expected,basis):
         c.execute('DELETE FROM desktop_content_markers WHERE transfer_id=?',(transfer_id,));return False
     c.execute('INSERT OR REPLACE INTO desktop_content_markers VALUES(?,?,?,?,?)',(transfer_id,digest,mtime,dd.stamp(),basis))
     return True
+
+
+def drop_content_marker(c,transfer_id):
+    """A local check disproved the delivered bytes: no older marker may keep vouching for this transfer."""
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='desktop_content_markers'").fetchone():
+        c.execute('DELETE FROM desktop_content_markers WHERE transfer_id=?',(transfer_id,))
 
 
 def content_marker(c,transfer_id):

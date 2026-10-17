@@ -11,6 +11,8 @@ import desktop_delivery as desktop
 Z=ZoneInfo('Asia/Ho_Chi_Minh');POLICY={'mode':'calendar_horizon','timezone':'Asia/Ho_Chi_Minh'}
 def at(*a):return datetime(*a,tzinfo=Z).astimezone(timezone.utc)
 
+REAL_DELIVERED_COPY_PRESENT=desktop.delivered_copy_present  # before any test patches it
+
 class HorizonTests(unittest.TestCase):
     def setUp(self):
         self.c=sqlite3.connect(':memory:');self.c.row_factory=sqlite3.Row;schedule.init(self.c)
@@ -150,6 +152,37 @@ class EventTests(unittest.TestCase):
         execution=json.loads(Path(self.published[0]).read_text())
         self.assertEqual([x['slot'] for x in execution['exports']],['hero:feed'])  # the delivered member is not resubmitted
         self.assertEqual(self.event()['execution']['path'],self.published[0])
+
+    def test_a_disproved_local_copy_revokes_its_content_marker(self):
+        copy=self.root/'drive/f.png';copy.parent.mkdir(parents=True);copy.write_bytes(b'edited in place')
+        with self.store.connect() as c:
+            c.execute("UPDATE desktop_transfers SET body=? WHERE id='t'",(json.dumps({'signature':'sig','parent_id':'P','destination':str(copy)}),))
+            c.execute('CREATE TABLE IF NOT EXISTS desktop_content_markers(transfer_id TEXT PRIMARY KEY,sha256 TEXT,mtime REAL,verified_at TEXT,basis TEXT)')
+            c.execute("INSERT INTO desktop_content_markers VALUES('t','s2026-10-15',1.0,'now','test')")
+        with patch.object(events.desktop,'destination',return_value=copy.parent),patch.object(events.desktop,'delivered_copy_present',return_value=False):
+            self.assertFalse(events._delivered(self.store,'2026-10-15-morning','hero:square','s2026-10-15',{}))
+        with self.store.connect() as c:
+            self.assertIsNone(events.desktop.content_marker(c,'t'))  # once evicted, the edited copy cannot pass on it
+
+    def test_a_failed_check_revokes_the_marker_even_if_drive_evicts_the_copy_right_after(self):
+        import os
+        copy=self.root/'drive/f.png';copy.parent.mkdir(parents=True);copy.write_bytes(b'delivered bytes');os.utime(copy,(1000,1000))
+        h=desktop.sha(copy)
+        with self.store.connect() as c:
+            c.execute("UPDATE desktop_transfers SET sha256=?,body=? WHERE id='t'",(h,json.dumps({'signature':'sig','parent_id':'P','destination':str(copy),'remote_id':'ID1','sha256':h})))
+            c.execute('CREATE TABLE IF NOT EXISTS desktop_content_markers(transfer_id TEXT PRIMARY KEY,sha256 TEXT,mtime REAL,verified_at TEXT,basis TEXT)')
+            c.execute("INSERT INTO desktop_content_markers VALUES('t',?,1000.0,'now','test')",(h,))
+        copy.write_bytes(b'edited in place');os.utime(copy,(1000,1000))  # same size, ID and time; other bytes
+        evicted=[False]
+        def check(body,marker=None):  # the real check; Drive evicts the copy right after it
+            try:return REAL_DELIVERED_COPY_PRESENT(body,marker)
+            finally:evicted[0]=True
+        with patch.object(events.desktop,'destination',return_value=copy.parent),patch.object(events.desktop,'delivered_copy_present',side_effect=check),\
+             patch.object(events.desktop,'drive_id',return_value='ID1'),patch.object(events.desktop,'_dataless',side_effect=lambda p:evicted[0]):
+            self.assertFalse(events._delivered(self.store,'2026-10-15-morning','hero:square',h,{}))  # local bytes disprove it
+            live={}
+            self.assertFalse(events._delivered(self.store,'2026-10-15-morning','hero:square',h,live))  # evicted: no marker vouches
+        self.assertIn('no content-version evidence',live['2026-10-15-morning'])
 
     def test_wake_unlinks_its_own_plist_never_boots_itself_out_and_consumes_once(self):
         self.arm();r=self.release(at(2026,10,15,9,0))
