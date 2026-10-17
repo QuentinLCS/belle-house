@@ -159,8 +159,20 @@ def validate_jewelry_identity(product, root, required_views=('front',)):
         if not isinstance(ids, list) or not ids or any(not isinstance(x, str) or x not in indexed for x in ids):
             raise ValueError('Jewelry fact needs authenticated references: ' + field)
     if 'jewelry_configuration' in product:
-        validate_jewelry_configuration(product['jewelry_configuration'],indexed)
+        cfg=validate_jewelry_configuration(product['jewelry_configuration'],indexed,hidden_clasp=True)
+        if cfg.get('revision')==HIDDEN_CLASP_REVISION:
+            validate_hidden_clasp_identity(facts,refs,required_views)
     return product
+
+
+def validate_hidden_clasp_identity(facts,refs,required_views):
+    """Unknown hidden clasp: no asserted closure, front views only, no ignored fastening evidence."""
+    if facts['closure'].get('status')!='unknown':
+        raise ValueError('Hidden-clasp configuration requires an unknown closure fact')
+    if not set(required_views)<=HIDDEN_CLASP_VIEWS:
+        raise ValueError('Hidden-clasp jewelry permits only front views: '+', '.join(sorted(set(required_views)-HIDDEN_CLASP_VIEWS)))
+    if any(word in v.casefold() for ref in refs for v in ref['views'] for word in HIDDEN_CLASP_EVIDENCE_WORDS):
+        raise ValueError('Fastening evidence exists; use jewelry-components-r1 with a sourced clasp boolean')
 
 
 def validate_product_identity(product, root, required_views=('front',)):
@@ -174,7 +186,19 @@ def validate_product_identity(product, root, required_views=('front',)):
 
 JEWELRY_CONFIGURATION_REVISION='jewelry-components-r1'
 JEWELRY_COMPONENTS={'chain','clasp','band','pendant','bracelet'}
-def validate_jewelry_configuration(configuration, reference_ids=None):
+# Opt-in bracelet sibling of r1: the clasp is truthfully unknown (fastening never visible in the
+# inspected originals), never an included boolean. Only primary-object, front-only callers accept it.
+HIDDEN_CLASP_REVISION='jewelry-components-hidden-clasp-r1'
+HIDDEN_CLASP_STATUS='unknown_not_visible'
+HIDDEN_CLASP_VIEWS={'front'}
+HIDDEN_CLASP_EVIDENCE_WORDS=('closure','clasp','rear','back','interior')
+def validate_jewelry_configuration(configuration, reference_ids=None, *, hidden_clasp=False):
+    if isinstance(configuration,dict) and configuration.get('revision')==EARRINGS_CONFIGURATION_REVISION:
+        return validate_earrings_configuration(configuration,reference_ids)
+    if isinstance(configuration,dict) and configuration.get('revision')==HIDDEN_CLASP_REVISION:
+        if not hidden_clasp:
+            raise ValueError('hidden-clasp configuration requires a primary-object, front-only caller')
+        return validate_hidden_clasp_configuration(configuration,reference_ids)
     if not isinstance(configuration,dict) or configuration.get('revision')!=JEWELRY_CONFIGURATION_REVISION:
         raise ValueError('Versioned jewelry configuration required')
     kind=configuration.get('kind'); ids=configuration.get('kind_reference_ids')
@@ -199,4 +223,84 @@ def validate_jewelry_configuration(configuration, reference_ids=None):
         raise ValueError('Nonring cannot borrow ring-band applicability')
     if kind!='bracelet' and components['bracelet']['included']:
         raise ValueError('Nonbracelet cannot borrow bracelet applicability')
+    return configuration
+
+
+def validate_hidden_clasp_configuration(configuration, reference_ids=None):
+    if set(configuration)!={'revision','kind','kind_reference_ids','components'}:
+        raise ValueError('Hidden-clasp configuration has exactly revision, kind, kind_reference_ids and components')
+    ids=configuration['kind_reference_ids']
+    if configuration['kind']!='bracelet' or not isinstance(ids,list) or not ids:
+        raise ValueError('Hidden-clasp configuration applies to a sourced bracelet only')
+    components=configuration['components']
+    if not isinstance(components,dict) or set(components)!=JEWELRY_COMPONENTS:
+        raise ValueError('Each jewelry component needs explicit included/excluded evidence')
+    all_ids=list(ids)
+    for name,part in components.items():
+        if name=='clasp':
+            if not isinstance(part,dict) or set(part)!={'status','reference_ids','observation'} or part['status']!=HIDDEN_CLASP_STATUS:
+                raise ValueError('Hidden clasp is exactly {status: '+HIDDEN_CLASP_STATUS+', reference_ids, observation}; never an included value')
+            all_ids+=_observed(part,'Hidden clasp')
+            continue
+        all_ids+=_observed(part,'Jewelry component applicability '+name)
+        if type(part.get('included')) is not bool:
+            raise ValueError('Jewelry component applicability must be source observed: '+name)
+    if any(not isinstance(i,str) or not i for i in all_ids) or (reference_ids is not None and not set(all_ids)<=set(reference_ids)):
+        raise ValueError('Jewelry configuration references must bind authentic originals')
+    # Same bracelet contradictions as r1.
+    if not components['bracelet']['included']:
+        raise ValueError('Jewelry kind and included components contradict')
+    if components['band']['included']:
+        raise ValueError('Nonring cannot borrow ring-band applicability')
+    return configuration
+
+
+# Earrings are their own versioned kind, never a pendant/necklace: a source-observed pair, the
+# earring body, its fastening (post, clasp = push back) and any suspended drop. An asymmetric
+# pair names each member's own sourced design so neither is mirrored or duplicated.
+EARRINGS_CONFIGURATION_REVISION='jewelry-earrings-r1'
+EARRING_COMPONENTS={'body','post','clasp','drop'}
+def _observed(part,label):
+    if (not isinstance(part,dict) or not isinstance(part.get('reference_ids'),list) or not part['reference_ids'] or
+        not isinstance(part.get('observation'),str) or len(part['observation'].strip())<20):
+        raise ValueError(label+' must be source observed')
+    return list(part['reference_ids'])
+
+def validate_earrings_configuration(configuration, reference_ids=None):
+    if not isinstance(configuration,dict) or configuration.get('revision')!=EARRINGS_CONFIGURATION_REVISION:
+        raise ValueError('Versioned earrings configuration required')
+    if set(configuration)!={'revision','kind','kind_reference_ids','components','pair'}:
+        raise ValueError('Earrings configuration has exactly revision, kind, kind_reference_ids, components and pair')
+    ids=configuration['kind_reference_ids']
+    if configuration['kind']!='earrings' or not isinstance(ids,list) or not ids:
+        raise ValueError('Exact sourced earrings kind required')
+    components=configuration['components']
+    if not isinstance(components,dict) or set(components)!=EARRING_COMPONENTS:
+        raise ValueError('Each earring component needs explicit included/excluded evidence')
+    all_ids=list(ids)
+    for name,part in components.items():
+        all_ids+=_observed(part,'Earring component applicability '+name)
+        if type(part.get('included')) is not bool or set(part)!={'included','reference_ids','observation'}:
+            raise ValueError('Earring component applicability must be source observed: '+name)
+    if not components['body']['included']:
+        raise ValueError('Earrings must include the earring body')
+    pair=configuration['pair']
+    all_ids+=_observed(pair,'Earring pair')
+    if pair.get('count')!=2 or pair.get('symmetry') not in ('matched','asymmetric'):
+        raise ValueError('Earrings are a sourced pair of two, matched or asymmetric')
+    if pair['symmetry']=='matched':
+        if set(pair)!={'count','symmetry','reference_ids','observation'}:
+            raise ValueError('Matched pair cannot declare per-earring members')
+    else:
+        members=pair.get('members')
+        if set(pair)!={'count','symmetry','reference_ids','observation','members'} or not isinstance(members,list) or len(members)!=2:
+            raise ValueError('Asymmetric pair names exactly two sourced earrings')
+        for member in members:
+            if not isinstance(member,dict) or set(member)!={'id','design','reference_ids'} or not isinstance(member['id'],str) or not member['id'].strip():
+                raise ValueError('Asymmetric earring needs id, design and reference_ids')
+            all_ids+=_observed({'reference_ids':member['reference_ids'],'observation':member['design']},'Asymmetric earring '+member['id'])
+        if members[0]['id']==members[1]['id'] or ' '.join(members[0]['design'].casefold().split())==' '.join(members[1]['design'].casefold().split()):
+            raise ValueError('Asymmetric pair members must differ')
+    if any(not isinstance(i,str) or not i for i in all_ids) or (reference_ids is not None and not set(all_ids)<=set(reference_ids)):
+        raise ValueError('Jewelry configuration references must bind authentic originals')
     return configuration

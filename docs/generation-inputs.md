@@ -336,6 +336,8 @@ New scene contracts use revision scene-contract-r3 (supersedes r2 on 1 October 2
 
 ### Multiple perfumes in one schedule row — latest 1 October 2026
 
+> **Superseded for future preparation by [AGENTS r135](../AGENTS.md#one-row-one-shared-set-for-several-named-items--15-october-2026-r135):** a row naming several items is one shared family showing them together, not one complete set per item. The paragraph below records executed child-job history; do not apply it to new preparation.
+
 Produce the usual complete individual set for each explicitly named perfume, on the same posting day and slot. Create a separate resolved-perfume subfolder under the existing day using the normal slot/name/date convention; multiple folders may share the same slot prefix. Two perfumes is an example, not a limit: preserve all named products. A multi-perfume row does not call for a special comparison-only or teaser-only production path. Preserve the read-only source row and bind stable child jobs to its revision and persisted product selections. Apply ordinary product evidence, full format families, independent QA, acceptance and delivery checks per child. The one-new-video-per-day limit still applies across all children and other posts. Historical comparison/teaser drafts remain historical; do not relabel them as complete normal sets.
 
 

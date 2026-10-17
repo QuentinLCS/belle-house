@@ -24,11 +24,6 @@ class Spend(unittest.TestCase):
  def test_budget_buffer(self):
   self.c['video_format_policy']['monthly_planned_allowance_usd']=0.5
   with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
- def test_quota_and_staleness(self):
-  self.a['remaining_pack_tokens']=1
-  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
-  self.a['balance_checked_at']=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()
-  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
  def test_reconciled_usage_allows_next(self):
   reserve('one','hash',self.a,self.c,self.db)
   with connect(self.db) as c:c.execute("UPDATE requests SET status='succeeded',actual_usd=.3")
@@ -47,20 +42,6 @@ class Spend(unittest.TestCase):
   reserve('one','hash',self.a,self.c,self.db)
   with connect(self.db) as c:c.execute("UPDATE requests SET status='failed'")
   with self.assertRaises(ValueError):reserve('two','hash2',self.a,self.c,self.db)
- def test_snapshot_already_includes_older_usage(self):
-  old=(datetime.now(timezone.utc)-timedelta(days=10)).isoformat()
-  with connect(self.db) as c:
-   c.execute('INSERT INTO requests(id,month,created,status,reserved_usd,actual_usd,pack_reserved,task_id,request_hash,usage_tokens,posting_day) VALUES(?,?,?,?,?,?,?,?,?,?,\'2029-12-01\')',('old','2000-01',old,'succeeded',1,.6,9_000_000,'t','h-old',9_000_000))
-  self.a['remaining_pack_tokens']=300_000
-  reserve('one','hash',self.a,self.c,self.db)  # the 10-day-old request is inside the snapshot
- def test_recent_requests_within_provider_lag_are_subtracted_using_actual_tokens(self):
-  recent=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()
-  with connect(self.db) as c:
-   c.execute('INSERT INTO requests(id,month,created,status,reserved_usd,actual_usd,pack_reserved,task_id,request_hash,usage_tokens,posting_day) VALUES(?,?,?,?,?,?,?,?,?,?,\'2029-12-01\')',('recent','2000-01',recent,'succeeded',1,.6,232559,'t','h-recent',100_000))
-  self.a['remaining_pack_tokens']=332_558
-  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
-  self.a['remaining_pack_tokens']=332_559
-  reserve('one','hash',self.a,self.c,self.db)
  def test_existing_utc_labelled_rows_count_in_their_vietnam_month(self):
   from seedance import budget_month
   now=datetime.now(timezone.utc);self.c['video_format_policy']['monthly_planned_allowance_usd']=1.5
@@ -72,58 +53,17 @@ class Spend(unittest.TestCase):
   from seedance import budget_month
   self.assertEqual(budget_month(datetime(2026,9,30,18,30,tzinfo=timezone.utc)),'2026-10')
   self.assertEqual(budget_month(datetime(2026,9,30,16,59,tzinfo=timezone.utc)),'2026-09')
- def test_attended_confirmation_is_request_snapshot_and_amount_bound(self):
-  import json,hashlib
-  now=datetime.now(timezone.utc);self.a['balance_checked_at']=(now-timedelta(days=2)).isoformat()
-  confirmation={'request_id':'one','confirmed_at':now.isoformat(),'expires_at':(now+timedelta(hours=1)).isoformat(),
-   'source':'explicit_user_confirmation','basis':'User confirms this attended request has prepaid coverage',
-   'max_reserved_usd':1,'account_snapshot_sha256':hashlib.sha256(json.dumps(self.a,sort_keys=True).encode()).hexdigest()}
-  self.c['attended_quota_confirmation']=confirmation
-  with self.assertRaises(ValueError):reserve('other','hash',self.a,self.c,self.db)
-  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db,duration=12)
-  self.a['remaining_pack_tokens']+=1
-  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
-  self.a['remaining_pack_tokens']-=1
-  confirmation['expires_at']=(now-timedelta(seconds=1)).isoformat()
-  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
-  confirmation['expires_at']=(now+timedelta(hours=1)).isoformat()
-  result=reserve('one','hash',self.a,self.c,self.db)
-  self.assertEqual(result['quota_basis'],'user_confirmation_with_conservative_prior_snapshot')
-  self.assertEqual(result['balance_checked_at'],self.a['balance_checked_at'])
-  with self.assertRaises(ValueError):reserve('one','hash',self.a,self.c,self.db)
-
- def test_attended_short_confirmation_matches_duration_without_waiving_other_gates(self):
-  import hashlib
-  now=datetime.now(timezone.utc)
-  self.a['balance_checked_at']=(now-timedelta(days=2)).isoformat()
-  confirmation={'request_id':'replacement','confirmed_at':now.isoformat(),'expires_at':(now+timedelta(hours=1)).isoformat(),
-   'source':'explicit_user_confirmation','basis':'User waives a fresh balance check for this replacement',
-   'max_reserved_usd':1.5,'account_snapshot_sha256':hashlib.sha256(json.dumps(self.a,sort_keys=True).encode()).hexdigest()}
-  self.c['attended_quota_confirmation']=confirmation
-  self.c['video_automation']={'enabled':True,'balance_snapshot_max_age_days':1,'min_projected_pack_tokens':1000000}
-  with self.assertRaisesRegex(ValueError,'stale'):
-   reserve('replacement','hash',self.a,self.c,self.db,duration=6,automatic_day='2030-01-01')
-  for amount,duration in [(1,6),(1.75,6),(3,12)]:
-   confirmation['max_reserved_usd']=amount
-   with self.subTest(amount=amount,duration=duration),self.assertRaisesRegex(ValueError,'stale'):
-    reserve('replacement','hash',self.a,self.c,self.db,duration=duration)
-  confirmation['max_reserved_usd']=1.5
-  with self.assertRaisesRegex(ValueError,'stale'):reserve('other','hash',self.a,self.c,self.db,duration=6)
+ def test_attended_reservations_match_duration_and_keep_budget_and_duplicate_gates(self):
+  # AGENTS r129: no balance waiver exists; duration, cap and one-shot rules still bind.
+  for duration,amount in [(4,1),(5,1.25),(6,1.5),(7,1.75),(12,3)]:
+   with self.subTest(duration=duration):
+    self.assertEqual(reserve('d%d'%duration,'h%d'%duration,self.a,self.c,self.db,duration=duration)['reserved_usd'],amount)
+    with connect(self.db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0")
   self.c['monthly_generation_cap_usd']=1
   with self.assertRaisesRegex(ValueError,'budget'):reserve('replacement','hash',self.a,self.c,self.db,duration=6)
   self.c['monthly_generation_cap_usd']=30
-  result=reserve('replacement','hash',self.a,self.c,self.db,duration=6)
-  self.assertEqual(result['reserved_usd'],1.5)
-  self.assertEqual(result['balance_checked_at'],self.a['balance_checked_at'])
+  self.assertEqual(reserve('replacement','hash',self.a,self.c,self.db,duration=6)['reserved_usd'],1.5)
   with self.assertRaises(ValueError):reserve('replacement','hash',self.a,self.c,self.db,duration=6)
-
- def test_attended_seven_second_confirmation_boundary(self):
-  import hashlib
-  now=datetime.now(timezone.utc);self.a['balance_checked_at']=(now-timedelta(days=2)).isoformat()
-  self.c['attended_quota_confirmation']={'request_id':'seven','confirmed_at':now.isoformat(),'expires_at':(now+timedelta(hours=1)).isoformat(),
-   'source':'explicit_user_confirmation','basis':'Scoped balance refresh waiver','max_reserved_usd':1.75,
-   'account_snapshot_sha256':hashlib.sha256(json.dumps(self.a,sort_keys=True).encode()).hexdigest()}
-  self.assertEqual(reserve('seven','hash',self.a,self.c,self.db,duration=7)['reserved_usd'],1.75)
 
 class HDSubmission(unittest.TestCase):
  def setUp(self):
@@ -190,8 +130,8 @@ class HDSubmission(unittest.TestCase):
    mocked.assert_not_called()
   with connect(self.db) as c:r=c.execute('SELECT status,actual_usd,usage_tokens FROM requests').fetchone()
   self.assertEqual(tuple(r),('not_submitted',0,0))
-  # The cancelled request no longer consumes prepaid quota.
-  account=json.loads((self.root/'data/state/byteplus-account.json').read_text());account['remaining_pack_tokens']=300_000
+  # The cancelled request is resolved and does not hold further spending.
+  account=json.loads((self.root/'data/state/byteplus-account.json').read_text())
   seedance.reserve('two','hash-two',account,self.cfg,self.db,posting_day='2030-02-02')
  def test_plan_swapped_after_preparation_is_never_sent(self):
   from unittest.mock import patch
@@ -307,7 +247,7 @@ class AutomaticVideo(unittest.TestCase):
   (self.root/'data/state/day-plans').mkdir(parents=True)
   self.day_plan(self.JOB)
   self.cfg['pilot_video_authorization']={'enabled':False}
-  self.cfg['video_automation']={'enabled':True,'max_reserved_usd_per_request':1.75,'balance_snapshot_max_age_days':14,'min_projected_pack_tokens':1_000_000,'pricing_max_age_hours':168}
+  self.cfg['video_automation']={'enabled':True,'max_reserved_usd_per_request':1.75,'pricing_max_age_hours':168}
   self.write_cfg()
   self.request='auto-'+self.JOB+'-'+sha(self.path)[:12]
  def day_plan(self,job):
@@ -374,19 +314,6 @@ class AutomaticVideo(unittest.TestCase):
   err,mocked=self.submit();self.assertIn('authorization',str(err));mocked.assert_not_called()
   self.cfg['video_automation']['enabled']=True;self.cfg['paid_generation_enabled']=False;self.write_cfg()
   err,mocked=self.submit();self.assertIn('master switch',str(err));mocked.assert_not_called()
- def test_stale_balance_is_projected_conservatively(self):
-  from datetime import datetime,timedelta,timezone
-  account=json.loads((self.root/'data/state/byteplus-account.json').read_text())
-  account['balance_checked_at']=(datetime.now(timezone.utc)-timedelta(days=5)).isoformat();account['remaining_pack_tokens']=1_400_000
-  (self.root/'data/state/byteplus-account.json').write_text(json.dumps(account))
-  result,_=self.submit();self.assertEqual(result['quota_basis'],'ledger_projected_prior_snapshot')
- def test_too_old_or_too_low_balance_refuses(self):
-  from datetime import datetime,timedelta,timezone
-  path=self.root/'data/state/byteplus-account.json';account=json.loads(path.read_text())
-  account['balance_checked_at']=(datetime.now(timezone.utc)-timedelta(days=20)).isoformat();path.write_text(json.dumps(account))
-  err,mocked=self.submit();self.assertIn('stale',str(err));mocked.assert_not_called()
-  account['balance_checked_at']=(datetime.now(timezone.utc)-timedelta(days=5)).isoformat();account['remaining_pack_tokens']=1_100_000;path.write_text(json.dumps(account))
-  err,mocked=self.submit();self.assertIn('safety floor',str(err));mocked.assert_not_called()
  def test_features_still_need_attended_authorization(self):
   from seedance import automatic_authorized
   with self.assertRaisesRegex(ValueError,'shorts only'):
@@ -447,6 +374,185 @@ class AutomaticVideoReviewFindings(unittest.TestCase):
   (legacy/'submission.json').write_text(json.dumps({'id':'legacy'}))
   self.assertEqual(backfill_posting_days(self.db,self.root),{'assigned':{'legacy':'2026-10-06'},'unassigned':[]})
   err,mocked=self.submit();self.assertIn('already requested for this posting day',str(err));mocked.assert_not_called()
+
+
+# AGENTS r129: the prepaid balance snapshot no longer admits or refuses paid video. The account
+# file is legacy model-activation evidence only; every other spending gate is unchanged.
+def historical_accounts():
+ now=datetime.now(timezone.utc)
+ base={'model_activation_verified':True}
+ full={'balance_checked_at':now.isoformat(),'verified_on':'2026-09-27','expires_at':(now+timedelta(days=30)).isoformat(),
+  'pack':'Dreamina-Seedance-2.0-pack-1000ktokens','remaining_pack_tokens':7_000_000,**base}
+ return {
+  'thirty_day_old_snapshot':dict(full,balance_checked_at=(now-timedelta(days=30)).isoformat()),
+  'only_verified_on_long_ago':{k:v for k,v in dict(full,verified_on='2026-09-27').items() if k!='balance_checked_at'},
+  'no_balance_fields':dict(base),
+  'zero_tokens':dict(full,remaining_pack_tokens=0),
+  'one_token':dict(full,remaining_pack_tokens=1),
+  'expired_package':dict(full,expires_at=(now-timedelta(days=1)).isoformat()),
+  'malformed_dates':dict(full,balance_checked_at='not-a-date',expires_at='never',verified_on=''),
+  'naive_expiry':dict(full,expires_at='2026-12-25T23:59:59'),
+  'other_pack_name':dict(full,pack='some-other-pack'),
+  'non_numeric_tokens':dict(full,remaining_pack_tokens='plenty'),
+ }
+
+class PrepaidSnapshotRemoved(unittest.TestCase):
+ def setUp(self):
+  self.t=tempfile.TemporaryDirectory();self.db=Path(self.t.name)/'spend.db'
+  self.c={'monthly_generation_cap_usd':30,'video_format_policy':{'monthly_planned_allowance_usd':20}}
+ def tearDown(self):self.t.cleanup()
+ def test_historical_balance_state_no_longer_blocks_attended_or_automatic(self):
+  auto=dict(self.c,video_automation={'enabled':True,'max_reserved_usd_per_request':1.75})
+  for i,(name,account) in enumerate(historical_accounts().items()):
+   with self.subTest(name):
+    r=reserve('att-'+name,'h-att-'+name,account,self.c,self.db,posting_day='2030-03-%02d'%(i+1))
+    self.assertEqual(r['reserved_usd'],1)
+    with connect(self.db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0")
+    r=_seedance.reserve('auto-'+name,'h-auto-'+name,account,auto,self.db,duration=7,automatic_day='2030-04-%02d'%(i+1))
+    self.assertEqual(r['reserved_usd'],1.75)
+    with connect(self.db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0")
+ def test_large_recent_token_usage_does_not_block_within_usd_cap(self):
+  recent=(datetime.now(timezone.utc)-timedelta(hours=2)).isoformat()
+  with connect(self.db) as c:
+   c.execute("INSERT INTO requests(id,month,created,status,reserved_usd,actual_usd,pack_reserved,task_id,request_hash,usage_tokens,posting_day) VALUES('big','2026-10',?,'succeeded',1,.6,232559,'t','h-big',9_000_000,'2029-12-01')",(recent,))
+  self.assertEqual(reserve('next','h-next',historical_accounts()['zero_tokens'],self.c,self.db)['reserved_usd'],1)
+ def test_leftover_confirmation_and_snapshot_settings_change_nothing(self):
+  now=datetime.now(timezone.utc);account=historical_accounts()['thirty_day_old_snapshot']
+  self.c['attended_quota_confirmation']={'request_id':'someone-else','confirmed_at':(now-timedelta(days=2)).isoformat(),
+   'expires_at':(now-timedelta(days=1)).isoformat(),'source':'explicit_user_confirmation','basis':'old waiver','max_reserved_usd':1.25,'account_snapshot_sha256':'0'*64}
+  self.c['video_automation']={'enabled':True,'max_reserved_usd_per_request':1.75,'balance_snapshot_max_age_days':0,'min_projected_pack_tokens':10**12}
+  self.assertEqual(reserve('six','h6',account,self.c,self.db,duration=6)['reserved_usd'],1.5)
+  with connect(self.db) as c:c.execute("UPDATE requests SET status='succeeded',actual_usd=.6")
+  self.assertEqual(_seedance.reserve('auto','ha',account,self.c,self.db,duration=4,automatic_day='2030-05-01')['reserved_usd'],1)
+  with connect(self.db) as c:c.execute("UPDATE requests SET status='succeeded',actual_usd=.6")
+  # A confirmation grants nothing either: the posting-day ceiling still refuses a second request.
+  self.c['attended_quota_confirmation'].update(request_id='second',expires_at=(now+timedelta(hours=1)).isoformat(),confirmed_at=now.isoformat())
+  with self.assertRaisesRegex(ValueError,'already requested'):
+   _seedance.reserve('second','h2',account,self.c,self.db,posting_day='2030-05-01')
+ def test_receipt_claims_ledger_basis_and_no_balance_time(self):
+  r=reserve('one','hash',historical_accounts()['no_balance_fields'],self.c,self.db)
+  self.assertNotIn('balance_checked_at',r)
+  self.assertEqual(r['quota_basis'],'monthly_usd_ledger_cap')
+  self.assertEqual((r['protected_buffer_usd'],r['reserved_usd']),(10,1))
+ def test_pack_reserved_ledger_column_is_still_recorded(self):
+  account=historical_accounts()['no_balance_fields']
+  reserve('four','h4',account,self.c,self.db,duration=4)
+  with connect(self.db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0")
+  reserve('seven','h7',account,self.c,self.db,duration=7)
+  with connect(self.db) as c:
+   self.assertEqual(dict(c.execute('SELECT id,pack_reserved FROM requests').fetchall()),{'four':232559,'seven':406977})
+ def test_missing_or_false_activation_still_refuses(self):
+  for account in ({},{'model_activation_verified':False},{'model_activation_verified':None},
+                  {'model_activation_verified':'true'},dict(historical_accounts()['thirty_day_old_snapshot'],model_activation_verified=False),[],None):
+   with self.subTest(account=account),self.assertRaisesRegex(ValueError,'(?i)activat'):
+    reserve('one','hash',account,self.c,self.db)
+  self.assertFalse(connect(self.db).execute('SELECT 1 FROM requests').fetchone())
+ def test_unchanged_spending_gates_still_refuse(self):
+  account=historical_accounts()['zero_tokens']
+  self.c['video_format_policy']['monthly_planned_allowance_usd']=0.5
+  with self.assertRaisesRegex(ValueError,'Protected monthly budget'):reserve('cap','h',account,self.c,self.db)
+  self.c['video_format_policy']['monthly_planned_allowance_usd']=20;self.c['monthly_generation_cap_usd']=31
+  with self.assertRaisesRegex(ValueError,'Only 4–7'):reserve('three','h3',account,self.c,self.db,duration=3)
+  with self.assertRaisesRegex(ValueError,'Automatic video mode is off'):
+   _seedance.reserve('off','hoff',account,self.c,self.db,automatic_day='2030-06-01')
+  with self.assertRaisesRegex(ValueError,'scheduled job id'):_seedance.reserve('noday','hnd',account,self.c,self.db)
+  reserve('one','hash',account,self.c,self.db,posting_day='2030-06-02')
+  with self.assertRaisesRegex(ValueError,'never resubmit'):reserve('one','other',account,self.c,self.db,posting_day='2030-06-03')
+  with self.assertRaisesRegex(ValueError,'never resubmit'):reserve('dup','hash',account,self.c,self.db,posting_day='2030-06-03')
+  with self.assertRaisesRegex(ValueError,'unresolved'):reserve('next','hn',account,self.c,self.db,posting_day='2030-06-04')
+  with connect(self.db) as c:c.execute("UPDATE requests SET status='succeeded',actual_usd=.6")
+  with self.assertRaisesRegex(ValueError,'already requested'):reserve('same-day','hs',account,self.c,self.db,posting_day='2030-06-02')
+  self.c['pilot_video_authorization']={'additional_video_basis':'Quentin asked for one replacement'}
+  self.assertEqual(reserve('same-day','hs',account,self.c,self.db,posting_day='2030-06-02')['reserved_usd'],1)
+
+
+class PrepaidSnapshotRemovedSubmission(unittest.TestCase):
+ """End to end with the provider mocked: historical balance state never blocks, other gates do."""
+ def setUp(self):HDSubmission.setUp(self)
+ def tearDown(self):self.tmp.cleanup()
+ def account(self,data):
+  path=self.root/'data/state/byteplus-account.json'
+  if data is None:path.unlink(missing_ok=True)
+  else:path.write_text(json.dumps(data))
+ def test_stale_zero_expired_snapshot_submits_once_without_balance_claims(self):
+  from unittest.mock import patch
+  import seedance
+  now=datetime.now(timezone.utc)
+  self.account({'balance_checked_at':(now-timedelta(days=40)).isoformat(),'verified_on':'2026-09-27','expires_at':(now-timedelta(days=1)).isoformat(),
+   'model_activation_verified':True,'pack':'Dreamina-Seedance-2.0-pack-1000ktokens','remaining_pack_tokens':0})
+  with patch('seedance.api',return_value={'id':'task-ok'}) as mocked:
+   result=seedance.submit(self.path,'one',self.root,self.db)
+   with self.assertRaises(ValueError):seedance.submit(self.path,'one',self.root,self.db)
+  self.assertEqual(mocked.call_count,1);self.assertEqual(result['status'],'submitted')
+  receipt=json.loads((self.root/'submission.json').read_text())
+  self.assertNotIn('balance_checked_at',receipt);self.assertEqual(receipt['quota_basis'],'monthly_usd_ledger_cap')
+  self.assertEqual((receipt['reserved_usd'],receipt['task_id']),(1,'task-ok'))
+ def test_activation_only_account_submits(self):
+  from unittest.mock import patch
+  import seedance
+  self.account({'model_activation_verified':True})
+  with patch('seedance.api',return_value={'id':'task-ok'}) as mocked:
+   self.assertEqual(seedance.submit(self.path,'one',self.root,self.db)['status'],'submitted')
+  mocked.assert_called_once()
+ def test_missing_activation_evidence_never_reserves_or_posts(self):
+  from unittest.mock import patch
+  import seedance
+  for data in (None,{'remaining_pack_tokens':7_000_000},{'model_activation_verified':False}):
+   with self.subTest(data=data):
+    self.account(data)
+    with patch('seedance.api') as mocked:
+     with self.assertRaises(ValueError):seedance.submit(self.path,'one',self.root,self.db)
+     mocked.assert_not_called()
+    self.assertFalse(self.db.exists() and connect(self.db).execute('SELECT 1 FROM requests').fetchone())
+ def test_activation_withdrawn_after_reservation_sends_nothing(self):
+  from unittest.mock import patch
+  import seedance
+  real=seedance.reserve
+  for data in (None,{'model_activation_verified':False},'not json'):
+   with self.subTest(data=data):
+    with connect(self.db) as c:c.execute('DELETE FROM requests')
+    self.account({'model_activation_verified':True})
+    def reserve_then_withdraw(*a,**k):
+     r=real(*a,**k)
+     if data=='not json':(self.root/'data/state/byteplus-account.json').write_text('{')
+     else:self.account(data)
+     return r
+    with patch('seedance.reserve',side_effect=reserve_then_withdraw),patch('seedance.api') as mocked:
+     with self.assertRaisesRegex(ValueError,'nothing was sent'):seedance.submit(self.path,'one',self.root,self.db)
+     mocked.assert_not_called()
+    with connect(self.db) as c:self.assertEqual(c.execute('SELECT status FROM requests').fetchone()['status'],'not_submitted')
+
+
+class PrepaidSnapshotRemovedAutomatic(unittest.TestCase):
+ JOB=AutomaticVideo.JOB
+ def setUp(self):AutomaticVideo.setUp(self)
+ def tearDown(self):self.tmp.cleanup()
+ day_plan=AutomaticVideo.day_plan;write_cfg=AutomaticVideo.write_cfg;submit=AutomaticVideo.submit
+ def test_twenty_day_old_zero_balance_generates_selected_short(self):
+  now=datetime.now(timezone.utc)
+  (self.root/'data/state/byteplus-account.json').write_text(json.dumps({'balance_checked_at':(now-timedelta(days=20)).isoformat(),
+   'verified_on':'2026-09-27','expires_at':(now-timedelta(hours=1)).isoformat(),'model_activation_verified':True,'pack':'other','remaining_pack_tokens':0}))
+  for key in ('balance_snapshot_max_age_days','min_projected_pack_tokens'):self.cfg['video_automation'].pop(key,None)
+  self.write_cfg()
+  result,mocked=self.submit()
+  self.assertEqual(result['status'],'submitted');mocked.assert_called_once()
+  self.assertEqual(result['quota_basis'],'monthly_usd_ledger_cap');self.assertNotIn('balance_checked_at',result)
+ def test_automatic_mode_switched_off_after_reservation_sends_nothing(self):
+  from unittest.mock import patch
+  import seedance
+  real=seedance.reserve
+  def reserve_then_disable(*a,**k):
+   r=real(*a,**k);self.cfg['video_automation']['enabled']=False;self.write_cfg();return r
+  with patch('seedance.reserve',side_effect=reserve_then_disable):
+   err,mocked=self.submit()
+  self.assertIn('nothing was sent',str(err));mocked.assert_not_called()
+  with connect(self.db) as c:self.assertEqual(tuple(c.execute('SELECT status,actual_usd FROM requests').fetchone()),('not_submitted',0))
+ def test_stale_pricing_still_refuses_automatic_submission(self):
+  from seedance import sha
+  self.plan['pricing']['checked_at']=(datetime.now(timezone.utc)-timedelta(days=8)).isoformat()
+  self.path.write_text(json.dumps(self.plan));self.request='auto-'+self.JOB+'-'+sha(self.path)[:12]
+  self.day_plan(self.JOB)
+  err,mocked=self.submit();self.assertIn('Pricing verification is stale',str(err));mocked.assert_not_called()
 
  def test_unscheduled_job_or_unassigned_history_blocks_attended_spending_too(self):
   from seedance import spending_checks

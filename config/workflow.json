@@ -1,7 +1,7 @@
 {
   "timezone": "Asia/Ho_Chi_Minh",
-  "source_file_id": "1K8D0ueQWN1WY_ZV1ZSI1z_Q7DEeyhwSk",
-  "source_tab": "Posting Schedule",
+  "source_file_id": "1UdXglbEYSvwaWBtGNWxq43bkP6d4CY_N",
+  "source_tab": "Posting Schedule Sep+Oct 26",
   "source_read_only": true,
   "drive_root_id": "1WLJzQRwxq2w7FCY8HsXDjRIMOriXJVCY",
   "monthly_generation_cap_usd": 30,
@@ -42,6 +42,34 @@
       "level": "product",
       "product_name": "CHANEL Mini Classic square, black lambskin and gold-tone metal",
       "product_type": "handbag"
+    },
+    "2026-10-27-midday": {
+      "id": "1l6M83i_ZdJWJm0Scp049AZc1mbfM0JCq",
+      "parent_id": "1zysRo08mrtDCAGw8B6dmQcjrQHDtwf-9",
+      "level": "product",
+      "product_name": "Dior CD Mini Lily Stud Earrings — E5020WOMCY_D319",
+      "product_type": "jewelry"
+    },
+    "2026-10-29-midday": {
+      "id": "1YUWpJ5EA38vK9eKxyTDY5aHjbze4TAVa",
+      "parent_id": "1XrS7-rMlyB0zJe87M9RCqmKk9wcpHigL",
+      "level": "product",
+      "product_name": "Dior Dio(r)evolution Earrings — E3352WOMCY_D03S asymmetric star-and-letter pair",
+      "product_type": "jewelry"
+    },
+    "2026-10-31-midday": {
+      "id": "127psYT_ObBsc3FnzlaNQLeYWDF4JCkHr",
+      "parent_id": "18V5MXUH8GvscCm7YQTxef0uspz0Mgt8n",
+      "level": "product",
+      "product_name": "Louis Vuitton Essential V Necklace",
+      "product_type": "jewelry"
+    },
+    "2026-10-21-midday--b-zero1-serpenti": {
+      "id": "1XYsX3GbrZMFn61ejGYabMTMyZNNWORwZ",
+      "parent_id": "19jReLUWbr_Na6FCR9ZZ3DntumuHBeB7d",
+      "level": "product",
+      "product_name": "Bvlgari B.zero1 and Serpenti Viper mini necklaces, 18K yellow gold",
+      "product_type": "jewelry"
     }
   },
   "product_mappings": {
@@ -81,6 +109,30 @@
       "identity_path": "data/references/current-week-policy-inventory-20261008/oct7-chanel-confirmed-intake-r1/confirmed-handbag-identity.json",
       "identity_sha256": "ce3e19d4e61ffe151904c9dff7fede3005a3a8f11e2aedcefe2c9dff409472a7",
       "selection_basis": "Explicit user confirmed WhatsApp Mini Classic square black lambskin/gold-tone for Oct7"
+    },
+    "Dior CD Mini Lily Stud Earrings": {
+      "product_type": "jewelry"
+    },
+    "Dior Dio(r)evolution Earrings": {
+      "product_type": "jewelry"
+    },
+    "LV Essential V Necklace": {
+      "product_type": "jewelry"
+    },
+    "Jacquemus Le Bambino (Small)": {
+      "product_type": "handbag"
+    },
+    "Jacquemus Le Bisou Chaîne (Small)": {
+      "product_type": "handbag"
+    },
+    "Bvlgari B.zero1 mini necklace 359730, 18K yellow gold": {
+      "product_type": "jewelry"
+    },
+    "Bvlgari Serpenti Viper mini pendant necklace 362421, 18K yellow gold": {
+      "product_type": "jewelry"
+    },
+    "Bvlgari B.zero1 and Serpenti Viper mini necklaces, 18K yellow gold": {
+      "product_type": "jewelry"
     }
   },
   "source_comments": {
@@ -362,7 +414,7 @@
     }
   },
   "delivery_policy": {
-    "mode": "staggered_daily",
+    "mode": "weekly_horizon",
     "production_and_review_may_finish_early": true,
     "batch_by": "posting_date",
     "release_lead_days": 7,
@@ -386,7 +438,14 @@
     "minimum_lead_hours": 168,
     "release_deadline": "earliest_posting_timestamp_minus_168_hours",
     "unknown_posting_time": "use_start_of_posting_day_as_conservative_cutoff",
-    "window_after_deadline": "move_window_to_previous_day_never_reduce_buffer"
+    "window_after_deadline": "move_window_to_previous_day_never_reduce_buffer",
+    "weekly_horizon": {
+      "revision": "weekly-horizon-r1",
+      "release": "previous_monday_09:00_local_for_the_whole_monday_to_sunday_week",
+      "effective_from": "2026-10-15T00:00:00+07:00",
+      "authorization_basis": "Quentin: “We want to upload the whole week at once a week in advance. Meaning, on monday the whole next week should be ready for the social media persons to post” (AGENTS r132).",
+      "legacy_fields": "release_lead_days, randomize_release_time, release_window_local, randomization_unit, persist_chosen_release_time, minimum_lead_hours, release_deadline, unknown_posting_time, window_after_deadline, batch_by and hold_future_days stay unchanged as legacy-plan and r125 rollback settings; weekly_horizon reads only timezone, and delivery_policy.mode alone selects first-try timing."
+    }
   },
   "media_text_policy": {
     "engagement_questions_allowed": false,
@@ -619,12 +678,12 @@
   },
   "pilot_video_authorization": {
     "enabled": false,
-    "request_id": "attended-2026-10-05-evening-r2-0db663550065",
-    "plan_sha256": "0db663550065be38536c7e268a06a0a96c8e09ea2fba5aa65064ac972a95f185",
-    "max_reserved_usd": 1.5,
-    "basis": "Quentin 1 October 2026: Let’s work on a fix and regenerate. One attended Dior motion/reveal replacement.",
-    "additional_video_basis": "Quentin explicitly requests replacement of the static Oct5 Dior video: Let’s work on a fix and regenerate.",
-    "consumed_task_id": "cgt-20261001155623-nlqcx"
+    "request_id": "attended-2026-10-19-evening-95cc86d69277",
+    "plan_sha256": "95cc86d692770d78a2f133462fe6ab3357dec9b53fafbfb648d62b3bb9e20002",
+    "max_reserved_usd": 1.25,
+    "basis": "Quentin13October: no need to check byteplus website, just do. One exact JuicyApple5s short, firstattempt, no retries or additionalspend.",
+    "additional_video_basis": "",
+    "consumed_task_id": "cgt-20261013210955-n7zqb"
   },
   "automation_policy": {
     "requested_on": "2026-09-27",
@@ -842,7 +901,7 @@
     "transport": "google_drive_desktop",
     "account_root": "/Users/quentin/Library/CloudStorage/GoogleDrive-quentin.lechasles@gmail.com",
     "delivery_root": "/Users/quentin/Library/CloudStorage/GoogleDrive-quentin.lechasles@gmail.com/My Drive/Belle House Schedule/Graphic Designs ",
-    "source_workbook": "/Users/quentin/Library/CloudStorage/GoogleDrive-quentin.lechasles@gmail.com/My Drive/Belle House Schedule/Belle_House_Marketing_Schedule_Unique_Products.xlsm",
+    "source_workbook": "/Users/quentin/Library/CloudStorage/GoogleDrive-quentin.lechasles@gmail.com/My Drive/Belle House Schedule/Belle_House_Marketing_Schedule_Updated.xlsx",
     "verified_chains": {
       "2026-09-28-morning": [
         {
@@ -2427,6 +2486,640 @@
           "name": "03 - Evening - Jo Malone London Myrrh & Tonka Cologne Intense - 18-10-2026",
           "id": "16X_hSvBcQaVIQcukWxjvxNfxewqqIRPo"
         }
+      ],
+      "2026-10-22-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "04 - Thursday 22-10-2026",
+          "id": "1ZVkn1iCp0CHxPa8hgsFrt_0cWwT7hz-S"
+        },
+        {
+          "name": "02 - Midday - Givenchy Antigona Wallet on Chain (Mini) - 22-10-2026",
+          "id": "18dK519-7xKWJhxZz7P9gEYUymlVnrhWI"
+        }
+      ],
+      "2026-10-22-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "04 - Thursday 22-10-2026",
+          "id": "1ZVkn1iCp0CHxPa8hgsFrt_0cWwT7hz-S"
+        },
+        {
+          "name": "01 - Morning - Maison Margiela REPLICA Ideal One - 22-10-2026",
+          "id": "1QeO--Xl5X1JgPpL56SsrNKSWd6bVckfS"
+        }
+      ],
+      "2026-10-19-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "01 - Monday 19-10-2026",
+          "id": "1Wdz30dGb8UKbxJme_-uTw9PxtcTbM9Ns"
+        },
+        {
+          "name": "01 - Morning - KAYALI Déjà Vu White Flower | 57 - 19-10-2026",
+          "id": "1fkA3zrYAXbkuDaD4-3ekSo2Oa49_prNE"
+        }
+      ],
+      "2026-10-23-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "05 - Friday 23-10-2026",
+          "id": "1maJGT3q8EbLBLmdZ4Ys2_YpBpRNWReMp"
+        },
+        {
+          "name": "01 - Morning - Jo Malone London Lime Basil & Mandarin Cologne - 23-10-2026",
+          "id": "1OYN39AX1ufPHx69Mb42qAczWgH97se0c"
+        }
+      ],
+      "2026-10-24-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "06 - Saturday 24-10-2026",
+          "id": "1H-EpapPIeqiyXu6BRGyP6GeybpFy3yJa"
+        },
+        {
+          "name": "01 - Morning - Hermès Hermessence Agar Ebène - 24-10-2026",
+          "id": "1KOnnrziiAJLZgYcIZKiYkR_TIzzqfjZr"
+        }
+      ],
+      "2026-10-19-evening": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "01 - Monday 19-10-2026",
+          "id": "1Wdz30dGb8UKbxJme_-uTw9PxtcTbM9Ns"
+        },
+        {
+          "name": "03 - Evening - KAYALI Eden Juicy Apple | 01 - 19-10-2026",
+          "id": "15t7fNSnzTAFABvLStnQdtpU6R_a0L7Rh"
+        }
+      ],
+      "2026-10-20-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "02 - Tuesday 20-10-2026",
+          "id": "1NK8pG_EOmNCVioYNcAqXMq354BglBam_"
+        },
+        {
+          "name": "01 - Morning - KAYALI Eden Sparkling Lychee | 39 - 20-10-2026",
+          "id": "1gRj_0vk5ZALqP6ZfJrZKzzmtcHpCeHIE"
+        }
+      ],
+      "2026-10-20-evening": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "02 - Tuesday 20-10-2026",
+          "id": "1NK8pG_EOmNCVioYNcAqXMq354BglBam_"
+        },
+        {
+          "name": "03 - Evening - KAYALI Eden Plush Pear | 23 - 20-10-2026",
+          "id": "1-oAHzq1Gf_uy5EHPZnPmkkhlioLNILom"
+        }
+      ],
+      "2026-10-21-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "03 - Wednesday 21-10-2026",
+          "id": "19jReLUWbr_Na6FCR9ZZ3DntumuHBeB7d"
+        },
+        {
+          "name": "01 - Morning - KAYALI Utopia Vanilla Coco | 21 - 21-10-2026",
+          "id": "1-Sl8-TLICRtALIItgaPa4HJMxvo6hHak"
+        }
+      ],
+      "2026-10-25-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "07 - Sunday 25-10-2026",
+          "id": "1XdmXoW1mUf0EUyYlNjcVL5QEYRWpWnl1"
+        },
+        {
+          "name": "01 - Morning - Jo Malone London Nectarine Blossom & Honey - 25-10-2026",
+          "id": "1LKXmTVfOIVLvwCrMZlJFtlybH05rpm-g"
+        }
+      ],
+      "2026-10-27-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "02 - Tuesday 27-10-2026",
+          "id": "1zysRo08mrtDCAGw8B6dmQcjrQHDtwf-9"
+        },
+        {
+          "name": "01 - Morning - Jo Malone London Orange Blossom Cologne - 27-10-2026",
+          "id": "1q2Twmpe4VCZkcM3X9j51Fq_Eo88ko-Mh"
+        }
+      ],
+      "2026-10-21-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "03 - Wednesday 21-10-2026",
+          "id": "19jReLUWbr_Na6FCR9ZZ3DntumuHBeB7d"
+        },
+        {
+          "name": "02 - Midday - Bvlgari — B.zero1 and Serpenti - 21-10-2026",
+          "id": "1aeqAnxahoU0BEWDiLOxgi7B5K3IS-Rwz"
+        }
+      ],
+      "2026-10-29-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "04 - Thursday 29-10-2026",
+          "id": "1XrS7-rMlyB0zJe87M9RCqmKk9wcpHigL"
+        },
+        {
+          "name": "01 - Morning - Jo Malone London Wild Bluebell Cologne - 29-10-2026",
+          "id": "1JReNh_SgLddU05mN13zT390qEI0UwbtP"
+        }
+      ],
+      "2026-10-30-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "05 - Friday 30-10-2026",
+          "id": "1btfeNTgBKq6G_SJ5swLiL8bO0ykqkOvL"
+        },
+        {
+          "name": "01 - Morning - Hermès Hermessence Iris Ukiyoé - 30-10-2026",
+          "id": "1vY7faQ-IvSaw4NBQFj22xZcFgNWBFmIR"
+        }
+      ],
+      "2026-10-31-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "06 - Saturday 31-10-2026",
+          "id": "18V5MXUH8GvscCm7YQTxef0uspz0Mgt8n"
+        },
+        {
+          "name": "01 - Morning - Hermès Hermessence Osmanthe Yunnan - 31-10-2026",
+          "id": "1yfLp4na_D9eazkFWbCx_Kg5ar14Jz9ii"
+        }
+      ],
+      "2026-10-25-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "07 - Sunday 25-10-2026",
+          "id": "1XdmXoW1mUf0EUyYlNjcVL5QEYRWpWnl1"
+        },
+        {
+          "name": "02 - Midday - Dior Core Earrings — Gold-Finish Metal and Crystals (E4815WOMCY_D319) - 25-10-2026",
+          "id": "1aJoNIcx9SuK-u2dTZkQGBKqavAlpaSdw"
+        }
+      ],
+      "2026-10-30-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "05 - Friday 30-10-2026",
+          "id": "1btfeNTgBKq6G_SJ5swLiL8bO0ykqkOvL"
+        },
+        {
+          "name": "02 - Midday - Givenchy Pinch Soft Small Clutch — Nappa - 30-10-2026",
+          "id": "1GQLpjTQk9g5jILhzk69frbwtJiD6-iHa"
+        }
+      ],
+      "2026-10-27-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "02 - Tuesday 27-10-2026",
+          "id": "1zysRo08mrtDCAGw8B6dmQcjrQHDtwf-9"
+        },
+        {
+          "name": "02 - Midday - Dior CD Mini Lily Stud Earrings — E5020WOMCY_D319 - 27-10-2026",
+          "id": "1l6M83i_ZdJWJm0Scp049AZc1mbfM0JCq"
+        }
+      ],
+      "2026-10-29-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "04 - Thursday 29-10-2026",
+          "id": "1XrS7-rMlyB0zJe87M9RCqmKk9wcpHigL"
+        },
+        {
+          "name": "02 - Midday - Dior Dio(r)evolution Earrings — E3352WOMCY_D03S asymmetric star-and-letter pair - 29-10-2026",
+          "id": "1YUWpJ5EA38vK9eKxyTDY5aHjbze4TAVa"
+        }
+      ],
+      "2026-10-31-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "06 - Saturday 31-10-2026",
+          "id": "18V5MXUH8GvscCm7YQTxef0uspz0Mgt8n"
+        },
+        {
+          "name": "02 - Midday - Louis Vuitton Essential V Necklace - 31-10-2026",
+          "id": "127psYT_ObBsc3FnzlaNQLeYWDF4JCkHr"
+        }
+      ],
+      "2026-10-26-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "01 - Monday 26-10-2026",
+          "id": "1zHITRnEJbp-5F9n9WSr32RUhb3Wn1GJZ"
+        }
+      ],
+      "2026-10-28-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "03 - Wednesday 28-10-2026",
+          "id": "13VcrH6OPLpIK0Tuhnw049t5Wdmn_V8-5"
+        },
+        {
+          "name": "02 - Midday - Jacquemus Le Bambino Small - 28-10-2026",
+          "id": "1CvR3dfwjv2PvbgFaoTfPUJyfzzP5sKMH"
+        }
+      ],
+      "2026-10-27-evening": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "02 - Tuesday 27-10-2026",
+          "id": "1zysRo08mrtDCAGw8B6dmQcjrQHDtwf-9"
+        },
+        {
+          "name": "03 - Evening - Pick your Halloween personality. - 27-10-2026",
+          "id": "1YvLfmxmHIcS5-poBem3EEAdrDlRZemfM"
+        }
+      ],
+      "2026-10-23-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "05 - Friday 23-10-2026",
+          "id": "1maJGT3q8EbLBLmdZ4Ys2_YpBpRNWReMp"
+        },
+        {
+          "name": "02 - Midday - Louis Vuitton Essential V Bracelet M6042E - 23-10-2026",
+          "id": "1k0yLmXMQcIaJaplit0YuDiQE8CYci6T-"
+        }
+      ],
+      "2026-10-26-morning": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "26-10-2026 to 01-11-2026",
+          "id": "1FsjdQhOdpbiqra4sTAuxBaYqDzbLMDjN"
+        },
+        {
+          "name": "01 - Monday 26-10-2026",
+          "id": "1zHITRnEJbp-5F9n9WSr32RUhb3Wn1GJZ"
+        },
+        {
+          "name": "01 - Morning - Scent guided post (see graphics idea folder \"if you like…\"). - 26-10-2026",
+          "id": "1CRNZlX27XtdDiy_HsmOLm72LZ1yoNrgX"
+        }
+      ],
+      "2026-10-24-midday": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "06 - Saturday 24-10-2026",
+          "id": "1H-EpapPIeqiyXu6BRGyP6GeybpFy3yJa"
+        },
+        {
+          "name": "02 - Midday - Jacquemus Le Chiquito (Mini) - 24-10-2026",
+          "id": "1KUPHp9-SybXhrmzMh3Bb3AFunmGcHPsP"
+        }
+      ],
+      "2026-10-21-midday--b-zero1-359730": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "03 - Wednesday 21-10-2026",
+          "id": "19jReLUWbr_Na6FCR9ZZ3DntumuHBeB7d"
+        },
+        {
+          "name": "02 - Midday - Bvlgari B.zero1 mini necklace 359730, 18K yellow gold - 21-10-2026",
+          "id": "1f-mmG98bGajA0i6dl7bTMJqyBhSjI5wb"
+        }
+      ],
+      "2026-10-21-midday--serpenti-viper-362421": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "03 - Wednesday 21-10-2026",
+          "id": "19jReLUWbr_Na6FCR9ZZ3DntumuHBeB7d"
+        },
+        {
+          "name": "02 - Midday - Bvlgari Serpenti Viper mini pendant necklace 362421, 18K yellow gold - 21-10-2026",
+          "id": "1Ieb5AaoQ-e3iLosWL57GbDxGIecnKGTz"
+        }
+      ],
+      "2026-10-21-midday--b-zero1-serpenti": [
+        {
+          "name": "Facebook Posts",
+          "id": "1tpknknlT_OKJ8E4RlufRzhCRbBBVcjrx"
+        },
+        {
+          "name": "2026-10 - October 2026",
+          "id": "1gGBjQ3DePQURZO-f5eOH8nTxQqcboBUJ"
+        },
+        {
+          "name": "19-10-2026 to 25-10-2026",
+          "id": "1-XQCHdLB6KKotzbzvoyAYLLSrJkiz0G8"
+        },
+        {
+          "name": "03 - Wednesday 21-10-2026",
+          "id": "19jReLUWbr_Na6FCR9ZZ3DntumuHBeB7d"
+        },
+        {
+          "name": "02 - Midday - Bvlgari B.zero1 and Serpenti Viper mini necklaces, 18K yellow gold - 21-10-2026",
+          "id": "1XYsX3GbrZMFn61ejGYabMTMyZNNWORwZ"
+        }
       ]
     },
     "interval_seconds": 60,
@@ -3901,6 +4594,34 @@
           "2026-10-16-evening##seasonal-generated-draft-r2": "e626afe635cc7a0d297fd8b048c82355c9d520941b08b2d7f275b8d05d700113"
         },
         "expires_at": "2026-10-10T04:20:54.540291+00:00"
+      },
+      {
+        "id": "repetition-fix-20261012-exact-replacements",
+        "jobs": [
+          "2026-10-12-morning",
+          "2026-10-13-morning",
+          "2026-10-14-evening",
+          "2026-10-14-midday",
+          "2026-10-15-evening",
+          "2026-10-17-morning",
+          "2026-10-18-evening",
+          "2026-10-18-midday",
+          "2026-10-18-morning"
+        ],
+        "scope": "exact_signatures",
+        "signatures": {
+          "2026-10-18-midday": "a6a9bc5154ed0bf923145f276ff9ca702876cd4200c0b304d03bb30df00c57b8",
+          "2026-10-14-evening": "c08f483945cd95c529a0d6ab6a860d9805eef5ad3c5bc75e37dce36813423018",
+          "2026-10-12-morning": "fd2afd0d79e2ad23ff11bbca6cef57f0cc3408c4bea45d0a8fba5401ee73dac7",
+          "2026-10-15-evening": "01a9870598df2bfb0a40a9a2698b0bedb6929b5df2e28800921fa2ab2371bcbe",
+          "2026-10-18-morning": "79a1991ad6bbaf0731600d9b794a8ba13ce3116b869e6ff3507677f1bf59feb9",
+          "2026-10-14-midday": "e5c20f7de927d397da238929b5a28bf823082fdad7614d45afc188b1f51229a7",
+          "2026-10-17-morning": "e18e1290faab1b96426a3fc55ad637c500b3514e9ac50c920accb5c24b1184ed",
+          "2026-10-18-evening": "077283ff2686a60d39f4c9be9a364fb25aba636dbffe6605060df4ce3285919e",
+          "2026-10-13-morning": "bc26d37a171bc810eac6ae7982ce4479d0cdf36956ea54cb2fa3555f844c96fd"
+        },
+        "basis": "Quentin: ok go for it, approving the exact12-photograph current-week shortlist and replacement of all corresponding files now. One precise current-row/route revision only; no additional jobs, photographs or retries.",
+        "expires_at": "2026-10-13T17:26:17.822736+00:00"
       }
     ],
     "notifications": {
@@ -3921,7 +4642,13 @@
       "formats": "all_current_accepted_celebrity_exports",
       "release": "only_after_exact_scheduled_originals_are_handed_to_drive",
       "revisions": "replace_both_copies_in_place",
-      "authorization": "Quentin, 28 September 2026: also deposit celebrity images outside 2026 in a separate library for later recap posts"
+      "authorization": "Quentin, 28 September 2026: also deposit celebrity images outside 2026 in a separate library for later recap posts",
+      "advisory": {
+        "enabled": true,
+        "revision": "celebrity-library-advisory-r1",
+        "effective_from": "2026-10-14T00:00:00+07:00",
+        "authorization_basis": "Quentin: “They all should be uploaded, no matter what”; “It should be uploading a version no matter what. We should never not have something uploaded. All deliverables should be” (AGENTS r86). Root, 14 October 2026, applies these standing instructions to both requested celebrity destinations (dated folder and flat Celebrities library) for future, explicitly scoped current-run cards with fresh full-card native/mobile QA and no critical findings. Failed QA and known defects stay recorded; no pass is claimed (AGENTS r130)."
+      }
     },
     "release_images_while_video_pending": true,
     "fallback_exceptions": [
@@ -8203,7 +8930,7 @@
         },
         "2026-10-12-morning": {
           "context": "aeda90fa3ea3765c5c3b816a38d37efb94b03cb40d19cb73e17acb87677e5252",
-          "source_row": 69,
+          "source_row": 70,
           "brief_revision": "0ff539bcd11c0dee202c32a3a1485255010b431f80dc29b1a3d6cb1bffaf59cd"
         },
         "2026-10-13-evening": {
@@ -8218,17 +8945,17 @@
         },
         "2026-10-13-morning": {
           "context": "510ae8558915a62d0dcec09ea0c7c089ce8eecd40f13a18e5eec34da3c9fc657",
-          "source_row": 72,
+          "source_row": 73,
           "brief_revision": "67900246bff55c85ca8dcf0827bfbac8a70e03095b3b2783e29daaa2b81f5c12"
         },
         "2026-10-14-evening": {
           "context": "57a9dad5c04e4a283b92541f1ce62202ac6317b95174c9e864b5fd3f427b7e30",
-          "source_row": 78,
+          "source_row": 79,
           "brief_revision": "9c0df66cc647bc90775380daf774b5300974350054db850088e39bcae51789ed"
         },
         "2026-10-14-midday": {
           "context": "0496a7326dbbbe0aae81de3770d063174066b1cf53d51b445c127a3e68a4b8a3",
-          "source_row": 77,
+          "source_row": 78,
           "brief_revision": "cf288e81d62cb04d0affd7b568b2fe0570e606da8c05048710002395aa47991a"
         },
         "2026-10-14-morning": {
@@ -8238,7 +8965,7 @@
         },
         "2026-10-15-evening": {
           "context": "157f765287428e65a3f1f4deef563fa5fa13f2aa43ddd6248515b2f5c1164d02",
-          "source_row": 83,
+          "source_row": 84,
           "brief_revision": "72228de27d0820afe7a3a82329295ce309f7425d51e6b530692954584c8bcd6f"
         },
         "2026-10-15-midday": {
@@ -8278,22 +9005,22 @@
         },
         "2026-10-17-morning": {
           "context": "cb87753213cf4ab0a89c641e668346c50d0ac6d95bc44924a1ec9b739e42b959",
-          "source_row": 87,
+          "source_row": 88,
           "brief_revision": "08d4ada71db36a0e5f44feddc8f2233b0e48e1f1a41751556ed9e7578e3e40fe"
         },
         "2026-10-18-evening": {
           "context": "d920f860cd84abab96de68a31bd0d0e350935cb80a22b7d699ad84dc4de4e98e",
-          "source_row": 93,
+          "source_row": 94,
           "brief_revision": "001d6476ec52bb19f003cc8f1848e842c248343b9c0b4ff7d9cd887bfbbe8c9c"
         },
         "2026-10-18-midday": {
           "context": "8b600fb19842343b351a7f2957c09da6da78dede9278d538e68b57db942581e4",
-          "source_row": 92,
+          "source_row": 93,
           "brief_revision": "2218697930bbd501ef46217b03a6e3552403650ffcc7665e8db58d7d31706af0"
         },
         "2026-10-18-morning": {
           "context": "850d1f2f2b382866aae3ed1b3a8b2deb2bbbe1a12ca2b9e945a712e9615cbe33",
-          "source_row": 91,
+          "source_row": 92,
           "brief_revision": "e2966275581627ae261931222f975bb89a39e37a044f4b568b8cc81e80ecb884"
         }
       }
@@ -11962,15 +12689,7 @@
       "studio_alt"
     ]
   },
-  "attended_quota_confirmation": {
-    "request_id": "attended-2026-10-05-evening-r2-0db663550065",
-    "confirmed_at": "2026-10-01T07:54:19.754142+00:00",
-    "expires_at": "2026-10-01T08:54:19.754142+00:00",
-    "source": "explicit_user_confirmation",
-    "basis": "Quentin: You already had token access previously, if not then whatever, let’s not make it a necessity. Scoped waiver of fresh browser balance check for this replacement; coverage assessed from unchanged Sep29 snapshot minus local ledger, not a fresh balance confirmation.",
-    "max_reserved_usd": 1.5,
-    "account_snapshot_sha256": "6cd5bad66779d5e279264fc40e74209abc51153e47993423f27660caa9e274a8"
-  },
+  "attended_quota_confirmation": null,
   "product_identity_layout": {
     "revision": "2026-09-29-brand-name-subtitle-r1",
     "order": [
@@ -12005,8 +12724,6 @@
     "requested_by": "Quentin, 1 October 2026: \"everytime I run the workflow it says that the video won't generate automatically, it should\"",
     "scope": "One 4–7 s short per posting day, for the job the orchestrator's day plan names as video_job. 12 s features still need an exact attended pilot_video_authorization.",
     "max_reserved_usd_per_request": 1.75,
-    "balance_snapshot_max_age_days": 14,
-    "min_projected_pack_tokens": 1000000,
     "pricing_max_age_hours": 168,
     "request_id_format": "auto-<job id>-<first 12 hex of plan sha256>",
     "unchanged_limits": "Monthly cap $30 = $20 planned + $10 protected buffer, reservation committed before the single POST, no automatic retries, uncertain outcomes never resubmitted."
@@ -12020,6 +12737,15 @@
       "basis": "Quentin: no need to check the remaining on the page, you have enough. Applies to this attended Wednesday short only; not an API quota reading.",
       "max_reserved_usd": 1,
       "account_snapshot_sha256": "6c7e2913b5220356851e87a8482eb7e15674d554959b5d8be0d057e322ad6ba5"
+    },
+    {
+      "request_id": "attended-2026-10-19-evening-95cc86d69277",
+      "confirmed_at": "2026-10-13T12:57:24.981155+00:00",
+      "expires_at": "2026-10-13T13:57:24.981155+00:00",
+      "source": "explicit_user_confirmation",
+      "basis": "Quentin: 'no need to check byteplus website, just do'. Root supplied direct scoped authorization for this prepared JuicyApple5s firstrequest only; conservative unchanged snapshot minus ledger, no freshbalance confirmation.",
+      "max_reserved_usd": 1.25,
+      "account_snapshot_sha256": "6cd5bad66779d5e279264fc40e74209abc51153e47993423f27660caa9e274a8"
     }
   ],
   "multi_perfume_selections": {},
@@ -12335,6 +13061,26 @@
           "product_type": "perfume"
         }
       ]
+    },
+    "2026-10-21-midday": {
+      "source_revision": "c09d75ef969be9a9f2e7093ef3d89c587f0efb9288fd3717f1ffa9dcf377ad6e",
+      "products": [
+        {
+          "slug": "b-zero1-359730",
+          "product": "Bvlgari B.zero1 mini necklace 359730, 18K yellow gold",
+          "product_type": "jewelry"
+        },
+        {
+          "slug": "serpenti-viper-362421",
+          "product": "Bvlgari Serpenti Viper mini pendant necklace 362421, 18K yellow gold",
+          "product_type": "jewelry"
+        }
+      ],
+      "joint": {
+        "slug": "b-zero1-serpenti",
+        "product": "Bvlgari B.zero1 and Serpenti Viper mini necklaces, 18K yellow gold",
+        "product_type": "jewelry"
+      }
     }
   },
   "production_scope": {
@@ -12360,6 +13106,1960 @@
           "sha256": "2ed1cdcd28e7d62544ab12f34054c99883dd89ed1d6fddc5a98551ea0de29964"
         }
       }
+    },
+    "editorials": {},
+    "source_holds": {},
+    "carousels": {
+      "2026-10-27-evening": {
+        "kind": "source_product_carousel",
+        "revision": "source-product-carousel-r1",
+        "status": "approved",
+        "source_row": 127,
+        "brief_revision": "a5b6cb9f0dd3612c05b3c76eb4037711627337eae7e3e7ac1fc2159bed3289fc",
+        "source_file_id": "1UdXglbEYSvwaWBtGNWxq43bkP6d4CY_N",
+        "source_tab": "Posting Schedule Sep+Oct 26",
+        "source_sha256": "b36a2126c91efc565a5fc57f462844885a95012507e9148097045c7b51a4a1d7",
+        "assignment": "Quentin",
+        "instruction_receipt": {
+          "path": "outputs/rolling-20261013/2026-10-27-evening/preparation/instruction-receipt.PROPOSAL.json",
+          "sha256": "b6587a21b5ee797f11e3b44eb75549504285d7de76f5e8295930b75f37508503"
+        },
+        "supersedes_hold_reason": null,
+        "format_decision": {
+          "kind": "root_carousel_choice",
+          "size": [
+            1080,
+            1350
+          ],
+          "profile": "carousel-4x5",
+          "member_count": 5,
+          "item_count": 4,
+          "basis": {
+            "kind": "sheet_quote",
+            "column": "Graphic Designer Task",
+            "text": "Create a 5-slide “Pick Your Halloween Personality” carousel in 1080 × 1350 px"
+          },
+          "recovered_history": false
+        },
+        "sections": [],
+        "items": [
+          {
+            "id": "vanilla-candy-rock-sugar-42",
+            "section": null,
+            "sheet_name": {
+              "text": "Kayali Vanilla Candy Rock Sugar 42",
+              "basis": {
+                "kind": "sheet_quote",
+                "column": "Graphic Designer Task"
+              }
+            },
+            "brand": "Kayali",
+            "identity": {
+              "brand": "Kayali",
+              "product_name": "KAYALI Vanilla Candy Rock Sugar | 42",
+              "concentration": "Eau de Parfum",
+              "size": "100 ml",
+              "review": {
+                "path": "data/state/reviews/2026-10-16-morning.json",
+                "sha256": "1a96d17a02f0682d0076c5932ece05a094baf8cbfeff4ff561365ccaeee2cb97"
+              },
+              "originals": [
+                {
+                  "path": "assets/products/future-r80/2026-10-16-morning/vanilla-candy-rock-sugar-42-100ml.png",
+                  "sha256": "baac83e5af8c7f4700936044e5a398e71f447f69333261131a61b6a381014331"
+                }
+              ]
+            }
+          },
+          {
+            "id": "black-orchid",
+            "section": null,
+            "sheet_name": {
+              "text": "Tom Ford Black Orchid",
+              "basis": {
+                "kind": "sheet_quote",
+                "column": "Graphic Designer Task"
+              }
+            },
+            "brand": "Tom Ford",
+            "identity": {
+              "brand": "Tom Ford",
+              "product_name": "Tom Ford Black Orchid Eau de Parfum",
+              "concentration": "Eau de Parfum",
+              "size": "50 ml",
+              "review": {
+                "path": "data/state/reviews/2026-10-13-morning.json",
+                "sha256": "72014fca5e01a41968470f9004e8a815e7c225f746f09e7f951ba103e9e7b018"
+              },
+              "originals": [
+                {
+                  "path": "assets/products/future-r80/2026-10-13-morning/black-orchid-front.png",
+                  "sha256": "ed565c27fd387371449b432786f0cab25340a3a3982c22427d6ffe6b692aa5b0"
+                }
+              ]
+            }
+          },
+          {
+            "id": "eden-juicy-apple-01",
+            "section": null,
+            "sheet_name": {
+              "text": "Kayali Eden Juicy Apple 01",
+              "basis": {
+                "kind": "sheet_quote",
+                "column": "Graphic Designer Task"
+              }
+            },
+            "brand": "Kayali",
+            "identity": {
+              "brand": "Kayali",
+              "product_name": "KAYALI Eden Juicy Apple | 01",
+              "concentration": "Eau de Parfum",
+              "size": "100 ml",
+              "review": {
+                "path": "data/state/reviews/2026-10-19-evening.json",
+                "sha256": "fe89f34f7fbe985863e96b70ed863633684486b96d673f63c4efe04e97933468"
+              },
+              "originals": [
+                {
+                  "path": "assets/products/future-r80/2026-10-19-evening/eden-juicy-apple-01-100ml.png",
+                  "sha256": "4d32094cdd7f31fb16d0ce53781bd4ff0e68221fb56dc4831ca463f824393afc"
+                }
+              ]
+            }
+          },
+          {
+            "id": "bright-crystal",
+            "section": null,
+            "sheet_name": {
+              "text": "Versace Bright Crystal",
+              "basis": {
+                "kind": "sheet_quote",
+                "column": "Graphic Designer Task"
+              }
+            },
+            "brand": "Versace",
+            "identity": {
+              "brand": "Versace",
+              "product_name": "Versace Bright Crystal",
+              "concentration": "Eau de Toilette",
+              "size": "90 ml",
+              "review": {
+                "path": "data/state/reviews/2026-10-05-morning.json",
+                "sha256": "f9ff6cd607adfb9fe6d3f84d84cd8ec6e7a4239f2960542167a882ca421a8c77"
+              },
+              "originals": [
+                {
+                  "path": "assets/products/bright-crystal/official-front.jpg",
+                  "sha256": "b8848132fa9256ac6f9f7047f048cfa624df86e9d701a82ccc269985a5eaccc3"
+                }
+              ]
+            }
+          }
+        ],
+        "members": [
+          {
+            "id": "cover",
+            "index": 1,
+            "kind": "cover",
+            "section": null,
+            "slug": "cover",
+            "item_ids": [],
+            "text_lines": [
+              {
+                "role": "title",
+                "text": "Which perfume matches your Halloween personality?",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "decor": [],
+            "lighting": {
+              "lighting_choice_revision": "lighting-choice-r1",
+              "light_setup": "hard_raking",
+              "sources": [
+                {
+                  "role": "key",
+                  "colour": "crisp neutral white"
+                },
+                {
+                  "role": "accent",
+                  "colour": "deep orange glow"
+                }
+              ],
+              "palette": [
+                "obsidian black",
+                "smoky charcoal",
+                "burnt orange"
+              ]
+            }
+          },
+          {
+            "id": "the-sweet-one",
+            "index": 2,
+            "kind": "persona",
+            "section": null,
+            "slug": "the-sweet-one",
+            "item_ids": [
+              "vanilla-candy-rock-sugar-42"
+            ],
+            "text_lines": [
+              {
+                "role": "persona",
+                "text": "1 — The Sweet One",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              },
+              {
+                "role": "item",
+                "text": "Kayali Vanilla Candy Rock Sugar 42",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "decor": [
+              {
+                "text": "pastel sweets and a subtle pumpkin shadow",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "lighting": {
+              "lighting_choice_revision": "lighting-choice-r1",
+              "light_setup": "projected_pattern",
+              "sources": [
+                {
+                  "role": "key",
+                  "colour": "cool lilac-white spot"
+                },
+                {
+                  "role": "fill",
+                  "colour": "soft neutral white"
+                }
+              ],
+              "palette": [
+                "powder lilac",
+                "dusty mint",
+                "pale peach"
+              ]
+            }
+          },
+          {
+            "id": "the-mysterious-one",
+            "index": 3,
+            "kind": "persona",
+            "section": null,
+            "slug": "the-mysterious-one",
+            "item_ids": [
+              "black-orchid"
+            ],
+            "text_lines": [
+              {
+                "role": "persona",
+                "text": "2 — The Mysterious One",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              },
+              {
+                "role": "item",
+                "text": "Tom Ford Black Orchid",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "decor": [
+              {
+                "text": "dramatic shadows and a moonlit background",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "lighting": {
+              "lighting_choice_revision": "lighting-choice-r1",
+              "light_setup": "low_key_selective",
+              "sources": [
+                {
+                  "role": "key",
+                  "colour": "cool silver-blue moonlight"
+                },
+                {
+                  "role": "rim",
+                  "colour": "pale steel blue"
+                }
+              ],
+              "palette": [
+                "midnight navy",
+                "slate grey",
+                "pale stone"
+              ]
+            }
+          },
+          {
+            "id": "the-playful-one",
+            "index": 4,
+            "kind": "persona",
+            "section": null,
+            "slug": "the-playful-one",
+            "item_ids": [
+              "eden-juicy-apple-01"
+            ],
+            "text_lines": [
+              {
+                "role": "persona",
+                "text": "3 — The Playful One",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              },
+              {
+                "role": "item",
+                "text": "Kayali Eden Juicy Apple 01",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "decor": [
+              {
+                "text": "red apples and playful Halloween details",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "lighting": {
+              "lighting_choice_revision": "lighting-choice-r1",
+              "light_setup": "coloured_source",
+              "sources": [
+                {
+                  "role": "key",
+                  "colour": "saturated violet gel"
+                },
+                {
+                  "role": "fill",
+                  "colour": "soft neutral white"
+                }
+              ],
+              "palette": [
+                "deep plum",
+                "charcoal",
+                "orange accents"
+              ]
+            }
+          },
+          {
+            "id": "the-romantic-one",
+            "index": 5,
+            "kind": "persona",
+            "section": null,
+            "slug": "the-romantic-one",
+            "item_ids": [
+              "bright-crystal"
+            ],
+            "text_lines": [
+              {
+                "role": "persona",
+                "text": "4 — The Romantic One",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              },
+              {
+                "role": "item",
+                "text": "Versace Bright Crystal",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "decor": [
+              {
+                "text": "pink flowers and soft Halloween-inspired lighting",
+                "basis": {
+                  "kind": "sheet_quote",
+                  "column": "Graphic Designer Task"
+                }
+              }
+            ],
+            "lighting": {
+              "lighting_choice_revision": "lighting-choice-r1",
+              "light_setup": "broad_soft",
+              "sources": [
+                {
+                  "role": "key",
+                  "colour": "soft amber candle glow"
+                },
+                {
+                  "role": "fill",
+                  "colour": "dusky lavender"
+                }
+              ],
+              "palette": [
+                "blush pink",
+                "dusky mauve",
+                "warm ivory"
+              ]
+            }
+          }
+        ],
+        "caption_claims": [],
+        "slug": "halloween-personality",
+        "scene_theme": {
+          "text": "Halloween",
+          "basis": {
+            "kind": "sheet_quote",
+            "column": "Graphic Designer Task"
+          }
+        }
+      },
+      "2026-10-26-morning": {
+        "assignment": "Quentin",
+        "brief_revision": "a329a3c747082fa40056c270171e736d33843b9ee52a11818fa3eb9396ca06da",
+        "caption_claims": [
+          {
+            "basis": {
+              "column": "Marketer Action",
+              "kind": "sheet_quote"
+            },
+            "text": "Ask the following which scent catergory they would prefer and engage with asking which scent they'd prefer. Lead to messenger for consultation."
+          }
+        ],
+        "format_decision": {
+          "basis": {
+            "kind": "root_choice",
+            "note": "Root explicit presentation choice: eight 1080x1350 section slides of three sheet-named perfumes each, in sheet order."
+          },
+          "item_count": 24,
+          "kind": "root_carousel_choice",
+          "member_count": 8,
+          "profile": "carousel-4x5",
+          "recovered_history": false,
+          "size": [
+            1080,
+            1350
+          ]
+        },
+        "instruction_receipt": {
+          "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/binding/instruction-receipt.PROPOSAL.json",
+          "sha256": "768a8bd1616d4dc212be1c103931e5d7265479c864c180e4b84da4ad8131c366"
+        },
+        "items": [
+          {
+            "brand": "Diptyque",
+            "id": "rose-roche",
+            "identity": {
+              "brand": "Diptyque",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/rose-roche/front-original",
+                  "sha256": "cb6188032d3a5ca4d97d6b0d1e3e16a40f68aa940073d0afd7427f954a25c667"
+                }
+              ],
+              "product_name": "Diptyque Rose Roche",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/rose-roche.review.PROPOSAL.json",
+                "sha256": "f35af148942abe1b023513e241097cf53d233f3a21d4a0249c3cf35d6c5ea140"
+              },
+              "size": "100 ml"
+            },
+            "section": 1,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Diptyque Rose Roche"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "lime-basil-mandarin",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-23-morning/official-front-full.png",
+                  "sha256": "f0875e6641c5bde655553e865854f777e412223011493d93a55475454a64d669"
+                }
+              ],
+              "product_name": "Jo Malone London Lime Basil & Mandarin Cologne",
+              "review": {
+                "path": "data/state/reviews/2026-10-23-morning.json",
+                "sha256": "52886a53978a5ea891864a094e67d658e0144df03d876fb53d04e7c67e2fcb6f"
+              },
+              "size": "100 ml"
+            },
+            "section": 1,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone Lime Basil & Mandarin"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "grapefruit",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/grapefruit/front-original",
+                  "sha256": "e5d4a27ca526c1bf676bd2fc7efd6fd0e7d4bcafc64fe8c576fb2762e1f2910d"
+                }
+              ],
+              "product_name": "Jo Malone Grapefruit",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/grapefruit.review.PROPOSAL.json",
+                "sha256": "a9cd23c00e2f05c58b2d9b46546309e1e60fbb85c4668169ff2d61e0ac60bc85"
+              },
+              "size": "100 ml"
+            },
+            "section": 1,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone Grapefruit"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "white-jasmine-mint",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/white-jasmine-mint/front-original",
+                  "sha256": "93462546656c3fd76751bfe6d481195a685f4f35097ea83aded16f0dc158f01f"
+                }
+              ],
+              "product_name": "Jo Malone White Jasmine & Mint",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/white-jasmine-mint.review.PROPOSAL.json",
+                "sha256": "0d92ce2b74aca941b23d80f63bb5cecadcd3655d0e4b721f4f8ba15b58e3f4b5"
+              },
+              "size": "100 ml"
+            },
+            "section": 2,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone White Jasmine & Mint"
+            }
+          },
+          {
+            "brand": "Louis Vuitton",
+            "id": "pacific-chill",
+            "identity": {
+              "brand": "Louis Vuitton",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "outputs/rolling-20261013/2026-10-26-morning/factual-intake-15/independent-review/pacific-chill-LP0326-retailer-front-original.png",
+                  "sha256": "cb1d7dd3b244c2b6a279f46bbd9e2d75abae3fa79421fbfb503738393947359f"
+                }
+              ],
+              "product_name": "Louis Vuitton Pacific Chill",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/pacific-chill.review.PROPOSAL.json",
+                "sha256": "9dddbdeb3a5184e8d647c6b2fb0591e1f5f7a2531a668ca0dc8f2e3d8a7d62e0"
+              },
+              "size": "100 ml"
+            },
+            "section": 2,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Louis Vuitton Pacific Chill"
+            }
+          },
+          {
+            "brand": "Guerlain",
+            "id": "herbes-troublantes",
+            "identity": {
+              "brand": "Guerlain",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/herbes-troublantes/front-original",
+                  "sha256": "deaec839a3b1cba1500041f11f105eca1b4ebdedb8e9482d35a6300ea40afa7e"
+                }
+              ],
+              "product_name": "Guerlain Herbes Troublantes",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/herbes-troublantes.review.PROPOSAL.json",
+                "sha256": "9062aaa189a7987a4237ed4fe07067234ebbe84da3293fb0de94a15513fb4812"
+              },
+              "size": "100 ml"
+            },
+            "section": 2,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Guerlain Herbes Troublantes"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "wood-sage-sea-salt",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/wood-sage-sea-salt/front-original",
+                  "sha256": "92296ea511d72384fa9076af8dc3f09498e2f0ce41d7b6352581c41bbbd9b4f8"
+                }
+              ],
+              "product_name": "Jo Malone Wood Sage & Sea Salt",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/wood-sage-sea-salt.review.PROPOSAL.json",
+                "sha256": "9567446a64ffe3d080069bc885957b5337c748d5d1cb91e1223a7c8a04a8482c"
+              },
+              "size": "100 ml"
+            },
+            "section": 3,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone Wood Sage & Sea Salt"
+            }
+          },
+          {
+            "brand": "Hermès",
+            "id": "epice-marine",
+            "identity": {
+              "brand": "Hermès",
+              "concentration": "Eau de toilette",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/epice-marine/front-original",
+                  "sha256": "659f35f1e86f4146983b945b989e4aa059f91ae90ffea1a5d16d486138af5c67"
+                }
+              ],
+              "product_name": "Hermès Épice Marine",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/epice-marine.review.PROPOSAL.json",
+                "sha256": "7058b1c471ab217ff870f1707a4382ac9579a102dd3c30e73dc7cc80c8b1e2bc"
+              },
+              "size": "100 ml"
+            },
+            "section": 3,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Hermès Épice Marine"
+            }
+          },
+          {
+            "brand": "Dior",
+            "id": "eden-roc",
+            "identity": {
+              "brand": "Dior",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/eden-roc/front-original",
+                  "sha256": "af4e2fc1f7ac4d6a6b6470002a35074c9360e9561a9ffd67a6773cf23a6e1754"
+                }
+              ],
+              "product_name": "Dior Eden-Roc",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/eden-roc.review.PROPOSAL.json",
+                "sha256": "66b6fed765667347e595f956490076bbd688645332f9398de8b7fbe9124cd467"
+              },
+              "size": "100 ml"
+            },
+            "section": 3,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Dior Eden-Roc"
+            }
+          },
+          {
+            "brand": "Versace",
+            "id": "bright-crystal",
+            "identity": {
+              "brand": "Versace",
+              "concentration": "Eau de Toilette",
+              "originals": [
+                {
+                  "path": "assets/products/bright-crystal/official-front.jpg",
+                  "sha256": "b8848132fa9256ac6f9f7047f048cfa624df86e9d701a82ccc269985a5eaccc3"
+                }
+              ],
+              "product_name": "Versace Bright Crystal",
+              "review": {
+                "path": "data/state/reviews/2026-10-05-morning.json",
+                "sha256": "f9ff6cd607adfb9fe6d3f84d84cd8ec6e7a4239f2960542167a882ca421a8c77"
+              },
+              "size": "90 ml"
+            },
+            "section": 4,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Versace Bright Crystal"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "red-roses",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/red-roses/front-original",
+                  "sha256": "60d402b076dc81b15ef4b3abc55c06f96a368dace31eeaa1f90f84730e98a866"
+                }
+              ],
+              "product_name": "Jo Malone Red Roses",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/red-roses.review.PROPOSAL.json",
+                "sha256": "3ac6379cb8c984fc664ff3e00ca0164ac1b7320a9795fa77a1da33165a94cc96"
+              },
+              "size": "100 ml"
+            },
+            "section": 4,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone Red Roses"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "peony-blush-suede",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/peony-blush-suede/front-original",
+                  "sha256": "11789f1118c068be4e09c5e64f2dcae7a239627bc1bd2362abb98093f3d0d37e"
+                }
+              ],
+              "product_name": "Jo Malone Peony & Blush Suede",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/peony-blush-suede.review.PROPOSAL.json",
+                "sha256": "14c1685983018f2eed50bff4d15a795bc8904a236fc69ce456de05477c353baf"
+              },
+              "size": "100 ml"
+            },
+            "section": 4,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone Peony & Blush Suede"
+            }
+          },
+          {
+            "brand": "KAYALI",
+            "id": "eden-juicy-apple-01",
+            "identity": {
+              "brand": "KAYALI",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "assets/products/future-r80/2026-10-19-evening/eden-juicy-apple-01-100ml.png",
+                  "sha256": "4d32094cdd7f31fb16d0ce53781bd4ff0e68221fb56dc4831ca463f824393afc"
+                }
+              ],
+              "product_name": "KAYALI Eden Juicy Apple | 01",
+              "review": {
+                "path": "data/state/reviews/2026-10-19-evening.json",
+                "sha256": "fe89f34f7fbe985863e96b70ed863633684486b96d673f63c4efe04e97933468"
+              },
+              "size": "100 ml"
+            },
+            "section": 5,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Kayali Eden Juicy Apple 01"
+            }
+          },
+          {
+            "brand": "KAYALI",
+            "id": "eden-sparkling-lychee-39",
+            "identity": {
+              "brand": "KAYALI",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "assets/products/future-r80/2026-10-20-morning/eden-sparkling-lychee-39-100ml.png",
+                  "sha256": "8cdf28e8d9fddcf503b798899478f1ccd8619bcf83d18548ec643db09aa97119"
+                }
+              ],
+              "product_name": "KAYALI Eden Sparkling Lychee | 39",
+              "review": {
+                "path": "data/state/reviews/2026-10-20-morning.json",
+                "sha256": "0586bb7cec10837f582baf66a848bfe380d4feaf3617615bd0d1b77fe5767d4e"
+              },
+              "size": "100 ml"
+            },
+            "section": 5,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Kayali Eden Sparkling Lychee 39"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "nectarine-blossom-honey",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-25-morning/official-0.png",
+                  "sha256": "8e6f95851260b534ba8ff0a5f749661e0d846b2215cd6b0c9b478cb511f44e29"
+                }
+              ],
+              "product_name": "Jo Malone London Nectarine Blossom & Honey",
+              "review": {
+                "path": "data/state/reviews/2026-10-25-morning.json",
+                "sha256": "75a75ab791c802c528513f57cec53834598f0f20a7ebc1b2f8aac852d1ac7cec"
+              },
+              "size": "100 ml"
+            },
+            "section": 5,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone Nectarine Blossom & Honey"
+            }
+          },
+          {
+            "brand": "KAYALI",
+            "id": "vanilla-28",
+            "identity": {
+              "brand": "KAYALI",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "assets/products/future-r80/2026-10-13-evening/vanilla-28-100ml.png",
+                  "sha256": "9a203fda4840f10756805499a0871f21b042bb4ccd02151e70e3c03494f29fee"
+                }
+              ],
+              "product_name": "KAYALI Vanilla | 28",
+              "review": {
+                "path": "data/state/reviews/2026-10-13-evening.json",
+                "sha256": "4d1e3c813728728ae66b23912cad429ac0e41e76a53586073246f25038fad452"
+              },
+              "size": "100 ml"
+            },
+            "section": 6,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Kayali Vanilla 28"
+            }
+          },
+          {
+            "brand": "KAYALI",
+            "id": "vanilla-candy-rock-sugar-42",
+            "identity": {
+              "brand": "KAYALI",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "assets/products/future-r80/2026-10-16-morning/vanilla-candy-rock-sugar-42-100ml.png",
+                  "sha256": "baac83e5af8c7f4700936044e5a398e71f447f69333261131a61b6a381014331"
+                }
+              ],
+              "product_name": "KAYALI Vanilla Candy Rock Sugar | 42",
+              "review": {
+                "path": "data/state/reviews/2026-10-16-morning.json",
+                "sha256": "1a96d17a02f0682d0076c5932ece05a094baf8cbfeff4ff561365ccaeee2cb97"
+              },
+              "size": "100 ml"
+            },
+            "section": 6,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Kayali Vanilla Candy Rock Sugar 42"
+            }
+          },
+          {
+            "brand": "KAYALI",
+            "id": "utopia-vanilla-coco-21",
+            "identity": {
+              "brand": "KAYALI",
+              "concentration": "Eau de Parfum",
+              "originals": [
+                {
+                  "path": "assets/products/future-r80/2026-10-21-morning/utopia-vanilla-coco-21-100ml.png",
+                  "sha256": "e65aa2da7fd71715b489f422bf2c59829d8a18f542f79f6688c555669d789617"
+                }
+              ],
+              "product_name": "KAYALI Utopia Vanilla Coco | 21",
+              "review": {
+                "path": "data/state/reviews/2026-10-21-morning.json",
+                "sha256": "728ce183664fcd8c92c4b2d49f3a20e36745d5622da1c13465799e883811fafd"
+              },
+              "size": "100 ml"
+            },
+            "section": 6,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Kayali Utopia Vanilla Coco 21"
+            }
+          },
+          {
+            "brand": "Hermès",
+            "id": "agar-ebene",
+            "identity": {
+              "brand": "Hermès",
+              "concentration": "Eau de Toilette",
+              "originals": [
+                {
+                  "path": "assets/products/special-schedule-intake-20261001/agar-ebene/official-front.jpg",
+                  "sha256": "a28caf637867ec569f38fdbda9ae54dbbff76fa87019902288d387c70fd22aa2"
+                }
+              ],
+              "product_name": "Hermès Agar Ebène",
+              "review": {
+                "path": "data/state/reviews/2026-10-07-morning--hermes-agar-ebene.json",
+                "sha256": "3b62410590cab0b40c047a222c943517cb55e63ee8d51adcf20931f9647a353c"
+              },
+              "size": "100 ml"
+            },
+            "section": 7,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Hermès Agar Ebène"
+            }
+          },
+          {
+            "brand": "Hermès",
+            "id": "cedre-sambac",
+            "identity": {
+              "brand": "Hermès",
+              "concentration": "Eau de toilette",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/cedre-sambac/front-original",
+                  "sha256": "361a30a3fda4e3a0e775970c67f87903a8905d51d14bc757fa2a90a9b7fc3160"
+                }
+              ],
+              "product_name": "Hermès Cèdre Sambac",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/cedre-sambac.review.PROPOSAL.json",
+                "sha256": "a7629b5c48971aab63a3f25d9e556ae4190d9421783966f3c4753d5cd37f56ca"
+              },
+              "size": "100 ml"
+            },
+            "section": 7,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Hermès Cèdre Sambac"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "oud-bergamot",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne Intense",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/oud-bergamot/front-original",
+                  "sha256": "d82761e8501ca1b48ea8581f61826afe7b37c351d1a41b20512f037bd6d1227b"
+                }
+              ],
+              "product_name": "Jo Malone Oud & Bergamot",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/oud-bergamot.review.PROPOSAL.json",
+                "sha256": "41e9a53b92527badefcb557e0380dbd7894c15688bbddb9df01a06e060bebfdf"
+              },
+              "size": "100 ml"
+            },
+            "section": 7,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone Oud & Bergamot"
+            }
+          },
+          {
+            "brand": "Jo Malone London",
+            "id": "nutmeg-ginger",
+            "identity": {
+              "brand": "Jo Malone London",
+              "concentration": "Cologne",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/nutmeg-ginger/front-original",
+                  "sha256": "362e72f66a93a252bfe5ffc32e786ffc94df0cd1a33a5892568903d4f89f9e3e"
+                }
+              ],
+              "product_name": "Jo Malone Nutmeg & Ginger",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/nutmeg-ginger.review.PROPOSAL.json",
+                "sha256": "07911751e3a5775d7b70ecdd738231304ba809e508f43dbc2f881dae5e1d7efb"
+              },
+              "size": "100 ml"
+            },
+            "section": 8,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Jo Malone Nutmeg & Ginger"
+            }
+          },
+          {
+            "brand": "Hermès",
+            "id": "poivre-samarcande",
+            "identity": {
+              "brand": "Hermès",
+              "concentration": "Eau de toilette",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/poivre-samarcande/front-original",
+                  "sha256": "12839575b5e34f3443a919836fdfd02966a3bc7c1e9490711f6f3d6f894bb151"
+                }
+              ],
+              "product_name": "Hermès Poivre Samarcande",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/poivre-samarcande.review.PROPOSAL.json",
+                "sha256": "7758d008295411dcdf459414d76ceb275c549a7b20d8f46dd84d4811f1f96431"
+              },
+              "size": "200 ml"
+            },
+            "section": 8,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Hermès Poivre Samarcande"
+            }
+          },
+          {
+            "brand": "Hermès",
+            "id": "paprika-brasil",
+            "identity": {
+              "brand": "Hermès",
+              "concentration": "Eau de Toilette",
+              "originals": [
+                {
+                  "path": "assets/products/rolling-20261013/2026-10-26-morning/editorial-intake/paprika-brasil/front-original",
+                  "sha256": "1a6fdabceab3a794c9b9b1e4c0d07c6a4d3bc4e308d7a03b8f8bbbb1cd840cc9"
+                }
+              ],
+              "product_name": "Hermès Paprika Brasil",
+              "review": {
+                "path": "outputs/rolling-20261013/2026-10-26-morning/carousel-preparation/opus-r1/factual-reviews/paprika-brasil.review.PROPOSAL.json",
+                "sha256": "55b2e7b574ae7522351ec1da7bbe718c9a9d52d537fdb30c4e7410131e4da1f4"
+              },
+              "size": "100 ml"
+            },
+            "section": 8,
+            "sheet_name": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Hermès Paprika Brasil"
+            }
+          }
+        ],
+        "kind": "source_product_carousel",
+        "members": [
+          {
+            "decor": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Lemon slices and rose petals on a pale sandy background"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Cut limes, mandarin peel and fresh basil leaves against a clean white background"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Grapefruit halves and small rosemary sprigs with bright sunlight"
+              }
+            ],
+            "id": "lemon-citrus",
+            "index": 1,
+            "item_ids": [
+              "rose-roche",
+              "lime-basil-mandarin",
+              "grapefruit"
+            ],
+            "kind": "section",
+            "lighting": {
+              "light_setup": "hard_directional_sun",
+              "lighting_choice_revision": "lighting-choice-r1",
+              "palette": [
+                "pale sand",
+                "clean white",
+                "soft lemon yellow"
+              ],
+              "sources": [
+                {
+                  "colour": "bright clear neutral sunlight",
+                  "role": "key"
+                }
+              ]
+            },
+            "section": 1,
+            "slug": "lemon-citrus",
+            "text_lines": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "section",
+                "text": "Lemon / Citrus"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Diptyque Rose Roche"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone Lime Basil & Mandarin"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone Grapefruit"
+              }
+            ]
+          },
+          {
+            "decor": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Fresh mint leaves, white jasmine flowers and delicate water droplets"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Peppermint leaves, blackcurrants and citrus slices against a pale green background"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Mint, rosemary and thyme surrounding the bottle with soft garden lighting"
+              }
+            ],
+            "id": "mint",
+            "index": 2,
+            "item_ids": [
+              "white-jasmine-mint",
+              "pacific-chill",
+              "herbes-troublantes"
+            ],
+            "kind": "section",
+            "lighting": {
+              "light_setup": "open_shade_overcast",
+              "lighting_choice_revision": "lighting-choice-r1",
+              "palette": [
+                "pale green",
+                "fresh mint green",
+                "soft white"
+              ],
+              "sources": [
+                {
+                  "colour": "soft cool garden daylight",
+                  "role": "key"
+                }
+              ]
+            },
+            "section": 2,
+            "slug": "mint",
+            "text_lines": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "section",
+                "text": "Mint"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone White Jasmine & Mint"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Louis Vuitton Pacific Chill"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Guerlain Herbes Troublantes"
+              }
+            ]
+          },
+          {
+            "decor": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Sea-salt crystals, sage leaves and a softly blurred shoreline"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Sea spray, blue-grey water and a few cardamom pods to represent its spicy marine character"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Sunlit seawater, white flowers and pine branches"
+              }
+            ],
+            "id": "ocean-fresh",
+            "index": 3,
+            "item_ids": [
+              "wood-sage-sea-salt",
+              "epice-marine",
+              "eden-roc"
+            ],
+            "kind": "section",
+            "lighting": {
+              "light_setup": "water_caustic",
+              "lighting_choice_revision": "lighting-choice-r1",
+              "palette": [
+                "blue-grey",
+                "sea-glass green",
+                "pale sand"
+              ],
+              "sources": [
+                {
+                  "colour": "clear cool sunlight",
+                  "role": "key"
+                },
+                {
+                  "colour": "pale sky blue",
+                  "role": "rim"
+                }
+              ]
+            },
+            "section": 3,
+            "slug": "ocean-fresh",
+            "text_lines": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "section",
+                "text": "Ocean / Fresh"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone Wood Sage & Sea Salt"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Hermès Épice Marine"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Dior Eden-Roc"
+              }
+            ]
+          },
+          {
+            "decor": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Pink peonies, magnolia and lotus flowers against a pale pink background"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Fresh red roses and scattered petals on a cream surface"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Blush-pink peonies, a small red-apple accent and soft fabric texture"
+              }
+            ],
+            "id": "flowers-floral",
+            "index": 4,
+            "item_ids": [
+              "bright-crystal",
+              "red-roses",
+              "peony-blush-suede"
+            ],
+            "kind": "section",
+            "lighting": {
+              "light_setup": "broad_soft",
+              "lighting_choice_revision": "lighting-choice-r1",
+              "palette": [
+                "pale pink",
+                "warm cream",
+                "blush pink"
+              ],
+              "sources": [
+                {
+                  "colour": "soft neutral white daylight",
+                  "role": "key"
+                }
+              ]
+            },
+            "section": 4,
+            "slug": "flowers-floral",
+            "text_lines": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "section",
+                "text": "Flowers / Floral"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Versace Bright Crystal"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone Red Roses"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone Peony & Blush Suede"
+              }
+            ]
+          },
+          {
+            "decor": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Glossy red apples, blackcurrants and a few berries"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Peeled lychees, blackcurrants and violet flowers against pale pink"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Sliced nectarines, peach and a small honey detail with warm sunlight"
+              }
+            ],
+            "id": "fruity",
+            "index": 5,
+            "item_ids": [
+              "eden-juicy-apple-01",
+              "eden-sparkling-lychee-39",
+              "nectarine-blossom-honey"
+            ],
+            "kind": "section",
+            "lighting": {
+              "light_setup": "window_daylight",
+              "lighting_choice_revision": "lighting-choice-r1",
+              "palette": [
+                "pale pink",
+                "soft peach",
+                "cream"
+              ],
+              "sources": [
+                {
+                  "colour": "warm late-morning sunlight",
+                  "role": "key"
+                },
+                {
+                  "colour": "soft neutral bounce",
+                  "role": "fill"
+                }
+              ]
+            },
+            "section": 5,
+            "slug": "fruity",
+            "text_lines": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "section",
+                "text": "Fruity"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Kayali Eden Juicy Apple 01"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Kayali Eden Sparkling Lychee 39"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone Nectarine Blossom & Honey"
+              }
+            ]
+          },
+          {
+            "decor": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Vanilla pods, brown sugar and tonka beans against a warm cream background"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Candied pear, marshmallows and pastel sweets with a vanilla accent"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Coconut halves, vanilla pods and white flowers with soft tropical lighting"
+              }
+            ],
+            "id": "vanilla-sweet",
+            "index": 6,
+            "item_ids": [
+              "vanilla-28",
+              "vanilla-candy-rock-sugar-42",
+              "utopia-vanilla-coco-21"
+            ],
+            "kind": "section",
+            "lighting": {
+              "light_setup": "high_key",
+              "lighting_choice_revision": "lighting-choice-r1",
+              "palette": [
+                "warm cream",
+                "pastel pink",
+                "vanilla white"
+              ],
+              "sources": [
+                {
+                  "colour": "soft bright tropical daylight",
+                  "role": "key"
+                }
+              ]
+            },
+            "section": 6,
+            "slug": "vanilla-sweet",
+            "text_lines": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "section",
+                "text": "Vanilla / Sweet"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Kayali Vanilla 28"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Kayali Vanilla Candy Rock Sugar 42"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Kayali Utopia Vanilla Coco 21"
+              }
+            ]
+          },
+          {
+            "decor": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Dark agarwood pieces and fir branches with subtle forest shadows"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Cedarwood pieces paired with white jasmine flowers"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Oud and cedarwood pieces with a small bergamot accent"
+              }
+            ],
+            "id": "woody",
+            "index": 7,
+            "item_ids": [
+              "agar-ebene",
+              "cedre-sambac",
+              "oud-bergamot"
+            ],
+            "kind": "section",
+            "lighting": {
+              "light_setup": "projected_pattern",
+              "lighting_choice_revision": "lighting-choice-r1",
+              "palette": [
+                "deep forest green",
+                "dark wood brown",
+                "soft moss"
+              ],
+              "sources": [
+                {
+                  "colour": "cool neutral light through branches",
+                  "role": "key"
+                }
+              ]
+            },
+            "section": 7,
+            "slug": "woody",
+            "text_lines": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "section",
+                "text": "Woody"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Hermès Agar Ebène"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Hermès Cèdre Sambac"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone Oud & Bergamot"
+              }
+            ]
+          },
+          {
+            "decor": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Whole nutmeg, freshly sliced ginger and warm wood tones"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "Black peppercorns and oak wood against a warm beige background"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "text": "A small sweep of paprika, iris petals and dark wood"
+              }
+            ],
+            "id": "spicy",
+            "index": 8,
+            "item_ids": [
+              "nutmeg-ginger",
+              "poivre-samarcande",
+              "paprika-brasil"
+            ],
+            "kind": "section",
+            "lighting": {
+              "light_setup": "hard_raking",
+              "lighting_choice_revision": "lighting-choice-r1",
+              "palette": [
+                "warm beige",
+                "oak brown",
+                "charcoal"
+              ],
+              "sources": [
+                {
+                  "colour": "crisp neutral white light",
+                  "role": "key"
+                },
+                {
+                  "colour": "low warm bounce",
+                  "role": "fill"
+                }
+              ]
+            },
+            "section": 8,
+            "slug": "spicy",
+            "text_lines": [
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "section",
+                "text": "Spicy"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Jo Malone Nutmeg & Ginger"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Hermès Poivre Samarcande"
+              },
+              {
+                "basis": {
+                  "column": "Graphic Designer Task",
+                  "kind": "sheet_quote"
+                },
+                "role": "item",
+                "text": "Hermès Paprika Brasil"
+              }
+            ]
+          }
+        ],
+        "prompt_profile": "source-carousel-compact-r1",
+        "revision": "source-product-carousel-r1",
+        "scene_theme": null,
+        "sections": [
+          {
+            "index": 1,
+            "title": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Lemon / Citrus"
+            }
+          },
+          {
+            "index": 2,
+            "title": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Mint"
+            }
+          },
+          {
+            "index": 3,
+            "title": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Ocean / Fresh"
+            }
+          },
+          {
+            "index": 4,
+            "title": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Flowers / Floral"
+            }
+          },
+          {
+            "index": 5,
+            "title": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Fruity"
+            }
+          },
+          {
+            "index": 6,
+            "title": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Vanilla / Sweet"
+            }
+          },
+          {
+            "index": 7,
+            "title": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Woody"
+            }
+          },
+          {
+            "index": 8,
+            "title": {
+              "basis": {
+                "column": "Graphic Designer Task",
+                "kind": "sheet_quote"
+              },
+              "text": "Spicy"
+            }
+          }
+        ],
+        "slug": "scent-guided-eight-sections",
+        "source_file_id": "1UdXglbEYSvwaWBtGNWxq43bkP6d4CY_N",
+        "source_row": 121,
+        "source_sha256": "b36a2126c91efc565a5fc57f462844885a95012507e9148097045c7b51a4a1d7",
+        "source_tab": "Posting Schedule Sep+Oct 26",
+        "status": "approved",
+        "supersedes_hold_reason": null
+      }
     }
-  }
+  },
+  "source_row_exclusions": [
+    {
+      "revision": "source-row-exclusion-r1",
+      "source_file_id": "1UdXglbEYSvwaWBtGNWxq43bkP6d4CY_N",
+      "source_tab": "Posting Schedule Sep+Oct 26",
+      "source_row": 131,
+      "posting_date": "2026-10-28",
+      "slot": "evening",
+      "source_sha256_at_authorization": "b36a2126c91efc565a5fc57f462844885a95012507e9148097045c7b51a4a1d7",
+      "raw_header_sha256": "762c623254660cdaa60de3ee38adc2218580e56e5ba5baf6c51fbe72d9b86e94",
+      "raw_row_sha256": "f1b0fad92b063001a7e7dcb951832f09e86a17fa515f43fbe802da17e25cb077",
+      "raw_header": [
+        "Date",
+        "Day",
+        "Post Slot",
+        "Graphic Task ",
+        "Product / Topic",
+        "Content Type",
+        "Marketer Action",
+        "Graphic Designer Task",
+        "Boost?",
+        "Post Time",
+        "Primary Goal",
+        "Status"
+      ],
+      "raw_row": [
+        "2026-10-28T00:00:00",
+        "Wednesday",
+        "Evening ",
+        "None",
+        "Nishane review post. ",
+        "Enagegement/ leads ",
+        "Title: A gift from me to you. Publish the post featuring the fragrance. Encourage them to Messenger for prices and availablity. ",
+        "None ",
+        "NO",
+        "8:OO PM ",
+        "Enquiries",
+        "Planned "
+      ],
+      "authorization": "Quentin current human reply: skip, specifically Oct28 evening unassigned Nishane review post row131.",
+      "reason": "explicit_user_instruction_skip_exact_source_row",
+      "scope": "Omit this exact row from production parsing independently of assignment; record skipped source evidence, do not invent a product/job. Any raw cell/header/source identity or row-index change invalidates the exclusion."
+    }
+  ],
+  "desktop_delivery.verified_chains": null
 }

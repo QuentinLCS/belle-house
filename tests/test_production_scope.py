@@ -4,7 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -237,6 +237,33 @@ class GateTests(unittest.TestCase):
         queue, cfg, parent = week_queue()
         (self.root / 'config').mkdir()
         (self.root / 'data').mkdir()
+        # AGENTS r128: ordinary admission re-reads the live row, so the ordinary job comes from a real
+        # workbook row assigned exactly to Quentin; only the Drive-mount path lookup is redirected.
+        import openpyxl
+        import desktop_delivery
+        from read_schedule import read_schedule
+        cfg = {**cfg, 'source_tab': 'Posting Schedule Sep+Oct 26', 'source_file_id': 'workbook-file-id',
+               'product_mappings': {}, 'folder_routes': {}, 'formats_approved': True}
+        source = self.root / 'source.xlsx'
+        book = openpyxl.Workbook()
+        sheet = book.active
+        sheet.title = cfg['source_tab']
+        for c, value in enumerate(['Date', 'Day', 'Post Slot', 'Graphic Task ', 'Product / Topic', 'Content Type',
+                                   'Marketer Action', 'Graphic Designer Task', 'Boost?', 'Post Time',
+                                   'Primary Goal', 'Status'], 1):
+            sheet.cell(4, c, value)
+        for c, value in enumerate([datetime(2026, 10, 12), 'Monday', 'Morning', 'Quentin', 'Perfume 0',
+                                   'New perfume', 'Publish.', 'Create.', 'NO', '9:00 AM', 'Awareness', 'Planned'], 1):
+            sheet.cell(10, c, value)
+        book.save(source)
+        book.close()
+        live = read_schedule(source, cfg, posting_dates={'2026-10-12'}, excluded_graphic_tasks={'Simon'},
+                             excluded_production_modes={'real_original_footage'}, required_graphic_task='Quentin')
+        self.assertEqual(queue['jobs'][0]['id'], live['jobs'][0]['id'])
+        queue['jobs'][0] = live['jobs'][0]
+        paths = patch.object(desktop_delivery, 'config_paths', lambda _cfg: (self.root, source))
+        paths.start()
+        self.addCleanup(paths.stop)
         (self.root / 'config/workflow.json').write_text(json.dumps(
             {**cfg, **exception(parent), 'paid_generation_enabled': True}))
         (self.root / 'data/queue.json').write_text(json.dumps(queue))

@@ -190,9 +190,11 @@ class ExporterTests(Fixture):
             r=self.run_spec(self.spec('secondary',measurements=m,crops={'square':[3,0,12,9],'landscape':[0,0,16,9]},logo={'path':'brand/logo.png','sha256':sha(mark)}),overlay)
         e={x['member']:x for x in r['exports']};sq,ls=e['square'],e['landscape']
         self.assertEqual((sq['geometry']['crop_box_pixels'],ls['geometry']['crop_box_pixels']),([3,0,12,9],[0,0,16,9]))
-        # The secondary box is clipped on the right; the measured bottle+contact is intact, so no primary clipping is claimed.
-        self.assertEqual(sq['geometry']['measured_primary_edge_loss_pixels'],{'left':0,'top':0,'right':0,'bottom':0})
-        self.assertFalse(any(d.startswith(('Actual measured primary/contact clipped','No measured primary')) for x in (sq,ls) for d in x['known_defects']))
+        # The secondary box is clipped on the right; the measured contact is intact. Only primary_contact_box is measured,
+        # so primary-object clipping stays unknown rather than a contact-only zero (primary-contact-separate-r1).
+        self.assertIsNone(sq['geometry']['measured_primary_edge_loss_pixels']);self.assertEqual(sq['geometry']['measured_contact_edge_loss_pixels'],{'left':0,'top':0,'right':0,'bottom':0})
+        self.assertFalse(any(d.startswith('Actual measured') for x in (sq,ls) for d in x['known_defects']))
+        self.assertTrue(all(any(d.startswith('No measured primary_box; primary-object clipping is unverified') for d in x['known_defects']) for x in (sq,ls)))
         g=sq['geometry']['group_centering'];self.assertEqual((g['group_box'],g['group_box_basis'],g['complete_group_box_pixels'],g['complete_group_claimed']),([8,2,16,8],basis,None,False))
         # Logo exclusion stays on the measured group, mapped into the explicit square crop; the retained landscape keeps source pixels.
         self.assertEqual(list(calls),['square']);self.assertEqual([[round(v,6) for v in b] for b in calls['square']],[[3.333333,1.333333,8.666667,5.333333]])

@@ -56,11 +56,20 @@ def binding(store,job,transfers,cfg,raw):
     require(cfg==current_cfg,'Cleanup config changed')
     members=plan.get('members');require(isinstance(members,list) and members,'Required slots missing')
     byslot={x['slot']:x for x in members};require(len(byslot)==len(members),'Duplicate required slots')
-    from photo_set import required_roles
-    roles=list(required_roles(raw,store.evidence(job),cfg))
+    from photo_set import required_roles,workflow_fields
+    evidence=store.evidence(job)
+    roles=list(required_roles(raw,evidence,cfg))
     require(set(roles).issubset(plan.get('required_roles',[])),'Required photographs omitted')
+    alias_slots=set()
     for role in roles:
-        require(all(role+':'+profile in byslot for profile in PROFILES),'Required ordinary format omitted')
+        prefix=role
+        if role=='detail' and (workflow_fields(raw) or workflow_fields(evidence)):
+            # First-try exports retain studio; delivery names it as the detail slot.
+            studio=any(s.startswith('studio:') for s in byslot)
+            require(not (studio and any(s.startswith('detail:') for s in byslot)),'Competing detail and studio slots')
+            if studio:
+                prefix='studio';alias_slots={'studio:'+p for p in PROFILES}
+        require(all(prefix+':'+profile in byslot for profile in PROFILES),'Required ordinary format omitted')
     from product_types import list_cards_required
     if list_cards_required(raw):
         for role in roles:
@@ -92,6 +101,7 @@ def binding(store,job,transfers,cfg,raw):
             require(source.is_relative_to((store.root/'outputs').resolve()) and not (store.root/m['path']).is_symlink() and source.is_file() and first.desktop.sha(source)==m['sha256'],'Expected output changed')
             require(body.get('job')==job and body.get('slot')==slot and body.get('sha256')==m['sha256'] and Path(body.get('source','')).resolve()==source and body.get('signature')==t['signature'] and body.get('remote_id') and body.get('parent_id')==j['route']['id'] and body.get('destination') and body.get('cloud_readback'),'Exact owned cloud receipt required')
             marker=body.get('first_try_delivery')
+            require(slot not in alias_slots or marker,'Studio alias requires first-try delivery')
             if marker:
                 first.check_authority(store,body);require(body.get('quality_pass_claimed') is False,'First-try quality claim changed')
                 for d in (marker['manifest'],marker['authorization']):

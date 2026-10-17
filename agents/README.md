@@ -39,6 +39,7 @@ Finish with the handoff JSON block. Do not do other roles' work.
 ```
 
 - **Codex:** `spawn_agent` with that message, `model: "gpt-6.1-sol"`, `reasoning_effort: "medium"`, `fork_turns: "none"`, and a distinct `task_name` using underscores (`<role>_<job>`). Use at most eight production sub-agents within host capacity. Image creators require a root-granted call slot; at most two built-in imagegen calls may run together.
+- **Reuse before spawning (r108):** run `list_agents` first. Send a confirmed idle/completed Sol Medium worker that this current list still shows the same template through `followup_task` as a fresh task with its own isolated inputs; spawn only when none fits. Never reuse the worker that created or composed a job's output as that job's independent QA.
 - **Other hosts:** retain these role briefs, but use them only through a host that can explicitly select GPT-6.1 Sol for the requested future production. Do not silently fall back to Claude or Astra.
 - **No sub-agent support:** report the limitation and leave image creation pending. The main thread remains the coordinator; it cannot replace a creator or independent QA worker.
 

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 import tempfile
@@ -13,6 +14,8 @@ from planning import planning_weeks, selected_week
 EXCEPTION = {'id': 'nextweek-user-request-20261009', 'week_start': '2026-10-12', 'approved_on': '2026-10-09',
              'expires_on': '2026-10-18', 'status': 'approved', 'scope': 'planning_buffer_only',
              'authorization': 'User requests next week workflow'}
+# The configured read-only source identity (config/workflow.json); main records it in every proposal.
+SOURCE = {'source_tab': 'Posting Schedule Sep+Oct 26', 'source_file_id': '1UdXglbEYSvwaWBtGNWxq43bkP6d4CY_N'}
 BATCH = {'id': 'week-2026-10-19', 'week_start': '2026-10-19', 'status': 'active',
          'authorization': "User's 12 October clarification"}
 
@@ -92,7 +95,7 @@ class ReadScheduleCliTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         (self.root / 'config').mkdir(); (self.root / 'data/state').mkdir(parents=True)
-        (self.root / 'config/workflow.json').write_text(json.dumps({'planning': {'exceptions': [EXCEPTION]}}))
+        (self.root / 'config/workflow.json').write_text(json.dumps({**SOURCE, 'planning': {'exceptions': [EXCEPTION]}}))
         self.snapshot = self.root / 'snap.xlsm'; self.snapshot.write_bytes(b'x')
         days = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-18',
                 '2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25',
@@ -105,11 +108,19 @@ class ReadScheduleCliTests(unittest.TestCase):
     def run_cli(self, *args):
         argv = ['read_schedule.py', str(self.snapshot), '--output', str(self.root / 'q.json'),
                 '--report', str(self.root / 'r.md'), *args]
+        present = {j['date'] for j in self.queue['jobs']} | {g['date'] for g in self.queue['groups']}
+        sha = hashlib.sha256(self.snapshot.read_bytes()).hexdigest()
+        # Each scoped week read returns only its own dates' jobs, like the real parser.
+        def parse_week(path, cfg, posting_dates, **policy):
+            return {'source_sha256': sha, 'jobs': [j for j in json.loads(json.dumps(self.queue['jobs']))
+                                                   if j['date'] in posting_dates], 'groups': []}
         with mock.patch.object(rs, 'ROOT', self.root), mock.patch.object(sys, 'argv', argv), \
-                mock.patch.object(rs, 'read_schedule', return_value=json.loads(json.dumps(self.queue))), \
+                mock.patch.object(rs, 'source_dates', return_value=(sha, present)), \
+                mock.patch.object(rs, 'read_schedule', side_effect=parse_week) as parse, \
                 mock.patch('production_scope.effective_production', return_value=self.scope), \
                 mock.patch('builtins.print'):
             rs.main()
+        self.parse = parse
         return json.loads((self.root / 'q.json').read_text())['planning'], (self.root / 'r.md').read_text()
 
     def enroll(self, *batches):
@@ -130,6 +141,11 @@ class ReadScheduleCliTests(unittest.TestCase):
         self.assertEqual(text.count('held 13'), 1)
         self.assertIn('Remaining from 2026-10-13; earlier days are not caught up.', text)
         self.assertNotIn('| 2026-10-12 |', text)
+        # AGENTS r128: one scoped parse per planning week on exactly its reported dates, never the unscoped legacy parse.
+        policy = {'excluded_graphic_tasks': {'Simon'}, 'excluded_production_modes': {'real_original_footage'},
+                  'required_graphic_task': 'Quentin'}
+        self.assertEqual([c.kwargs for c in self.parse.call_args_list],
+                         [{'posting_dates': set(w['posting_dates']), **policy} for w in planning['weeks']])
 
     def test_normal_week_flag_plans_only_normal(self):
         self.enroll(BATCH)
@@ -140,7 +156,7 @@ class ReadScheduleCliTests(unittest.TestCase):
     def test_two_active_exceptions_keep_all_weeks(self):
         second = {**EXCEPTION, 'id': 'second-exception', 'week_start': '2026-10-19', 'expires_on': '2026-10-25'}
         (self.root / 'config/workflow.json').write_text(
-            json.dumps({'planning': {'exceptions': [second, EXCEPTION]}}))
+            json.dumps({**SOURCE, 'planning': {'exceptions': [second, EXCEPTION]}}))
         with self.assertRaises(ValueError):
             selected_week(date(2026, 10, 12), [second, EXCEPTION])
         planning, text = self.run_cli('--as-of', '2026-10-12')
@@ -179,7 +195,9 @@ class ReadScheduleCliTests(unittest.TestCase):
         planning, text = self.run_cli('--as-of', '2026-10-13', '--start', '2026-10-20', '--days', '3')
         self.assertTrue(planning['inspection_only'])
         self.assertEqual(planning['weeks'], [])
-        self.assertEqual(text, rs.report(self.queue, date(2026, 10, 20), 3, self.scope))
+        # The inspection window is read on its own present dates only (AGENTS r128 scoped read).
+        window = {'jobs': [j for j in self.queue['jobs'] if '2026-10-20' <= j['date'] <= '2026-10-22'], 'groups': []}
+        self.assertEqual(text, rs.report(window, date(2026, 10, 20), 3, self.scope))
 
     def test_nonstandard_days_rejected_without_start(self):
         with self.assertRaises(SystemExit):

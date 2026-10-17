@@ -202,3 +202,55 @@ class TestRetainedProofInOutputs(BindingTestBase):
             json.dumps(self.enrollment))
         with self.assertRaisesRegex(ValueError, 'Required evidence remains in removable outputs'):
             self.call_binding()
+
+
+class TestFirstTryStudioAlias(BindingTestBase):
+    """all-items-five-r1 first-try exports keep source role `studio` for the 02 slot."""
+    def setUp(self):
+        super().setUp()
+        self.raw['photo_workflow_revision'] = 'all-items-five-r1'
+        marker = {'manifest': self.auth_pin, 'authorization': self.auth_pin}
+        for m in self.members:
+            m['slot'] = m['slot'].replace('detail:', 'studio:', 1)
+        for t in self.transfers:
+            if t['slot'].startswith('detail:'):
+                body = json.loads(t['body'])
+                t['slot'] = body['slot'] = t['slot'].replace('detail:', 'studio:', 1)
+                body['first_try_delivery'] = marker
+                t['body'] = json.dumps(body)
+        self.write_plan()
+
+    def write_plan(self):
+        self.plan['members'] = self.members
+        self.plan_pin = make_pin_file(self.pins, 'plan.json', self.plan)
+        self.enrollment['jobs'][JOB]['required_slot_plan'] = self.plan_pin
+        (self.root / 'data/state/first-try-cleanup-completion.json').write_text(
+            json.dumps(self.enrollment))
+
+    def test_complete_seven_studio_profiles_accepted(self):
+        result = self.call_binding()
+        self.assertTrue(result['technical_availability_complete'])
+        self.assertFalse(result['quality_pass_claimed'])
+
+    def test_missing_studio_profile_rejected(self):
+        self.members = [m for m in self.members if m['slot'] != 'studio:square']
+        self.write_plan()
+        with self.assertRaisesRegex(ValueError, 'Required ordinary format omitted'):
+            self.call_binding()
+
+    def test_detail_and_studio_slots_rejected(self):
+        self.members.append({**self.members[0], 'slot': 'detail:square'})
+        self.write_plan()
+        with self.assertRaisesRegex(ValueError, 'Competing detail and studio slots'):
+            self.call_binding()
+
+    def test_studio_without_first_try_receipt_rejected(self):
+        t = next(t for t in self.transfers if t['slot'] == 'studio:square')
+        body = json.loads(t['body']); del body['first_try_delivery']; t['body'] = json.dumps(body)
+        with self.assertRaisesRegex(ValueError, 'Studio alias requires first-try delivery'):
+            self.call_binding()
+
+    def test_other_workflow_unchanged(self):
+        del self.raw['photo_workflow_revision']
+        with self.assertRaisesRegex(ValueError, 'Required ordinary format omitted'):
+            self.call_binding()

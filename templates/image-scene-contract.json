@@ -134,7 +134,7 @@
   ],
   "crop_guide": [
     {
-      "path": "REQUIRED: authoritative guide.png",
+      "path": "REQUIRED: authoritative guide.png from scripts/image_crop_guide.py <guide.png> --revision full-product-framing-r8-primary-object --restrained-decor (AGENTS r133; add --boxed-group under r121)",
       "sha256": "REQUIRED",
       "metadata": {
         "path": "REQUIRED: adjacent guide.json",
@@ -185,7 +185,7 @@
   "studio_set_revision": "REQUIRED for perfume studio/detail/extra/studio_alt/studio_fifth: studio-set-ingredients-r1, or opt-in studio-set-variety-r2 (AGENTS r116); omit for hero, handbags and jewelry",
   "studio_set_kind": "studio-set-variety-r2 only: ingredients when this role is in studio_ingredient_roles, else creative (omit studio_ingredients)",
   "studio_ingredient_roles": ["studio-set-variety-r2 only: the same one or two studio roles, in role order, on every studio contract of the product"],
-  "studio_ingredient_style": "optional, future r2 ingredient studios only: studio-ingredient-clusters-r1 asks for substantial recognizable clusters of the named notes; omit elsewhere",
+  "studio_ingredient_style": "historical only: studio-ingredient-clusters-r1 asked for substantial clusters; omit it on new contracts, since creative_restraint_revision (AGENTS r133) rejects it",
   "studio_ingredients": {
     "assessment_revision": "REQUIRED with studio_set_revision: data/state/reviews/<job>.json scent_assessment.revision (scripts/studio_set.py <job>)",
     "assessment_sha256": "REQUIRED: sha256 of json.dumps(scent_assessment, sort_keys=True)",
@@ -213,6 +213,9 @@
   "framing_policy_revision": "primary-object-framing-r1",
   "creative_adaptation_revision": "creative-adaptation-r2",
   "lighting_choice_revision": "lighting-choice-r1",
+  "creative_restraint_revision": "creative-restraint-r1",
+  "physical_direction_revision": "physical-direction-r1",
+  "physical_direction": "REQUIRED with physical_direction_revision: one plain authored phrase of at most 15 words naming this photo's own setting and physical action, e.g. 'bottle lies on its side on pale plaster relief, cap toward frame right'; it reaches the prompt with typed composition pose and viewpoint, so it must agree with scene, composition and palette. Needs creative_adaptation_revision; omit both fields only to reproduce historical unmarked contracts",
   "boxed_group_centering_revision": "REQUIRED for perfume studio roles with packaging_visible true: boxed-group-centering-r1 with the matching --boxed-group guide (AGENTS r121); omit for hero, box-free roles, bags and jewellery",
   "first_try_workflow_revision": "first-try-workflow-r1"
 }

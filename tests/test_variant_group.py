@@ -134,6 +134,38 @@ class VariantGroupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'foreign brand'):
             vg.check_sources(jewelry, self.path, root)
 
+    def test_requested_views_bind_shown_variants_while_unshown_siblings_still_authenticate(self):
+        def interior(d, *indices):
+            for i in indices:
+                ref = variant(d, i)['identity']['references'][0]
+                ref['views'] = [*ref['views'], 'interior']
+
+        def focus():
+            d = contract(self.root, 4, 'studio')  # focus v1 shown alone; v2-v4 unshown
+            d['handbag_views'] = ['interior', 'front']
+            return d
+        d = focus()
+        with self.assertRaisesRegex(ValueError, 'requested views: interior'):
+            vg.check_sources(d, self.path, self.root)  # the shown focus original must itself cover the interior
+        interior(d, 0)
+        self.assertIs(vg.check_sources(d, self.path, self.root), d['variant_group'])  # unshown siblings lack interior
+        cases = ((lambda d: write(self.root, 'v3-0.png', (1, 2, 3)), 'reference bytes changed'),
+                 (lambda d: variant(d, 2)['identity']['references'][0].update(views=['side']), 'requested views: front'),
+                 (lambda d: variant(d, 3)['identity']['identity']['color'].update(reference_ids=[]), 'references: color'))
+        for mutate, message in cases:
+            d = focus()
+            interior(d, 0)
+            mutate(d)
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                vg.check_sources(d, self.path, self.root)  # unshown variants are still fully authenticated
+        grouped = contract(self.root, 4, 'hero')
+        grouped['handbag_views'] = ['interior', 'front']
+        interior(grouped, 0, 1, 3)
+        with self.assertRaisesRegex(ValueError, 'requested views: interior'):
+            vg.check_sources(grouped, self.path, self.root)  # shown v3 lacks the requested interior
+        interior(grouped, 2)
+        self.assertIs(vg.check_sources(grouped, self.path, self.root), grouped['variant_group'])
+
     def test_request_body_carries_group_and_unsupported_compiler_rejects(self):
         d = contract(self.root)
         with patch('variant_group.check_sources') as check:

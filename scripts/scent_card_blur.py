@@ -259,6 +259,21 @@ def _background(scene_path, extension_path, size, subject_box, blur_strength=.02
     return background.resize(size, Image.Resampling.LANCZOS), receipt, content / original.width * 360
 
 
+def strict_layouts(edge_padding_ratio, note_count):
+    """Strict (labels below their art) candidates, most generous first."""
+    # Favor generous ingredients over the smallest blur: a readable two-column
+    # layout at stronger blur is preferable to a cramped four-column shortcut.
+    layouts=[(2,44),(2,40),(3,44),(3,40),(3,36),(3,32),(3,30),(3,24),(3,22),(4,26),(4,24),(4,20)]
+    if edge_padding_ratio is not None:
+        layouts=[pair for pair in layouts[:layouts.index((4,26))] if pair not in [(3,24),(3,22)]]+[(4,32),(4,30),(4,28),(3,28),(3,26),(3,24)]+layouts[layouts.index((4,26)):]
+    return [(columns,icon_height) for columns,icon_height in layouts
+            if not (columns==3 and icon_height<=24 and note_count<=12 and edge_padding_ratio is None)]
+
+
+def label_sizes(columns, icon_height):
+    return [10,9.5,9,8.5,8] if columns==4 or (columns==3 and icon_height<=24) else [10,9.5,9]
+
+
 def render(scene_path, logo_path, layers, size, output, title, subtitle,
            palette=None, subject_box=None, descriptions=None, extension_path=None, edge_padding_ratio=None, ink_overrides=None, ink_binding=None, layout_template=None, logo_placement_revision=None, allow_advisory_card_geometry=False):
     if logo_placement_revision not in (None,'six-fixed-slots-r1'):raise ValueError('Unknown card logo placement revision')
@@ -300,13 +315,7 @@ def render(scene_path, logo_path, layers, size, output, title, subtitle,
     candidates = []
     backgrounds = {}
     logo_cache = {}
-    # Favor generous ingredients over the smallest blur: a readable two-column
-    # layout at stronger blur is preferable to a cramped four-column shortcut.
-    layouts=[(2,44),(2,40),(3,44),(3,40),(3,36),(3,32),(3,30),(3,24),(3,22),(4,26),(4,24),(4,20)]
-    if edge_padding_ratio is not None:
-        layouts=[pair for pair in layouts[:layouts.index((4,26))] if pair not in [(3,24),(3,22)]]+[(4,32),(4,30),(4,28),(3,28),(3,26),(3,24)]+layouts[layouts.index((4,26)):]
-    for columns,icon_height in layouts:
-        if columns==3 and icon_height<=24 and len(notes)<=12 and edge_padding_ratio is None:continue
+    for columns,icon_height in strict_layouts(edge_padding_ratio,len(notes)):
         for strength in [.025,.035,.045]:
             if strength not in backgrounds:
                 backgrounds[strength]=_background(scene_path,extension_path,tuple(size),subject_box,blur_strength=strength,layout_template=layout_template,allow_advisory_card_geometry=allow_advisory_card_geometry)
@@ -318,7 +327,7 @@ def render(scene_path, logo_path, layers, size, output, title, subtitle,
             scale=size[0]/extension['scene']['size'][0]
             protected_box=[(native_box[i]-crop[i%2])*scale for i in range(4)]
             current_failures=[]
-            for label_size in ([10,9.5,9,8.5,8] if columns==4 or (columns==3 and icon_height<=24) else [10,9.5,9]):
+            for label_size in label_sizes(columns,icon_height):
                 for ink in [None]:
                     try:
                         result,canvas=_layout(c,background,logo_path,layers,title,subtitle,

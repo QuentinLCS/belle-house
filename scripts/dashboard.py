@@ -234,7 +234,9 @@ class Store:
         celebrity_advisory=cfg.get('celebrity_policy',{}).get('usage_evidence_gate')=='advisory'
         celebrity_info['usage_evidence_advisory']=celebrity_advisory
         quality_required=cfg.get('celebrity_policy',{}).get('portrait_quality_required',False)
-        portrait=celebrity_info.get('portrait_source',{})
+        # Text-only research may record portrait_source: null; that is an absent portrait, not a pass.
+        portrait=celebrity_info.get('portrait_source')
+        if not isinstance(portrait,dict):portrait={}
         quality=portrait_quality.assess(self.root/portrait.get('source',''),portrait,celebrity_info.get('portrait_quality'),read(self.root/'config/export-profiles.json',{}).get('profiles',{})) if quality_required and celebrity_info.get('person') else None
         if quality:celebrity_info['quality_check']=quality
         quality_ok=not quality_required or bool(quality and quality['status']=='passed' and quality.get('crops'))
@@ -516,7 +518,7 @@ class Store:
         if partial:result['delivery'].update(partial=True,pending_roles=result['delivery_pending_roles'],scope=result.get('delivery_partial_scope','partial_base_set'))
         result['delivery']['desktop']=desktop_delivery.delivery_summary(c,result)
         from celebrity_library import summary as celebrity_archive_summary
-        result['delivery']['celebrity_archive']=celebrity_archive_summary(c,result)
+        result['delivery']['celebrity_archive']=celebrity_archive_summary(c,result,cfg)
         desktop=result['delivery']['desktop']
         if desktop.get('cloud_verified'):
             files={f['id']:f for f in result['delivery'].get('files',[])}

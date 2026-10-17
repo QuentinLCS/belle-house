@@ -21,6 +21,71 @@ def resolve(brand,root=ROOT):
         if not path.is_relative_to((Path(root)/'assets/brand-logos').resolve()) or sha(path)!=v['sha256']:raise ValueError('Brand logo changed: '+brand)
     return b
 
+REGISTRY_KEYS={'schema_version','revision','brands','sizing_revision'}
+BRAND_REQUIRED={'id','brand','aliases','path','source_sha256','source_url','method','variants','qa','usage','checked_on','optical_scale'}
+BRAND_OPTIONAL={'optical_scale_note','page_url','asset_url','source_evidence','processing','source_page_path','source_page_sha256'}
+QA_KEYS={'status','variants','observations','checked_on','checks','inspection_artifact','limits','variants_alpha_equal'}
+VARIANT_KEYS={'path','sha256','size','alpha_bbox'}
+
+def _asset(root,rel,suffixes,label):
+    """Confine a registry path to assets/brand-logos without symlink traversal."""
+    if not isinstance(rel,str) or not rel or '\\' in rel or Path(rel).is_absolute() or Path(rel).parts[:2]!=('assets','brand-logos') or '..' in Path(rel).parts:
+        raise ValueError(label+' must be a relative path under assets/brand-logos')
+    current=Path(root)
+    for part in Path(rel).parts:
+        current=current/part
+        if current.is_symlink():raise ValueError(label+' traverses a symlink')
+    if not current.resolve().is_relative_to((Path(root)/'assets/brand-logos').resolve()) or not current.is_file():
+        raise ValueError(label+' is missing or outside assets/brand-logos')
+    if current.suffix.lower() not in suffixes:raise ValueError(label+' has an unsupported file type')
+    return current
+
+def _hex(value):return isinstance(value,str) and re.fullmatch(r'[0-9a-f]{64}',value) is not None
+
+def validate_manifest(manifest,root=ROOT):
+    """Read-only check of a complete registry against its actual files; never repairs or invents QA."""
+    if not isinstance(manifest,dict) or set(manifest)!=REGISTRY_KEYS:raise ValueError('Brand-logo registry has unexpected top-level keys')
+    brands=manifest['brands']
+    if not isinstance(brands,list) or not brands:raise ValueError('Brand-logo registry needs a brands list')
+    owners={}
+    for b in brands:
+        if not isinstance(b,dict):raise ValueError('Brand-logo entries must be objects')
+        bid=b.get('id')
+        if not isinstance(bid,str) or not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*',bid):raise ValueError('Brand-logo id must be a slug: '+repr(bid))
+        if BRAND_REQUIRED-set(b) or set(b)-BRAND_REQUIRED-BRAND_OPTIONAL:
+            raise ValueError(f'Brand {bid} has missing or unsupported fields: '+', '.join(sorted((BRAND_REQUIRED-set(b))|(set(b)-BRAND_REQUIRED-BRAND_OPTIONAL))))
+        if ('id',key(bid)) in owners:raise ValueError('Duplicate brand-logo id: '+bid)
+        owners[('id',key(bid))]=bid
+        names=[b['brand'],*b['aliases']] if isinstance(b['aliases'],list) else None
+        if not names or any(not isinstance(n,str) or not key(n) for n in names):raise ValueError(f'Brand {bid} needs non-empty brand and alias identifiers')
+        for name in {key(n) for n in names}:
+            if owners.setdefault(('name',name),bid)!=bid:raise ValueError(f'Brand identifier {name!r} is ambiguous between {owners[("name",name)]} and {bid}')
+        if not isinstance(b['source_url'],str) or not b['source_url'].strip():raise ValueError(f'Brand {bid} needs its source URL')
+        if not _hex(b['source_sha256']) or sha(_asset(root,b['path'],{'.svg','.png'},f'Brand {bid} source'))!=b['source_sha256']:
+            raise ValueError(f'Brand {bid} source artwork does not match its hash')
+        if isinstance(b['optical_scale'],bool) or not isinstance(b['optical_scale'],(int,float)) or not b['optical_scale']>0:raise ValueError(f'Brand {bid} optical scale must be positive')
+        variants=b['variants']
+        if not isinstance(variants,dict) or set(variants)!={'black','white'}:raise ValueError(f'Brand {bid} needs exactly black and white variants')
+        sizes=set()
+        for name,v in variants.items():
+            label=f'Brand {bid} {name} variant'
+            if not isinstance(v,dict) or {'path','sha256','size'}-set(v) or set(v)-VARIANT_KEYS:raise ValueError(label+' has missing or unsupported fields')
+            path=_asset(root,v['path'],{'.png'},label)
+            if not _hex(v['sha256']) or sha(path)!=v['sha256']:raise ValueError(label+' does not match its hash')
+            with Image.open(path) as im:
+                if im.format!='PNG' or not ('A' in im.getbands() or 'transparency' in im.info):raise ValueError(label+' must be a transparent PNG')
+                bbox=im.convert('RGBA').getchannel('A').getbbox()
+                if not bbox:raise ValueError(label+' has no visible ink')
+                if v['size']!=list(im.size):raise ValueError(label+' size metadata does not match the file')
+                if 'alpha_bbox' in v and v['alpha_bbox']!=list(bbox):raise ValueError(label+' alpha bounds metadata does not match the file')
+            sizes.add(tuple(im.size))
+        if len(sizes)!=1:raise ValueError(f'Brand {bid} black and white variants differ in size')
+        qa=b['qa']
+        if not isinstance(qa,dict) or set(qa)-QA_KEYS or qa.get('status')!='passed' or qa.get('variants')!=variants:
+            raise ValueError(f'Brand {bid} requires passed visual QA bound to its current variants')
+        if not all(isinstance(qa.get(k),str) and qa[k].strip() for k in ('observations','checked_on')):raise ValueError(f'Brand {bid} QA needs actual observations and a check date')
+    return {'brands':len(brands)}
+
 def paste(canvas,brand,box,color='black',root=ROOT,align='center'):
     if align not in {'left','center','right'}:raise ValueError('Invalid logo alignment')
     b=resolve(brand,root);variant='white' if str(color).lower() in ('white','#ffffff','#fff') else 'black';v=b['variants'][variant]

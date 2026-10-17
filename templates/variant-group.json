@@ -2,12 +2,12 @@
   "variant_group": {
     "revision": "variant-group-r1",
     "availability": {
-      "basis": "brand_verified when the Drive root stock source has no variant data (show ALL verified brand-authentic exact-model variants from brand or trusted sources, never claim stock) | stock when the Drive root stock Google Doc lists available variants; never infer stock from prices",
+      "basis": "brand_verified when the Drive root stock source has no variant data (verified brand-authentic exact-model variants from brand or trusted sources, never claim stock) | stock when the Drive root stock Google Doc lists available variants; never infer stock from prices. Jewellery declares ALL of them; handbags (AGENTS r133) declare a chosen two or three (preparation preference, not a runtime cap; the exact brief wins)",
       "source": {
         "path": "REQUIRED: root-relative pinned snapshot of the brand or trusted-source exact-model variant listing (brand_verified) or of the stock Google Doc export (stock)",
         "sha256": "REQUIRED",
         "origin": "REQUIRED: https://... or drive:<file id>",
-        "observation": "REQUIRED (20+ chars): the variants this source lists"
+        "observation": "REQUIRED (20+ chars): every variant this source lists (the full catalog, even when a handbag group declares a chosen subset)"
       },
       "stock_check": {
         "path": "brand_verified ONLY: root-relative pinned copy of the inspected stock source, e.g. Combined_Price_List.xlsm",

@@ -1,0 +1,28 @@
+{
+  "_comment": "AGENTS r126 template for production_scope.editorials.<job>. Root applies the real binding through scripts/state_patch.py; every value must equal the queue job and the live row. Remove this _comment key.",
+  "kind": "source_editorial_graphic",
+  "revision": "source-editorial-graphic-r1",
+  "status": "approved",
+  "source_row": 104,
+  "brief_revision": "<64-hex brief_revision of the live row>",
+  "source_file_id": "<workbook Drive file id>",
+  "source_tab": "<workbook tab>",
+  "source_sha256": "<64-hex live workbook sha256>",
+  "assignment": "Quentin",
+  "instruction_receipt": {"path": "<relative path to the scoped user-instruction receipt>", "sha256": "<64-hex>"},
+  "supersedes_hold_reason": "two_collection_names_no_exact_jewelry_form_or_SKUs_stale_key_instruction",
+  "format_decision": {"kind": "root_editorial_choice", "option": "graphic",
+                      "source_quote": "Keep the existing graphic/carousel format.",
+                      "profiles": ["square"], "recovered_history": false},
+  "depicts": {"kind": "symbolic", "items": []},
+  "lines": [
+    {"role": "collection", "text": "B.zero1", "basis": {"kind": "sheet_quote", "column": "Product / Topic"}},
+    {"role": "collection", "text": "Serpenti", "basis": {"kind": "sheet_quote", "column": "Product / Topic"}}
+  ],
+  "brands": ["Bvlgari"],
+  "slug": "buying-guide-key",
+  "_optional_styling_line": {"role": "styling", "text": "<exact words inside the excerpt>",
+                             "basis": {"kind": "pinned_fact", "url": "https://<official page>", "path": "<relative saved page>",
+                                       "sha256": "<64-hex>", "excerpt": "<exact excerpt inside the saved page>"}},
+  "_source_holds_entry": {"source_row": 120, "brief_revision": "<64-hex>", "source_sha256": "<64-hex>", "reason": "<why root holds this row>"}
+}

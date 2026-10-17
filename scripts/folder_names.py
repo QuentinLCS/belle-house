@@ -15,13 +15,30 @@ def perfume_folder_name(job, product_name):
     day=date.fromisoformat(job['date'])
     return f'{SLOTS.index(slot)+1:02d} - {slot.title()} - {name} - {day:%d-%m-%Y}'
 
-def resolve_route(routes, job, cfg):
+def resolve_route(routes, job, cfg, *, editorial=None, carousel=None):
+    if carousel is not None:
+        # source-product-carousel-r1: only after require_carousel; exact job key and binding, never a fallback.
+        route=routes.get(job['id'])
+        ok=(editorial is None and isinstance(route,dict) and route.get('level')=='source_carousel'
+            and route.get('job')==job['id']==carousel.get('job')
+            and isinstance(carousel.get('binding_sha256'),str)
+            and route.get('binding_sha256')==carousel['binding_sha256'])
+        return route if ok else None
+    if editorial is not None:
+        # AGENTS r126: only after require_editorial; exact job key and binding, never a fallback.
+        route=routes.get(job['id'])
+        ok=(isinstance(route,dict) and route.get('level')=='source_editorial'
+            and route.get('job')==job['id']==editorial.get('job')
+            and isinstance(editorial.get('binding_sha256'),str)
+            and route.get('binding_sha256')==editorial['binding_sha256'])
+        return route if ok else None
     route=routes.get(job['id'])
     if job.get('product_type') in ('handbag', 'jewelry'):
         return route if route and route.get('level') == 'product' and route.get('product_type') == job['product_type'] else None
     if job.get('parent_job_id') or cfg.get('folder_policy',{}).get('per_perfume'):
         return route if route and route.get('level')=='perfume' else None
-    return route or routes.get(job['date'])
+    candidate=route or routes.get(job['date'])
+    return None if isinstance(candidate,dict) and candidate.get('level') in ('source_editorial','source_carousel') else candidate
 
 def product_folder_name(job, product_name):
     """Category leaf display only; canonical identity remains unchanged."""

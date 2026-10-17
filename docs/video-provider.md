@@ -18,9 +18,13 @@ At Quentin's request the day's selected short generates automatically. `scripts/
 
 The monthly cap, the reservation before the single POST, no retries and the uncertain-outcome rules are unchanged, and all of these are rechecked immediately before the POST.
 
-A prepaid snapshot older than 24 hours is usable for up to 14 days only when the snapshot minus every request since it (actual tokens, or the full reservation when unknown) stays above 1,000,000 tokens. The receipt records `quota_basis: ledger_projected_prior_snapshot`. Refresh the snapshot from the BytePlus console when it falls short. Pricing evidence may be up to 7 days old in automatic mode.
+Pricing evidence may be up to 7 days old in automatic mode.
 
-For an attended 4–7 s short, an explicit user waiver of balance refresh may instead bind `attended_quota_confirmation` to the exact request ID, unchanged account snapshot hash and exact duration-matched reservation ($1–$1.75), with a timezone-aware confirmation time and expiry. This does not certify a fresh balance: ledger deductions, package expiry, monthly cap, one-shot authorization and no-retry checks still apply. Features cannot use this short-only waiver.
+## Prepaid balance snapshot removed — 14 October 2026 (r129)
+
+Quentin: "remove the prepaid balance snapshot from the workflow". Neither automatic nor attended submission reads the balance, package name or package expiry in `data/state/byteplus-account.json`, and nobody refreshes a balance from the BytePlus console before submitting. That file stays unchanged; `seedance.py` reads only its `model_activation_verified` (must be `true`), at reservation and again just before the POST. A missing or unreadable file refuses the request, or marks a reserved one `not_submitted`. The `attended_quota_confirmation` waiver no longer exists; earlier confirmations stay in config history. `video_automation.balance_snapshot_max_age_days` and `min_projected_pack_tokens` are no longer read.
+
+The only spending limit is the local USD ledger cap: min($30, `monthly_generation_cap_usd`, the $20 planned allowance), with $10 protected. BytePlus automatic billing is on, so once the packs run out or expire (25 December 2026) requests are billed at the on-demand rate until that cap. The ledger cannot see account activity outside this project. New receipts drop `balance_checked_at` and record `quota_basis: monthly_usd_ledger_cap`. The `pack_reserved` and `usage_tokens` columns are still written, as accounting only. Every other check is unchanged: exact model, mode and pricing evidence, plan/day-plan authorization, the 4–7 s ($1.75) and 12 s reservations, one video per posting day, duplicate and unresolved-request holds, the reservation committed before the single POST, the final recheck against fresh config, and no retries. Older balance wording in this file (attended pilot, account setup, first request) is history, superseded here.
 
 ## Attended HD/audio pilot — latest 27 September 2026
 

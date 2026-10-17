@@ -1,0 +1,27 @@
+{
+  "schema": "variant-group-revision-receipt-r1",
+  "revision": "variant-group-revision-r1",
+  "job": "<2026-10-22-midday | 2026-10-24-midday; root adopts at data/state/authorizations/variant-group-revision-<job>.json>",
+  "exact_user_reply": "go",
+  "basis": "<quoted approval of the 18 replacements in outputs/feedback-replacements-20261015/opus-feed.json, including fewer bag variants (r133)>",
+  "effective_from": "2026-10-15",
+  "original_group_sha256": "<variant_group._canonical_sha of the exact historical all-variant group in the immutable requests>",
+  "new_group_sha256": "<variant_group._canonical_sha of the revised group: 2-3 existing variants including focus, same availability and focus>",
+  "focus": "<focus variant id, unchanged>",
+  "availability_sha256": "<variant_group._canonical_sha of the unchanged full availability listing>",
+  "variant_identity_sha256": {
+    "<kept variant id>": "<variant_group._canonical_sha of its unchanged identity>"
+  },
+  "contracts": [
+    {
+      "role": "<the approved grouped role: studio for 2026-10-22-midday, studio_alt for 2026-10-24-midday; the revised group's only grouped_roles entry>",
+      "path": "<project-relative new SOURCE contract path; its r3 derived sibling is matched through its own derivation.json>",
+      "content_sha256": "<variant_group.content_sha(source): canonical contract without additional_generation_authorization and input_sheets>"
+    },
+    {
+      "role": "studio_fifth (the approved focus-alone role; its r3 sheets pack only the focus variant's originals and pin this receipt)",
+      "path": "<project-relative new SOURCE contract path>",
+      "content_sha256": "<variant_group.content_sha(source)>"
+    }
+  ]
+}

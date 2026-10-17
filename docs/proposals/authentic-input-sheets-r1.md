@@ -39,6 +39,16 @@ Fresh `prepare` and unbound `preflight` reject more than five model inputs with 
 >
 > The built-in image tool accepts at most five reference images. A grouped bag/jewellery role whose direct inputs exceed five may opt in with `input_sheets` (`authentic-input-sheets-r1`; `scripts/input_sheets.py`): at most three deterministic sheets copying every authentic original at native pixels, then the creative original, then the guide. For marked roles only this supersedes r118's direct-originals and no-mosaic clause; no variant is dropped, and identity validation, palette, roles and the 150-word limit are unchanged. Preparation and unbound preflight reject more than five inputs; bound history is exempt. Unmarked contracts, prompts, requests and ids stay byte-identical. This authorizes no generation, retry or upload; the rejected NIKI request stays reconciled history.
 
+## Single existing identity (authentic-input-sheets-identity-r1)
+
+Root-authorized narrow extension (13 October 2026) for one bag/jewellery identity whose own required originals already exceed the limit; first case: Dior Core Earrings E4815WOMCY_D319, five authoritative 1600x2000 originals + creative + guide = 7. Grouped r1 above is unchanged.
+
+- Opt-in only: `python scripts/input_sheets.py stage <contract> --identity`, then add the printed marker `input_sheets: {revision: authentic-input-sheets-identity-r1, manifest: {path, sha256}}`. Accepted only on an explicit `jewelry`/`handbag` contract without `variant_group` whose model-input `product_inputs` are exactly its identity's references in reference order; staging first authenticates the identity with `validate_product_identity`. The identity revision on a grouped contract, and r1 without a group, are refused.
+- Contracts keep the complete adopted identity and every direct `product_inputs` pin (category validation and first-try delivery equality are unchanged); only request `model_inputs` carry sheets.
+- Same partition, layout, native-pixel/alpha/ICC rules, refusals and five-input gate as r1. Manifest replaces `variant_group_sha256` with `identity_field` and `identity_sha256` (canonical JSON of the full identity), so any identity edit invalidates it.
+- Prompt: no added line; the compiler already names the sheet inputs as the sole identity authority (as for r1 focus roles).
+- Unmarked contracts, bound history, grouped manifests, prompts, request bodies and ids are byte-identical.
+
 ## Open decisions
 
 - Whether the tool downsamples large sheets (UNVERIFIED); native pixels are guaranteed in the file sent, not inside the model.

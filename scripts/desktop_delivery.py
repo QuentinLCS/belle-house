@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Deterministic delivery through the signed-in Google Drive desktop app.
 
-launchd calls tick every minute. No AI, OAuth extraction, browser, paid calls or
-connector writes. Local handoff is NOT a claim of remote upload verification.
+Workflow completion publishes explicitly enrolled posting dates today..today+7
+(local date, any hour); each later date gets one saved event and one LaunchOnlyOnce
+launchd wake at posting_date-7 09:00. No polling, generation, retry or connector upload.
+Local handoff is NOT a claim of remote upload verification.
 """
 import argparse
 import fcntl
@@ -80,11 +82,30 @@ def destination(job,cfg,id_reader=drive_id):
     if not root.resolve().is_relative_to(account) or id_reader(root)!=dd.ROOT_ID:
         raise ValueError('Wrong Drive mount/root')
     route=job.get('route') or {}
-    if job.get('product_type') in ('handbag', 'jewelry'):
-        if route.get('level') != 'product' or route.get('product_type') != job['product_type']:
-            raise ValueError('Verified handbag product folder route is required')
-    elif route.get('level')!='perfume':raise ValueError('Perfume folder route is required')
-    names=folder_names(datetime.fromisoformat(job['date']).date())+[product_folder_name(job,route.get('product_name'))]
+    if route.get('level')=='source_editorial':
+        # AGENTS r126: exact job, the binding current_job validated and the deterministic topic leaf.
+        from source_editorial import leaf_name
+        if (route.get('job')!=job['id'] or not job.get('editorial_binding_sha256')
+                or route.get('binding_sha256')!=job['editorial_binding_sha256']):
+            raise ValueError('Source editorial route is bound to another job or binding')
+        leaf=leaf_name(job)
+        if route.get('folder_name')!=leaf:raise ValueError('Source editorial leaf name differs')
+        names=folder_names(datetime.fromisoformat(job['date']).date())+[leaf]
+    elif route.get('level')=='source_carousel':
+        # source-product-carousel-r1: exact job, the binding current_job validated and the deterministic topic leaf.
+        from source_carousel import leaf_name as carousel_leaf
+        if (route.get('job')!=job['id'] or not job.get('carousel_binding_sha256')
+                or route.get('binding_sha256')!=job['carousel_binding_sha256']):
+            raise ValueError('Source carousel route is bound to another job or binding')
+        leaf=carousel_leaf(job)
+        if route.get('folder_name')!=leaf:raise ValueError('Source carousel leaf name differs')
+        names=folder_names(datetime.fromisoformat(job['date']).date())+[leaf]
+    else:
+        if job.get('product_type') in ('handbag', 'jewelry'):
+            if route.get('level') != 'product' or route.get('product_type') != job['product_type']:
+                raise ValueError('Verified handbag product folder route is required')
+        elif route.get('level')!='perfume':raise ValueError('Perfume folder route is required')
+        names=folder_names(datetime.fromisoformat(job['date']).date())+[product_folder_name(job,route.get('product_name'))]
     chain=d.get('verified_chains',{}).get(job['id'])
     if not chain or len(chain)!=5:raise ValueError('Five-level destination chain is not bound; prepare this route first')
     here=root
@@ -254,6 +275,20 @@ def old_slot(c,job,asset,library=False,store=None):
 
 
 def readable_filename(asset, suffix):
+    if asset.get('role')=='editorial':
+        # AGENTS r126: the one source-bound square graphic.
+        slug=asset.get('slug')
+        if (asset.get('export_profile')!='square' or suffix.lower()!='.png' or not isinstance(slug,str)
+                or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',slug)):
+            raise ValueError('Invalid source editorial filename')
+        return '01-'+slug+' - '+format_label('square')+'.png'
+    if isinstance(asset.get('role'),str) and asset['role'].startswith('carousel-'):
+        # source-product-carousel-r1: one numbered 1080x1350 slide per member.
+        slug=asset.get('slug')
+        if (not re.fullmatch(r'carousel-(0[1-9]|10)',asset['role']) or asset.get('export_profile')!='carousel-4x5'
+                or suffix.lower()!='.png' or not isinstance(slug,str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',slug)):
+            raise ValueError('Invalid source carousel filename')
+        return asset['role'][len('carousel-'):]+'-'+slug+' - Portrait - 4x5.png'
     alias=dd.legacy_notes_delivery(asset)
     if alias and asset.get('delivery_naming_revision') != 'five-photos-r1':
         if suffix.lower()!='.png':raise ValueError('Legacy scent-card alias requires PNG output')
@@ -280,6 +315,8 @@ def readable_filename(asset, suffix):
         roles.update(hero='01-context', detail='02-studio', extra='03-studio',
                      studio_alt='04-studio', studio_fifth='05-studio',
                      notes='06-scent-list', celebrity='07-celebrity', video='08-video', story='09-still-story')
+        # First-try exports keep generation role `studio`; it names the same 02 slot as `detail`.
+        roles['studio']=roles['detail']
         if asset.get('product_type') in ('handbag', 'jewelry'):
             if asset['role']=='notes':raise ValueError('List cards remain perfume-only')
             roles.update(celebrity='06-celebrity', video='07-video', story='08-still-story')
@@ -314,6 +351,10 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None,seasonal
     if first_try_authority:
         from first_try_delivery import authorize_plan
         authorize_plan(store,j,a,first_try_authority)
+        if 'source_editorial' in a and ('cloud_derived_half_card' in a or 'cloud_derived_ordinary' in a):
+            raise ValueError('Editorial transfer must not carry cloud-derived markers')
+        if 'source_carousel' in a and any(k in a for k in ('cloud_derived_half_card','cloud_derived_ordinary','source_editorial')):
+            raise ValueError('Carousel transfer must not carry cloud-derived or editorial markers')
     if dd.is_square_card(a) and not first_try_authority:
         from scent_card_variants import verify_card_asset
         verify_card_asset(store.root,a,job_id=j['id'])
@@ -361,6 +402,8 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None,seasonal
         **({'first_try_delivery':first_try_authority,'quality_pass_claimed':False,'known_defects':a.get('known_defects',[])} if first_try_authority else {}),
         **({'cloud_derived_half_card':a['cloud_derived_half_card']} if first_try_authority and a.get('cloud_derived_half_card') else {}),
         **({'cloud_derived_ordinary':a['cloud_derived_ordinary']} if first_try_authority and a.get('cloud_derived_ordinary') else {}),
+        **({'source_editorial':a['source_editorial']} if first_try_authority and a.get('source_editorial') is not None else {}),
+        **({'source_carousel':a['source_carousel']} if first_try_authority and a.get('source_carousel') is not None else {}),
         **({'delivery_naming_revision':naming_asset['delivery_naming_revision']} if naming_asset.get('delivery_naming_revision') else {}),
         **({'name_migration_id':old['name_migration_id']} if old and old.get('name_migration_id') else {}),
         'palette_qa':a.get('palette_qa_gate') if a.get('palette_qa_required') else None,
@@ -390,11 +433,42 @@ def recover(store,token):
     if not row or row['status'] not in ('reserved','needs_attention'):return None
     body=json.loads(row['body'])
     if body.get('recovery'):return body['recovery']
+    # AGENTS r126: an editorial transfer's exact provenance is checked before any phase logic;
+    # on failure nothing is restored. Ordinary bodies never reach this check.
+    # source-product-carousel-r1: a carousel transfer (marker or carousel- slot) gets its own exact check first.
+    carousel='source_carousel' in body or str(body.get('slot') or '').startswith('carousel-')
+    editorial=not carousel and ('source_editorial' in body or body.get('slot')=='editorial:square')
+    editorial_error=None
+    scope_error=None
+    if 'celebrity_only_scope' in body:
+        # current-celebrity-only-r1: an inconsistent journal marker restores nothing and is left for review.
+        try:
+            from celebrity_delivery_scope import recover_check
+            recover_check(store,body)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            scope_error=str(exc) or type(exc).__name__
+    if carousel:
+        try:
+            from first_try_delivery import recover_carousel_check
+            recover_carousel_check(store,body)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            editorial_error='carousel: '+(str(exc) or type(exc).__name__)
+    if editorial:
+        try:
+            from first_try_delivery import recover_editorial_check
+            recover_editorial_check(store,body)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            editorial_error=str(exc) or type(exc).__name__
     dest=Path(body['destination']);phase=body.get('phase','reserved');previous=body.get('previous')
     backup=store.root/'data/state/desktop-staging'/token/'previous-content'
     result={'checked_at':dd.stamp(),'phase':phase}
     try:
-        if phase=='reserved':
+        if scope_error is not None:
+            result.update(outcome='celebrity_scope_provenance_failed_left_for_review',error=scope_error)
+        elif editorial_error is not None:
+            result.update(outcome=('carousel_provenance_failed_left_for_review' if carousel else
+                                   'editorial_provenance_failed_left_for_review'),error=editorial_error)
+        elif phase=='reserved':
             result['outcome']='no_destination_change'
         elif phase in ('renaming','renamed'):
             result['outcome']='rename_interrupted_needs_review'
@@ -474,6 +548,10 @@ def write_file(store,body):
     if body.get('first_try_delivery'):
         from first_try_delivery import recheck_before_write
         recheck_before_write(store,body)
+    if 'celebrity_only_scope' in body:
+        # current-celebrity-only-r1: the exact five-card scope re-derives from fresh state, or nothing is written.
+        from celebrity_delivery_scope import recheck_before_write as recheck_celebrity_scope
+        recheck_celebrity_scope(store,body)
     from desktop_seasonal_graphic import guard_write
     guard_write(store,body)
     from desktop_generated_master import guard_write as guard_generated
@@ -553,6 +631,9 @@ def write_file(store,body):
         if body.get('generated_master'):
             from desktop_generated_master import recheck_before_write as recheck_generated
             recheck_generated(store,body)
+        if 'celebrity_only_scope' in body:
+            from celebrity_delivery_scope import recheck_before_write as recheck_celebrity_scope
+            recheck_celebrity_scope(store,body)
         if body['previous']:
             # Open first, then prove the opened descriptor is the verified Drive file: the path must
             # still resolve to the descriptor's inode AND carry the expected Drive ID. Writes then go
@@ -945,6 +1026,15 @@ def prune_staging(store,days,now=None,opened=None):
 PROBE_LABEL=LABEL+'.access-probe'
 
 
+def service_absent(target,checks=20):
+    """launchctl bootout returns before the job is gone; only a failing `launchctl print` proves absence."""
+    import time
+    for _ in range(checks):
+        if subprocess.run(['launchctl','print',target],capture_output=True).returncode!=0:return True
+        time.sleep(.5)
+    return False
+
+
 def launchd_reload(domain,label,path,attempts=3):
     """Unload then load an agent. launchctl bootout returns before the job is gone, so
     wait for it to disappear and retry a transient bootstrap failure (e.g. error 5)."""
@@ -981,7 +1071,7 @@ def run_access_probe(store,python,worker_path,timeout=120):
     import time
     nonce=secrets.token_hex(8);out=store.root/'data/state/runtime-access-probe.json'
     path=Path.home()/'Library/LaunchAgents'/f'{PROBE_LABEL}.plist';domain=f'gui/{os.getuid()}'
-    log=store.root/'data/state/desktop-worker.log'
+    log=worker_log()
     payload={'Label':PROBE_LABEL,'ProgramArguments':[str(python),str(store.root/'scripts/desktop_delivery.py'),'probe-access','--nonce',nonce],
         'WorkingDirectory':str(store.root),'RunAtLoad':True,'ProcessType':'Background',
         'StandardOutPath':str(log),'StandardErrorPath':str(log),'EnvironmentVariables':{'PYTHONUNBUFFERED':'1','PATH':worker_path}}
@@ -1004,8 +1094,8 @@ def run_access_probe(store,python,worker_path,timeout=120):
 
 
 def install(store,python=None,wait_seconds=180,probe=run_access_probe):
-    """(Re)install the LaunchAgent. The live worker is replaced only after the new interpreter
-    has proven, under launchd, that it can read Google Drive; the swap holds the delivery lock."""
+    """Record the delivery runtime once it has proven, under launchd, that it can read Google Drive.
+    Never installs a recurring worker; a leftover polling agent is removed under the free delivery lock."""
     import time
     probe_bin=shutil.which('ffprobe')
     if not probe_bin:raise ValueError('Install ffprobe before enabling background delivery')
@@ -1021,14 +1111,10 @@ def install(store,python=None,wait_seconds=180,probe=run_access_probe):
     if not access.get('ok'):
         raise ValueError('New runtime cannot read Google Drive under launchd; the current worker was left untouched. '
                          'Grant it access in System Settings › Privacy & Security, then retry. Detail: '+str(access.get('error'))[:300])
-    path=Path.home()/'Library/LaunchAgents'/f'{LABEL}.plist';path.parent.mkdir(parents=True,exist_ok=True)
-    log=store.root/'data/state/desktop-worker.log'
-    payload={'Label':LABEL,'ProgramArguments':[str(python),str(store.root/'scripts/desktop_delivery.py'),'tick'],
-        'WorkingDirectory':str(store.root),'StartInterval':60,'RunAtLoad':True,'ProcessType':'Background',
-        'StandardOutPath':str(log),'StandardErrorPath':str(log),'EnvironmentVariables':{'PYTHONUNBUFFERED':'1','PATH':worker_path}}
+    path=Path.home()/'Library/LaunchAgents'/f'{LABEL}.plist';rt=store.root/'data/state/delivery-runtime.json'
     domain=f'gui/{os.getuid()}'
     with (store.root/'data/state/desktop-delivery.lock').open('a') as lock:
-        # Hold the delivery lock so no tick is mid-write while the agent is replaced.
+        # Only with the delivery lock free and no reserved transfer may a leftover polling agent go.
         deadline=time.monotonic()+wait_seconds
         while True:
             try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB);break
@@ -1039,18 +1125,13 @@ def install(store,python=None,wait_seconds=180,probe=run_access_probe):
             init(c)
             if c.execute("SELECT 1 FROM desktop_transfers WHERE status='reserved'").fetchone():
                 raise ValueError('An interrupted transfer exists; let the worker recover it before reinstalling')
-        old=path.read_bytes() if path.exists() else None
-        path.write_bytes(plistlib.dumps(payload));os.chmod(path,0o600)
-        result=launchd_reload(domain,LABEL,path)
-        if result.returncode!=0:
-            if old is None:
-                path.unlink(missing_ok=True);rollback='no previous agent existed; new plist removed'
-            else:
-                path.write_bytes(old)
-                back=launchd_reload(domain,LABEL,path)
-                rollback='previous agent restored' if back.returncode==0 else 'previous plist restored but reloading it FAILED: '+back.stderr.strip()[-200:]
-            raise ValueError(f'launchctl bootstrap failed ({result.stderr.strip()[-300:]}); {rollback}')
-    return {'installed':str(path),'python':str(python),'interval_seconds':60,'drive_access':'verified_under_launchd','warnings':warnings}
+        target=f'{domain}/{LABEL}';had=path.exists()
+        unloaded=subprocess.run(['launchctl','bootout',target],capture_output=True).returncode==0
+        if not service_absent(target):raise ValueError('Leftover polling agent still loaded after bootout; runtime not recorded, plist kept')
+        path.unlink(missing_ok=True)
+        polling=('unloaded_and_removed' if unloaded else 'plist_removed_was_not_loaded') if had else ('unloaded_without_plist' if unloaded else 'absent')
+        tmp=rt.with_suffix('.tmp');tmp.write_text(json.dumps({'python':str(python),'path':worker_path,'verified_at':dd.stamp()},indent=2));tmp.replace(rt)
+    return {'runtime':str(rt),'python':str(python),'drive_access':'verified_under_launchd','polling_agent':polling,'warnings':warnings}
 
 
 def replan_day(store,day,basis):
@@ -1064,19 +1145,30 @@ def replan_day(store,day,basis):
             return delivery_schedule.replan(c,jobs,cfg['delivery_policy'],basis)
 
 
+def event_mode_hold(store):
+    """Event modes (AGENTS r125/r132): an enrolled first-try manifest never publishes through tick."""
+    mode=store.inputs()[1].get('delivery_policy',{}).get('mode')
+    if mode in delivery_schedule.EVENT_MODES and __import__('first_try_delivery').pending_manifest(store.root):
+        return {'status':'held','reason':mode+': the first-try enrollment publishes only through workflow-finished or its saved release event'}
+    return None
+
+
 def main():
     from dashboard import Store
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access','retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','first-try-delivery'])
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access','retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','first-try-delivery','workflow-finished','release-event','release-week'])
     parser.add_argument('--request',help='provision-folders: exact local JSON request')
     parser.add_argument('--dry-run',action='store_true',help='retire-scent-cards: validate without removing files')
     parser.add_argument('--python',help='install: worker interpreter (default: the current one)')
     parser.add_argument('--nonce',help=argparse.SUPPRESS)
     parser.add_argument('--job',help='archive/restore: exact job ID')
-    parser.add_argument('--day',help='replan-day: posting date YYYY-MM-DD');parser.add_argument('--basis',help='replan-day: why the schedule changed')
+    parser.add_argument('--day',help='replan-day/release-event: posting date YYYY-MM-DD');parser.add_argument('--basis',help='replan-day: why the schedule changed')
+    parser.add_argument('--week',help='release-week: Monday YYYY-MM-DD of the posting week')
     args=parser.parse_args();s=Store()
+    if args.command=='release-event' and not re.fullmatch(r'\d{4}-\d{2}-\d{2}',args.day or ''):parser.error('release-event requires --day YYYY-MM-DD')
+    if args.command=='release-week' and not re.fullmatch(r'\d{4}-\d{2}-\d{2}',args.week or ''):parser.error('release-week requires --week YYYY-MM-DD')
     # Only this desktop-owned Store uses selected-delivery QA. Website defaults
     # still evaluate every historical candidate; per-file get_job inherits this.
-    s.delivery_view=args.command in {'tick','check','retire-scent-cards','deliver-required','cleanup-outputs'}
+    s.delivery_view=args.command in {'tick','check','retire-scent-cards','deliver-required','cleanup-outputs','workflow-finished','release-event','release-week'}
     with s.connect() as c:init(c)
     if args.command=='install':print(json.dumps(install(s,args.python)));return
     if args.command=='probe-access':print(json.dumps(probe_access(s,args.nonce or '')));return
@@ -1085,12 +1177,16 @@ def main():
     with (s.root/'data/state/desktop-delivery.lock').open('a') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
-            if args.command in {'retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job'}:print(json.dumps({'status':'worker_busy','reason':'The desktop worker owns the delivery lock'}))
+            if args.command=='release-event':
+                import delivery_events;print(json.dumps(delivery_events.busy(args.day)))
+            elif args.command=='release-week':
+                import weekly_delivery_events;print(json.dumps(weekly_delivery_events.busy(args.week)))
+            elif args.command in {'retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','workflow-finished'}:print(json.dumps({'status':'worker_busy','reason':'The desktop worker owns the delivery lock'}))
             return
         status_path=s.root/'data/state/desktop-delivery-status.json'
         try:previous=json.loads(status_path.read_text()) if status_path.exists() else {}
         except ValueError:previous={}
-        rotate_log(s.root/'data/state/desktop-worker.log')
+        rotate_log(worker_log())
         try:
             save_status(s.root,{'status':'checking' if args.command=='check' else 'running','trigger':'attended_scent_card_retirement' if args.command=='retire-scent-cards' else 'read_only_check' if args.command=='check' else 'local_scheduled_worker'})
             if args.command in {'cleanup-outputs','verify-output-archive','restore-output-job'}:
@@ -1124,7 +1220,7 @@ def main():
             elif args.command=='deliver-required':
                 import desktop_required_delivery
                 if not args.request:raise ValueError('Exact required-deliverable request required')
-                result=desktop_required_delivery.run(s,json.loads(Path(args.request).read_text()))
+                result=desktop_required_delivery.run(s,json.loads(Path(args.request).read_text()),desktop_lock=lock)
             elif args.command=='prepared-delivery':
                 import desktop_prepared_delivery
                 if not args.request:raise ValueError('Exact prepared worker request required')
@@ -1152,6 +1248,20 @@ def main():
                 import first_try_delivery
                 if not args.request:raise ValueError('Pinned first-try manifest required')
                 result=first_try_delivery.validate_manifest(s,args.request) if args.dry_run else first_try_delivery.publish(s,args.request,desktop_lock=lock)
+            elif args.command=='workflow-finished' and s.inputs()[1].get('delivery_policy',{}).get('mode')=='weekly_horizon':
+                import weekly_delivery_events
+                result=weekly_delivery_events.workflow_finished(s,desktop_lock=lock)
+            elif args.command=='workflow-finished':
+                import delivery_events
+                result=delivery_events.workflow_finished(s,desktop_lock=lock)
+            elif args.command=='release-event':
+                import delivery_events
+                result=delivery_events.release_event(s,args.day,desktop_lock=lock)
+            elif args.command=='release-week':
+                import weekly_delivery_events
+                result=weekly_delivery_events.release_week(s,args.week,desktop_lock=lock)
+            elif args.command=='tick' and (held:=event_mode_hold(s)):
+                result=held
             elif args.command in {'tick','check'} and __import__('first_try_delivery').pending_manifest(s.root):
                 import first_try_delivery
                 manifest=first_try_delivery.pending_manifest(s.root)
@@ -1169,7 +1279,7 @@ def main():
             import traceback
             traceback.print_exc()  # Local worker log: identify the failed read without exposing file contents.
             result={'status':'blocked','reason':str(exc)}
-        if args.command=='tick' and result.get('status')=='blocked':
+        if (args.command=='tick' and result.get('status')=='blocked') or (args.command in ('release-event','release-week') and result.get('status') not in ('released','no_pending')):
             delivery_notifications.notify_once(s,s.inputs()[1],
                 'upload-blocked:'+dd.digest(result.get('reason','')),
                 'Belle House · Upload needs attention',
@@ -1187,6 +1297,11 @@ def log_signature(value):
         if isinstance(v,list):return [strip(x) for x in v]
         return v
     return dd.digest(strip(value))
+
+
+def worker_log():
+    # launchd cannot open a log on an external volume (EX_CONFIG: the job never starts), so worker logs stay on the internal disk.
+    path=Path.home()/'Library/Logs/Belle House/desktop-worker.log';path.parent.mkdir(parents=True,exist_ok=True);return path
 
 
 def rotate_log(path,max_bytes=5*1024*1024):

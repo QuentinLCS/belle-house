@@ -59,7 +59,7 @@ def canonical(data):
     return json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
 
 
-def request_identity(body, contract_path):
+def request_identity(body, contract_path, data=None):
     """Hashed request identity. Unmarked (all historical) requests hash the body unchanged.
 
     A marked additional-generation contract pins the user authority that must name this id,
@@ -68,7 +68,7 @@ def request_identity(body, contract_path):
     if 'additional_generation_request_identity' not in body:
         return body
     from first_try_generation import IDENTITY_REVISION
-    data = Path(contract_path).read_bytes()
+    data = Path(contract_path).read_bytes() if data is None else data  # data: an r3 preview's in-memory derived bytes
     raw = json.loads(data)
     if (hashlib.sha256(data).hexdigest() != body['contract']['sha256']
             or body['additional_generation_request_identity'] != IDENTITY_REVISION
@@ -816,10 +816,22 @@ def validate_new_direct_profile(d, *, require_primary=True):
         raise ValueError('New ordinary still requires role/palette r5')
 
 
-def build_request(contract_path, root=ROOT, product_name=None, check_week=True):
-    """Canonical request body and prompt, derived only from the contract and its inputs."""
+def build_request(contract_path, root=ROOT, product_name=None, check_week=True, overlay=None):
+    """Canonical request body and prompt, derived only from the contract and its inputs.
+
+    overlay (automatic-input-copies-r3 preview only, input_sheets.preview): the not yet staged derived contract
+    {path, source, bytes, inputs}. The source is validated on disk; the derived bytes must be exactly that source plus
+    input_sheets, and their in-memory sheet inputs stand in for the replay. Prepare re-derives from disk and compares."""
     contract_path = Path(contract_path).resolve()
     d = direction.validate_scene_contract_r3(contract_path, root=root, check_week=check_week)
+    contract_bytes = None
+    if overlay is not None:
+        if Path(overlay['source']).resolve() != contract_path:
+            raise ValueError('Preview overlay belongs to another source contract')
+        marked = json.loads(overlay['bytes'])
+        if {k: v for k, v in marked.items() if k != 'input_sheets'} != d or 'input_sheets' not in marked:
+            raise ValueError('Preview overlay is not exactly its source contract plus input_sheets')
+        contract_path, contract_bytes, d = Path(overlay['path']).resolve(), overlay['bytes'], marked
     validate_necklace_role_palette(d)
     validate_scene_reference(d)
     from studio_set import validate as validate_studio_set
@@ -830,20 +842,32 @@ def build_request(contract_path, root=ROOT, product_name=None, check_week=True):
         raise ValueError('creative_adaptation_revision compiles only through primary-object generation')
     if 'variant_group' in d and 'framing_policy_revision' not in d:
         raise ValueError('variant_group compiles only through primary-object generation')
+    if 'row_product_group' in d and 'framing_policy_revision' not in d:
+        raise ValueError('row_product_group compiles only through primary-object generation')
     if 'source_brief_props' in d and 'framing_policy_revision' not in d:
         raise ValueError('source_brief_props compiles only through primary-object generation')
     if 'boxed_group_centering_revision' in d and 'framing_policy_revision' not in d:
         raise ValueError('boxed_group_centering_revision compiles only through primary-object generation')
     if 'lighting_choice_revision' in d and 'framing_policy_revision' not in d:
         raise ValueError('lighting_choice_revision compiles only through primary-object generation')
+    if 'primary_closure_revision' in d and 'framing_policy_revision' not in d:
+        raise ValueError('primary_closure_revision compiles only through primary-object generation')
+    if ('physical_direction_revision' in d or 'physical_direction' in d) and 'framing_policy_revision' not in d:
+        raise ValueError('physical_direction_revision compiles only through primary-object generation')
+    if 'bracelet_primary_revision' in d and 'framing_policy_revision' not in d:
+        raise ValueError('bracelet_primary_revision compiles only through primary-object generation')
+    if 'creative_restraint_revision' in d and 'framing_policy_revision' not in d:
+        raise ValueError('creative_restraint_revision compiles only through primary-object generation')
     from variant_group import check_sources as check_variant_group
     check_variant_group(d, contract_path, root)
+    from row_product_group import check_sources as check_row_group
+    check_row_group(d, contract_path, root)
     inputs = [{'index': i + 1, 'path': rel((contract_path.parent / r['path']).resolve(), root), 'sha256': r['sha256'],
                'use': r['use']} for i, r in enumerate(x for x in d['product_inputs'] if x.get('model_input'))]
     # AGENTS r120 (exception to r118): a marked grouped role sends its verified authentic
     # sheets in place of the direct originals; absent marker keeps bytes and ids.
     from input_sheets import model_inputs as sheet_inputs
-    sheets = sheet_inputs(d, contract_path, root)
+    sheets = sheet_inputs(d, contract_path, root) if overlay is None else overlay['inputs']
     if sheets is not None:
         inputs = [{'index': i + 1, **x} for i, x in enumerate(sheets)]
     name = product_name or d.get('product') or d['job']
@@ -916,7 +940,9 @@ def build_request(contract_path, root=ROOT, product_name=None, check_week=True):
         raise ValueError('Unsupported explicit prompt profile')
     body = {
         'schema': REQUEST_SCHEMA, 'job': d['job'], 'role': d['role'], 'product': name,
-        'contract': {'path': rel(contract_path, root), 'sha256': sha(contract_path), 'revision': d['revision']},
+        'contract': {'path': rel(contract_path, root),
+                     'sha256': sha(contract_path) if contract_bytes is None else hashlib.sha256(contract_bytes).hexdigest(),
+                     'revision': d['revision']},
         'feedback_revision': d['feedback_revision'], 'generation_contract_revision': d['generation_contract_revision'],
         'compiler_revision': compiler_revision(d['revision']), 'prompt_sha256': hashlib.sha256(prompt.encode()).hexdigest(),
         'model_inputs': inputs,
@@ -980,7 +1006,7 @@ def build_request(contract_path, root=ROOT, product_name=None, check_week=True):
     if 'framing_repair_revision' in d:
         body['compiler_revision']=(FRAMING_EDIT_COMPILER_V6 if d.get('prompt_profile')==DIRECT_PROFILE_V6
                                    else FRAMING_EDIT_COMPILER)
-    for marker in ('role_palette_revision','scene_reference_revision','studio_set_revision','studio_ingredients','studio_set_kind','studio_ingredient_roles','studio_ingredient_style','creative_adaptation_revision','framing_repair_revision','scene_exclusions','variant_group','input_sheets','boxed_group_centering_revision'):
+    for marker in ('role_palette_revision','scene_reference_revision','studio_set_revision','studio_ingredients','studio_set_kind','studio_ingredient_roles','studio_ingredient_style','creative_adaptation_revision','framing_repair_revision','scene_exclusions','variant_group','row_product_group','input_sheets','boxed_group_centering_revision','primary_closure_revision','physical_direction_revision','physical_direction','creative_restraint_revision'):
         if marker in d:
             body[marker]=d[marker]
     if 'framing_policy_revision' in d:
@@ -991,7 +1017,7 @@ def build_request(contract_path, root=ROOT, product_name=None, check_week=True):
         body['additional_generation_request_identity'] = d['additional_generation_request_identity']
     if 'source_brief_props' in d:
         body['source_brief_props'] = d['source_brief_props']
-    request_id = f"img-{d['job']}-{d['role']}-{hashlib.sha256(canonical(request_identity(body, contract_path))).hexdigest()[:12]}"
+    request_id = f"img-{d['job']}-{d['role']}-{hashlib.sha256(canonical(request_identity(body, contract_path, contract_bytes))).hexdigest()[:12]}"
     return body, prompt, request_id, d
 
 
@@ -1008,6 +1034,12 @@ def _prepare(contract_path, root=ROOT, product_name=None, reference_run=None):
     # AGENTS r110: held, excess, exception-member and exception-draft jobs get no new ordinary request.
     from production_scope import require_new_production
     require_new_production(root, json.loads(contract_path.read_text()).get('job'), purpose='image preparation')
+    # source-identity-completion-r1: a fresh ordinary contract carries a complete current source binding.
+    from source_identity_completion import require_fresh as require_source_identity
+    require_source_identity(json.loads(contract_path.read_text()), root)
+    # AGENTS r136: a joint row child carries exactly its queued and reviewed members; a single item carries none.
+    from row_product_group import require_current as require_row_group
+    require_row_group(json.loads(contract_path.read_text()), root)
     from generation_framing import validate as validate_framing
     from photo_set import require_next_run_contract
     require_next_run_contract(json.loads(contract_path.read_text()), root, reference_run)
@@ -1017,22 +1049,39 @@ def _prepare(contract_path, root=ROOT, product_name=None, reference_run=None):
     from studio_set import require_new as require_studio_set
     require_studio_set(json.loads(contract_path.read_text()), root, contract_path)
     validate_framing(json.loads(contract_path.read_text()), contract_path, root, require=True)
-    body, prompt, request_id, d = build_request(contract_path, root, product_name)
-    from input_sheets import require_count
-    require_count(body['model_inputs'])  # never truncate or drop an input
-    from variant_group import check_siblings
-    check_siblings(d, root, contract_path)
-    # The exact id is now known: an additional authority must name it before any request is written.
-    require_first_try(d, root, request_id=request_id, preparing=True)
-    from drive_reference_review import validate as validate_drive_review
-    validate_drive_review(d, contract_path, preparing=True, run_id=reference_run, root=root)
-    from fourth_closed_box_qa import validate_preparation
-    config_path = Path(root) / 'config/workflow.json'
-    config = json.loads(config_path.read_text()) if config_path.is_file() else {}
-    validate_preparation(root, contract_path, d, config.get('fourth_closed_box_policy') or {})
-    folder = contract_path.parent / 'requests' / request_id
-    if folder.exists():
-        raise ValueError(f'Request {request_id} already exists; requests are immutable')
+    # automatic-input-copies-r1: once root has adopted the standing policy, a fresh unmarked grouped role whose
+    # direct originals exceed the tool limit is staged and derived here, once; otherwise this is the source path.
+    from input_sheets import auto_contract, rollback, require_count, preview
+    # automatic-input-copies-r3: the in-memory preview id (what request-id printed and the authority names) must be
+    # exactly the id of what is staged and replayed from disk below; otherwise nothing is published.
+    overlay = preview(contract_path, root)
+    expected = (build_request(contract_path, root, product_name, overlay=overlay)[2]
+                if overlay is not None and 'bytes' in overlay else None)
+    contract_path, created = auto_contract(contract_path, root)
+    try:
+        body, prompt, request_id, d = build_request(contract_path, root, product_name)
+        if expected is not None and request_id != expected:
+            raise ValueError(f'Staged automatic-input-copies-r3 request {request_id} differs from its read-only preview '
+                             f'{expected}; nothing is published, root reconciles')
+        require_count(body['model_inputs'])  # never truncate or drop an input
+        from variant_group import check_siblings
+        check_siblings(d, root, contract_path)
+        from row_product_group import check_siblings as check_row_siblings
+        check_row_siblings(d, root, contract_path)
+        # The exact id is now known: an additional authority must name it before any request is written.
+        require_first_try(d, root, request_id=request_id, preparing=True)
+        from drive_reference_review import validate as validate_drive_review
+        validate_drive_review(d, contract_path, preparing=True, run_id=reference_run, root=root)
+        from fourth_closed_box_qa import validate_preparation
+        config_path = Path(root) / 'config/workflow.json'
+        config = json.loads(config_path.read_text()) if config_path.is_file() else {}
+        validate_preparation(root, contract_path, d, config.get('fourth_closed_box_policy') or {})
+        folder = contract_path.parent / 'requests' / request_id
+        if folder.exists():
+            raise ValueError(f'Request {request_id} already exists; requests are immutable')
+    except BaseException:
+        rollback(created)  # only what this call staged; a reused or historical bundle stays
+        raise
     folder.mkdir(parents=True)
     (folder / 'prompt.txt').write_text(prompt)
     record = {**body, 'request_id': request_id, 'prompt_path': rel(folder / 'prompt.txt', root),
@@ -1142,6 +1191,8 @@ def preflight(request_path, root=ROOT):
             # excess and exception jobs never reach a new call. Verified bound history replays.
             from production_scope import require_new_production
             require_new_production(root, r['job'], purpose='image generation')
+            from source_identity_completion import require_fresh as require_source_identity
+            require_source_identity(d, root)
             from source_brief_props import require_current as require_source_brief
             require_source_brief(d, root)
         from photo_set import require_next_run_contract
@@ -1155,6 +1206,9 @@ def preflight(request_path, root=ROOT):
         if not bound:
             from variant_group import check_siblings
             check_siblings(d, root, contract)
+            from row_product_group import check_siblings as check_row_siblings, require_current as require_row_group
+            check_row_siblings(d, root, contract)
+            require_row_group(d, root)  # AGENTS r136: all current queued and reviewed members, never a lead only
         from packaging_arrangement import requested as arrangement_requested
         if arrangement_requested(d):
             # Opt-in only: re-pin the sourced pair proof and closed-box review before any call.
@@ -1243,6 +1297,22 @@ def main():
     elif args.command == 'preflight':
         print(json.dumps(preflight(args.request), ensure_ascii=False, indent=2))
     elif args.command == 'request-id':
+        # Read-only. Preparation may compile an automatic derived contract instead of this source; never print an id
+        # that prepare would not produce. The request prepare writes, and its contract pin, are authoritative.
+        from input_sheets import auto_preview, preview
+        overlay = preview(args.contract, ROOT)
+        if overlay is not None:  # automatic-input-copies-r3: the exact id prepare will produce, staging nothing
+            source = json.loads(Path(args.contract).read_text())
+            if 'additional_generation_authorization' in source:
+                from first_try_generation import require_new as require_first_try
+                require_first_try(source, ROOT)  # a consumed or foreign authority is refused here too
+            print(build_request(args.contract, product_name=args.product_name, overlay=overlay)[2] if 'bytes' in overlay
+                  else build_request(overlay['path'], product_name=args.product_name)[2])
+            return
+        derived = auto_preview(args.contract, ROOT)
+        if derived is not None:
+            raise SystemExit(f'prepare compiles the automatic derived contract {rel(derived, ROOT)}, not this source; '
+                             'its request id is the one prepare prints (request-id on that derived contract once it exists)')
         print(build_request(args.contract, product_name=args.product_name)[2])
     else:
         chain = verify_chain(args.binding, master_path=args.master)

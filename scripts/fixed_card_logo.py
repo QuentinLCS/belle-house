@@ -8,6 +8,7 @@ REVISION='six-fixed-slots-r1'
 def place_card_logo(canvas,painter,mark,*,protected_boxes=(),art_boxes=(),edge_padding_ratio=.065,anchor='auto'):
     reserved=[list(mask.getbbox()) for mask,_,_ in painter.marks]
     reserved.extend(list(b) for b in (*protected_boxes,*art_boxes) if b is not None)
+    content=[list(mask.getbbox()) for mask,_,_ in painter.marks]+[list(b) for b in art_boxes if b is not None]
     variants=[]
     for color in ([painter.forced_ink] if painter.forced_ink else ['#000000','#FFFFFF']):
         foreground=0 if color=='#000000' else 1
@@ -16,7 +17,7 @@ def place_card_logo(canvas,painter,mark,*,protected_boxes=(),art_boxes=(),edge_p
             layer=Image.new('RGBA',canvas.size,color);layer.putalpha(mask);preview.alpha_composite(layer)
         colored=Image.new('RGBA',mark.size,color);colored.putalpha(mark.getchannel('A'))
         overlay,receipt=select_photo_logo(preview,colored,'square',anchor=anchor,color=color,
-            edge_padding_ratio=edge_padding_ratio,exclusion_boxes=reserved,preserve_exact_size=True)
+            edge_padding_ratio=edge_padding_ratio,exclusion_boxes=reserved,preserve_exact_size=True,content_boxes=content)
         scores=[]
         for mask,threshold,_ in [*painter.marks,(overlay.getchannel('A'),3,{})]:
             bb=mask.getbbox();pixels=canvas.convert('RGB').crop(bb).getdata();alphas=mask.crop(bb).getdata();levels=[_luminance(p) for p,a in zip(pixels,alphas) if a>=128]
