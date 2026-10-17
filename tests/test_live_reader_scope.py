@@ -54,11 +54,23 @@ class MaintenanceReadsFreshRows(unittest.TestCase):
         self.assertEqual((library.call_args.args[2], retire.call_args.args[2]), (current, current))
 
     def test_a_failed_read_holds_both_source_bound_steps(self):
-        def unreadable(*a):raise OSError('workbook unavailable')
-        (library, _, retirement), _, sync, retire = self.run_maintenance(unreadable)
-        self.assertEqual((library['status'], retirement['status']), ('held', 'held'))
-        self.assertIn('workbook unavailable', library['reason'])
-        sync.assert_not_called(); retire.assert_not_called()
+        from zipfile import BadZipFile
+        from xml.etree.ElementTree import ParseError
+        for error in (OSError('workbook unavailable'), BadZipFile('File is not a zip file'), ParseError('not well-formed')):
+            with self.subTest(error=type(error).__name__):
+                def unreadable(*a):raise error
+                (library, category, retirement), _, sync, retire = self.run_maintenance(unreadable)
+                self.assertEqual((library['status'], retirement['status'], category), ('held', 'held', {}))  # category still runs
+                self.assertIn(str(error), library['reason'])
+                sync.assert_not_called(); retire.assert_not_called()
+
+    def test_a_malformed_workbook_date_is_held_by_the_reader_itself(self):
+        import assignment_delivery_source as source
+        from xml.etree.ElementTree import ParseError
+        with patch.object(source, 'read_schedule', side_effect=ParseError('not well-formed')), \
+                patch.object(source.Path, 'read_bytes', return_value=b'workbook'):
+            live = source.snapshot('source.xlsm', {}, self.JOBS)
+        self.assertEqual((live['expected'], list(live['held_dates'])), ({}, ['2026-10-20']))
 
     def test_the_tick_runs_maintenance_after_its_scheduled_loop(self):
         source = inspect.getsource(desktop._tick)

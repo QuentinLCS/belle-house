@@ -951,11 +951,11 @@ def _maintenance(store,cfg,jobs,source,dry_run):
     AGENTS r128: they get the date-scoped exact-Quentin rows read here, fresh (a row may have changed while other jobs
     were delivered), never the tick-start copy. A row this read does not hold (another assignment, a held date) is
     absent, so those steps hold that job; they never delete by absence. A failed read holds both source-bound steps."""
-    from assignment_delivery_source import snapshot
+    from assignment_delivery_source import snapshot, WORKBOOK_ERRORS
     from celebrity_library import sync_library
     try:
         expected=snapshot(source,cfg,jobs)['expected'];error=None
-    except (ValueError,OSError,KeyError,TypeError) as exc:
+    except (ValueError,OSError,KeyError,TypeError,*WORKBOOK_ERRORS) as exc:
         expected=None;error=str(exc)
     held={'status':'held','reason':'Full source membership unavailable: '+str(error)}
     library=sync_library(store,cfg,expected,dry_run=dry_run) if expected is not None else held

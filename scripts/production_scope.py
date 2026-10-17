@@ -11,13 +11,7 @@ import copy
 import json
 import re
 from pathlib import Path
-from zipfile import BadZipFile
-
-try:
-    from openpyxl.utils.exceptions import InvalidFileException
-except ImportError:  # openpyxl is only needed to read a workbook
-    InvalidFileException = BadZipFile
-_WORKBOOK_ERRORS = (BadZipFile, InvalidFileException)  # unreadable or half-synced .xlsx/.xlsm
+from assignment_delivery_source import WORKBOOK_ERRORS as _WORKBOOK_ERRORS  # unreadable or half-synced workbook
 
 REVISION = 'one-perfume-per-slot-r1'
 EXCEPTION_KIND = 'one_cohesive_master'

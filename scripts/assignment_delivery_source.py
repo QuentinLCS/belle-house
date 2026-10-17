@@ -1,7 +1,16 @@
 """Fresh date-cohort source validation; no queue or historical state mutation."""
 import hashlib
 from pathlib import Path
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile
 from read_schedule import read_schedule
+
+try:
+    from openpyxl.utils.exceptions import InvalidFileException
+except ImportError:  # openpyxl is only needed to read a workbook
+    InvalidFileException = BadZipFile
+# An unreadable or half-synced .xlsx/.xlsm (broken ZIP, malformed sheet XML): no live evidence, never a crash.
+WORKBOOK_ERRORS = (BadZipFile, ParseError, InvalidFileException)
 
 
 def snapshot(source, cfg, jobs):
@@ -13,8 +22,8 @@ def snapshot(source, cfg, jobs):
                                  excluded_production_modes={'real_original_footage'})
             dates[day] = live
             expected.update({j['id']: j for j in live['jobs']})
-        except (ValueError, KeyError, TypeError) as exc:
-            held[day] = str(exc)
+        except (ValueError, KeyError, TypeError, *WORKBOOK_ERRORS) as exc:
+            held[day] = str(exc) or type(exc).__name__
     if hashlib.sha256(Path(source).read_bytes()).hexdigest() != before:
         raise ValueError('Source workbook changed during date-cohort validation')
     return {'expected': expected, 'dates': dates, 'held_dates': held, 'source_sha256': before,
