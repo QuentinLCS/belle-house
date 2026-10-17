@@ -194,7 +194,12 @@ def release_event(store,day,*,desktop_lock,now=None):
     ident=enrollment(store.root)
     if ident is None or (ident['sha256'],ident['manifest'])!=(event['enrollment_sha256'],event['manifest']):
         return {**base,'status':'held','reason':'Root enrollment missing or changed since arming; this event never consumes another manifest'}
-    verify_subset(store,event);runtime(store.root);_probe(store,'release-'+day)
+    verify_subset(store,event);runtime(store.root)
+    live={};_pending_slots(store,event['subset'],live)
+    unverified=sorted(k for k,v in live.items() if isinstance(v,str))
+    if unverified:  # before claiming or publishing anything, as workflow-finished does; the saved event stays armed
+        return {**base,'status':'held','reason':'Unverifiable job or Drive copy; saved event stays armed for workflow-finished','jobs':{k:live[k] for k in unverified}}
+    _probe(store,'release-'+day)
     _write(p,{**event,'status':'claimed','claimed_at':now.isoformat()})
     result=ftd.publish(store,event['subset']['path'],desktop_lock=desktop_lock)
     _write(p,{**event,'status':'consumed','claimed_at':now.isoformat(),'publish_status':result.get('status')})

@@ -385,7 +385,7 @@ def _font_pin(root, rel):
 
 def render(root, job_id, chain_descriptor, out_dir):
     """Deterministic square: full-frame crop, sheet-quoted/pinned lines, BVLGARI and Belle House logos."""
-    from PIL import Image, ImageDraw, ImageStat
+    from PIL import Image, ImageDraw, ImageOps, ImageStat
     import brand_logos
     import export_media
     import fixed_logo_slots
@@ -401,7 +401,7 @@ def render(root, job_id, chain_descriptor, out_dir):
     receipt_path = out_dir / 'render-receipt.json'
     require(not output.exists() and not receipt_path.exists(), 'render output is written to a fresh path only')
     with Image.open(master) as im:
-        native = im.size
+        native = ImageOps.exif_transpose(im).size  # measured as image_crop_frame crops it: after EXIF orientation
     g = export_media.geometry(native, (SIDE, SIDE))
     export_media.require_full_frame(g, native, 'image')
     canvas = export_media.image_crop_frame(master, g)

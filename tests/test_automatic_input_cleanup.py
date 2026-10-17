@@ -342,6 +342,35 @@ class CompletionProofRetirementTests(BindingTestBase):
                        journal=str(self.root / 'data/state/cleanup-retained-receipts/original.jsonl'), desktop_lock=None)
         self.assertTrue(original.exists())
 
+    def test_retired_bundle_losing_provenance_outside_its_cleanup_still_holds(self):
+        self.retire(self.entry())
+        manifest = self.folder / 'manifest.json'
+        manifest.unlink()  # gone without any cleanup journal: nobody persisted the originals
+        with self.assertRaisesRegex(ValueError, 'provenance is unverifiable'):
+            reusable_inputs.discover(self.root, store=self.store)
+        receipt = self.folder / 'derivation.json'
+        receipt.write_text(receipt.read_text() + ' ')  # changed receipt: no longer the retired one
+        with self.assertRaisesRegex(ValueError, 'provenance is unverifiable'):
+            reusable_inputs.discover(self.root, store=self.store)
+        receipt.unlink()  # and gone without a journal either
+        with self.assertRaisesRegex(ValueError, 'provenance is unverifiable'):
+            reusable_inputs.discover(self.root, store=self.store)
+
+    def test_manifest_only_retirement_cleanup_keeps_originals_protected(self):
+        (self.root / 'data/state/cleanup-retained-receipts').mkdir(parents=True, exist_ok=True)
+        auth = make_pin_file(self.pins, 'cleanup-auth.json', {'revision': 'completed-job-local-cleanup-r1'})
+        manifest = self.folder / 'manifest.json'
+        originals = {os.path.normpath(str(self.root / o['path'])) for o in json.loads(manifest.read_text())['originals']}
+        self.retire(self.entry())
+        pin = make_pin_file(self.pins, 'manifest-only.json', {'revision': OBSOLETE_REV, 'no_deletions': True,
+                                                             'count': 1, 'members': [member(manifest)]})
+        with patch('desktop_prepared_delivery.require_lock'), patch('output_archive.active_files', return_value=set()):
+            leaf.apply(self.store, manifest=pin, authorization=auth, registered_roots=[str(self.root / 'outputs/batch/prep')],
+                       journal=str(self.root / 'data/state/cleanup-retained-receipts/manifest-only.jsonl'), desktop_lock=None)
+        self.assertFalse(manifest.exists()); self.assertTrue((self.folder / 'derivation.json').exists())
+        declared = reusable_inputs.discover(self.root, store=self.store)  # receipt kept, manifest gone: no hold
+        self.assertLessEqual(originals, set(declared))  # recorded by the cleanup before it deleted the manifest
+
     def test_leaf_cohort_refuses_active_bundle_and_prunes_it_only_after_the_proof(self):
         (self.root / 'data/state/cleanup-retained-receipts').mkdir(parents=True, exist_ok=True)
         auth = make_pin_file(self.pins, 'cleanup-auth.json', {'revision': 'completed-job-local-cleanup-r1'})
@@ -360,9 +389,14 @@ class CompletionProofRetirementTests(BindingTestBase):
             apply('active')
         self.assertTrue(all(p.exists() for p in targets))
         self.retire(self.entry())
+        originals = [self.root / o['path'] for o in json.loads((self.folder / 'manifest.json').read_text())['originals']]
         apply('retired')
         self.assertFalse(any(p.exists() for p in targets))
         self.assertTrue(self.source.exists() and (self.root / sheets.POLICY_PATH).exists())  # never enrolled, never pruned
+        # the leftover bundle folder no longer holds cleanup, and what was kept stays protected
+        declared = reusable_inputs.discover(self.root, store=self.store)
+        self.assertLessEqual({str(self.source), str(self.root / sheets.POLICY_PATH)}, set(declared))
+        self.assertLessEqual({os.path.normpath(str(p)) for p in originals}, set(declared))
 
 
 class RequestIdPreviewTests(Project):

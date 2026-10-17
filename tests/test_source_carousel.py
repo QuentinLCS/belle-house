@@ -595,6 +595,31 @@ class DispatchTests(Env):
         with self.assertRaisesRegex(ValueError, 'not an inspected reference'):
             self.prepare('ghost')
 
+    def test_reference_contradicting_the_presentation_holds_only_that_member(self):
+        review = self.reviews['gamma']
+        data = json.loads(review.read_text())
+        for change, why in (({'size': '100 ml'}, 'shows 100 ml, not 50 ml'), ({'exact_product_match': False}, 'not the exact product'),
+                            ({'object': 'editorial_material'}, 'is a editorial_material')):
+            with self.subTest(change=change):
+                views = [dict(v) for v in data['bottle_references']['views']]
+                views[0].update(change)
+                review.write_text(json.dumps({**data, 'bottle_references': {'views': views}}))
+                b = copy.deepcopy(self.binding)
+                b['items'][2]['identity']['review']['sha256'] = sc.sha_file(review)
+                self.rebind(b)
+                with self.assertRaisesRegex(ValueError, 'reference_presentation_mismatch: gamma .*' + why):
+                    self.prepare('ghost')
+                status = {m['id']: sc.member_status(self.root, self.binding, m)[0] for m in self.binding['members']}
+                self.assertEqual((status['ghost'], status['witch'], status['vampire']), ('held', 'runnable', 'runnable'))
+        # unstated, unverified or descriptive evidence is unchanged
+        views = [dict(v) for v in data['bottle_references']['views']]
+        views[0].update({'size': 'unverified', 'exact_product_match': 'Matches the official presentation', 'object': 'bottle'})
+        review.write_text(json.dumps({**data, 'bottle_references': {'views': views}}))
+        b = copy.deepcopy(self.binding)
+        b['items'][2]['identity']['review']['sha256'] = sc.sha_file(review)
+        self.rebind(b)
+        self.assertEqual(sc.member_status(self.root, self.binding, next(m for m in self.binding['members'] if m['id'] == 'ghost'))[0], 'runnable')
+
     def test_registry_states(self):
         path = self.requests['vampire']['path']
         self.register({})
@@ -850,6 +875,19 @@ class SectionTests(SectionEnv):
 
 class GeometryTests(Env):
     SIZES = ((1086, 1448), (1448, 1086), (1920, 1080), (1500, 1000), (1028, 1285), (1023, 1279), (1024, 1280))
+
+    def test_exif_rotated_master_is_cropped_as_displayed(self):
+        out = self.root / 'outputs/geo-exif'
+        request = self.prepare('ghost', out_dir=out)
+        master = out / 'ghost/master.jpg'
+        im = Image.new('RGB', (1000, 800), (20, 30, 40))  # stored landscape, displayed portrait (orientation 6)
+        exif = Image.Exif(); exif[0x0112] = 6
+        im.save(master, exif=exif)
+        chain = sc.bind(self.root, request['path'], master, attestation='Worker sent exactly this request once.')
+        receipt = json.loads((self.root / sc.render(self.root, JOB, chain, out / 'render')['path']).read_text())
+        self.assertEqual(receipt['geometry']['source_size'], [800, 1000])  # the displayed orientation
+        with Image.open(self.root / receipt['output']['path']) as output:
+            self.assertEqual(output.convert('RGBA').getextrema()[3], (255, 255))  # no transparent padding
 
     def test_any_decodable_ratio_renders_a_genuine_4x5_crop(self):
         for w, h in self.SIZES:

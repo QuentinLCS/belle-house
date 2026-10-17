@@ -1,0 +1,67 @@
+"""Cleanup records written before the project moved still protect files at their current location."""
+import json, os, sys, tempfile, unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import reusable_inputs
+
+
+class RelocatedRecordTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / 'Volumes' / 'Belle House'
+        (self.root / 'outputs/library').mkdir(parents=True)
+        (self.root / 'outputs/library/original.png').write_bytes(b'original')
+        self.old = '/Users/quentin/Projects/Github/Belle House'  # where the project lived when the journal was written
+        journals = self.root / 'data/state/cleanup-retained-receipts'; journals.mkdir(parents=True)
+        (self.root / reusable_inputs.RELOCATIONS).write_text(json.dumps({'previous_roots': [self.old]}))
+        # an external original in an unrelated folder that happens to share the project's name
+        self.external = Path(tmp.name) / 'codex/task-evidence/Belle House/original.png'
+        self.external.parent.mkdir(parents=True); self.external.write_bytes(b'external original')
+        bundle = self.old + '/outputs/batch/prep/input-auto/contract-0123456789ab/derivation.json'
+        item = {'path': self.old + '/outputs/library/original.png', 'sha256': reusable_inputs._sha(str(self.root / 'outputs/library/original.png')),
+                'declared_by': [{'source': bundle, 'field': reusable_inputs.KEPT_FIELD + 'originals'}]}
+        outside = {'path': str(self.external), 'sha256': reusable_inputs._sha(str(self.external)),
+                   'declared_by': [{'source': bundle, 'field': reusable_inputs.KEPT_FIELD + 'originals'}]}
+        lines = [{'phase': 'library_inputs_declared', 'inputs': [item, outside]},
+                 {'phase': 'bundle_dependencies_declared', 'bundle': bundle, 'inputs': [item]}]
+        (journals / 'retire.jsonl').write_text('\n'.join(json.dumps(x) for x in lines) + '\n')
+        self.bundle_now = str(self.root / 'outputs/batch/prep/input-auto/contract-0123456789ab/derivation.json')
+
+    def test_saved_protections_land_on_the_current_paths(self):
+        out = {}
+        reusable_inputs._durable(out, str(self.root))
+        self.assertIn(os.path.join(str(self.root), 'outputs/library/original.png'), out)  # moved with the project
+        self.assertIn(str(self.external), out)  # same folder name, not the project: kept at its own path
+        self.assertFalse(any(p.startswith(str(self.root)) and p.endswith('Belle House/original.png') for p in out))
+
+    def test_without_a_recorded_previous_root_nothing_is_rerooted(self):
+        (self.root / reusable_inputs.RELOCATIONS).unlink()
+        out = {}
+        reusable_inputs._durable(out, str(self.root))
+        self.assertIn(self.old + '/outputs/library/original.png', out)
+        self.assertNotIn(os.path.join(str(self.root), 'outputs/library/original.png'), out)
+
+    def test_damaged_relocation_record_holds_cleanup_instead_of_dropping_protection(self):
+        record = self.root / reusable_inputs.RELOCATIONS
+        for content in ('{"previous_roots": ["/Users/quentin/Proj', '[]', '{"previous_roots": "not a list"}',
+                        '{"previous_roots": ["relative/path"]}'):
+            with self.subTest(content=content):
+                record.write_text(content)
+                with self.assertRaisesRegex(ValueError, 'relocation record .*cleanup held'):
+                    reusable_inputs.discover(str(self.root))
+        record.write_text(json.dumps({'previous_roots': [self.old]}))
+        record.chmod(0)
+        try:
+            with self.assertRaisesRegex(ValueError, 'relocation record unreadable'):
+                reusable_inputs.discover(str(self.root))
+        finally:
+            record.chmod(0o644)
+
+    def test_bundle_dependency_record_is_recognised_after_the_move(self):
+        self.assertTrue(reusable_inputs._dependencies_persisted(str(self.root), self.bundle_now))
+        self.assertFalse(reusable_inputs._dependencies_persisted(str(self.root), self.bundle_now.replace('0123456789ab', 'ffffffffffff')))
+
+
+if __name__ == '__main__':
+    unittest.main()

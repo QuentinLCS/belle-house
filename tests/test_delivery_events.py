@@ -118,6 +118,15 @@ class EventTests(unittest.TestCase):
             r=self.finish(at(2026,10,13,0,5))
         self.assertEqual((r['published'],self.published),([],[]));self.assertIn('unverified_jobs_hold',{x['status'] for x in r['held']})
         self.assertEqual([x['posting_date'] for x in r['armed']],['2026-10-22'])  # later dates keep their wake
+    def test_release_wake_holds_before_claiming_when_a_drive_copy_is_unverifiable(self):
+        self.arm()
+        with self.store.connect() as c:  # the armed date's member was handed meanwhile
+            c.execute("INSERT INTO desktop_transfers VALUES('t22','2026-10-22-morning','hero:square','s2026-10-22','sig','cloud_verified',?,'now')",(json.dumps({'signature':'sig','parent_id':'P','destination':'/D/f.png'}),))
+            c.execute("INSERT INTO desktop_slots VALUES('2026-10-22-morning','hero:square','t22')")
+        with patch.object(events.desktop,'delivered_copy_present',side_effect=OSError('Google Drive file identity unavailable')):
+            r=self.release(at(2026,10,15,9,0))
+        self.assertEqual((r['status'],list(r['jobs']),self.published),('held',['2026-10-22-morning'],[]))
+        self.assertEqual(self.event()['status'],'armed')
     def test_wake_unlinks_its_own_plist_never_boots_itself_out_and_consumes_once(self):
         self.arm();r=self.release(at(2026,10,15,9,0))
         self.assertEqual((r['status'],r['self_bootout']),('released',False));self.assertFalse(events.plist_path('2026-10-22').exists())

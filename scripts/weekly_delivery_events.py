@@ -227,6 +227,9 @@ def release_week(store,week,*,desktop_lock,now=None):
     live={};today=now.astimezone(_zone(store.inputs()[1])).date();rows=_pending_rows(store,event['subset'],live,today)
     conflict=_day_conflicts(store,week,_keys(rows),today,live)
     if conflict:return {**base,'status':'held','reason':'Armed r125 day event holds members this week would not publish; saved event stays armed','day_events':conflict}
+    unverified=sorted(k for k,v in live.items() if isinstance(v,str))
+    if unverified:  # before claiming or publishing anything, as workflow-finished does; the saved event stays armed
+        return {**base,'status':'held','reason':'Unverifiable job or Drive copy; saved event stays armed for workflow-finished','jobs':{k:live[k] for k in unverified}}
     if not rows:
         events._write(p,{**event,'status':'consumed','claimed_at':now.isoformat(),'publish_status':'no_pending'})
         return {**base,'status':'no_pending','publish':None,'celebrity_library':events._library_boundary(store,desktop_lock,False)}

@@ -302,6 +302,12 @@ class WeeklyEventTests(unittest.TestCase):
             r=self.finish(at(2026,10,15,10))
         self.assertEqual((r['published'],self.published),([],[]));self.assertIn('unverified_jobs_hold',{x['status'] for x in r['held']})
         self.assertTrue(r['armed'])  # later weeks keep their release wake
+    def test_release_wake_holds_before_claiming_when_a_drive_copy_is_unverifiable(self):
+        self.arm();self.deliver('2026-10-26')  # one member of the armed week was handed meanwhile
+        with patch.object(events.desktop,'delivered_copy_present',side_effect=OSError('Google Drive file identity unavailable')):
+            r=self.release(at(2026,10,19,9,0))
+        self.assertEqual((r['status'],list(r['jobs']),self.published),('held',['2026-10-26-morning'],[]))
+        self.assertEqual(self.event()['status'],'armed')  # nothing claimed: workflow-finished can still publish it
     def test_unknown_manifest_job_holds_the_run(self):
         self.store.jobs=[j for j in self.store.jobs if j['id']!='2026-10-23-morning']
         r=self.finish(at(2026,10,15,10))

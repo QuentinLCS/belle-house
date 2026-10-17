@@ -443,6 +443,29 @@ def _pinned_review(root, item):
     return pinned
 
 
+NOT_THE_PRODUCT = {'scent_reference', 'editorial_material'}
+
+
+def _volume(text):
+    match = re.fullmatch(r'\s*(\d+(?:[.,]\d+)?)\s*ml\s*', str(text or ''), re.IGNORECASE)
+    return float(match.group(1).replace(',', '.')) if match else None
+
+
+def _presentation_consistent(view, ident, item_id):
+    """A selected reference must not contradict the exact presentation: an explicit non-match, another stated volume
+    or an object that is not the product holds the member. Unstated, unverified or descriptive evidence is unchanged."""
+    match = view.get('exact_product_match')
+    require(match is not False and not (isinstance(match, str) and match.strip().lower() in ('false', 'no')),
+            'reference_presentation_mismatch: ' + item_id + ' ' + str(view.get('path')) + ' is marked as not the exact product')
+    stated, expected = _volume(view.get('size')), _volume(ident.get('size'))
+    require(stated is None or expected is None or stated == expected,
+            'reference_presentation_mismatch: ' + item_id + ' ' + str(view.get('path')) + ' shows ' + str(view.get('size'))
+            + ', not ' + str(ident.get('size')))
+    require(view.get('object') not in NOT_THE_PRODUCT,
+            'reference_presentation_mismatch: ' + item_id + ' ' + str(view.get('path')) + ' is a ' + str(view.get('object'))
+            + ', not the product')
+
+
 def verify_identity(root, item):
     """Exact source-backed identity from its pinned review and original references, never a generated master."""
     ident = item['identity']
@@ -467,10 +490,11 @@ def verify_identity(root, item):
         brand_basis = 'review_product_name_prefix'
     subtitle = review.get('subtitle') if isinstance(review.get('subtitle'), str) and _text(review['subtitle']) else None
     views = (review.get('bottle_references') or {}).get('views') if isinstance(review.get('bottle_references'), dict) else None
-    listed = {(v.get('path'), v.get('sha256')) for v in views or [] if isinstance(v, dict)}
+    listed = {(v.get('path'), v.get('sha256')): v for v in views or [] if isinstance(v, dict)}
     for original in ident['originals']:
         require((original['path'], original['sha256']) in listed,
                 'authentic original is not an inspected reference of the factual review: ' + original['path'])
+        _presentation_consistent(listed[(original['path'], original['sha256'])], ident, item['id'])
         pin(root, original, 'authentic original ' + item['id'])
     return {'review': dict(ident['review']), 'originals': [dict(o) for o in ident['originals']],
             'brand_basis': brand_basis, 'subtitle': subtitle}
@@ -958,7 +982,7 @@ def _draw_block(draw, lines, font, box, y, fill):
 
 def render(root, job_id, chain_descriptor, out_dir):
     """Deterministic 1080x1350 slide: full-frame crop, sheet-quoted lines, authentic brand and Belle House logos."""
-    from PIL import Image, ImageDraw, ImageStat
+    from PIL import Image, ImageDraw, ImageOps, ImageStat
     import brand_logos
     import export_media
     import fixed_logo_slots
@@ -975,7 +999,7 @@ def render(root, job_id, chain_descriptor, out_dir):
     master = root / verified['master_path']
     with Image.open(master) as im:
         im.load()  # undecodable media fails here, honestly
-        native = im.size
+        native = ImageOps.exif_transpose(im).size  # measured as image_crop_frame crops it: after EXIF orientation
     g = crop_geometry(native)
     export_media.require_full_frame(g, native, 'image')  # shared no-padding/no-stretch/inside-source check
     canvas = export_media.image_crop_frame(master, g)

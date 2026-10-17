@@ -386,6 +386,19 @@ class ArchiveTests(unittest.TestCase):
         (folder/'contact-sheet.png').write_bytes(b'obsolete shared trial sheet')
         archive.cleanup_delivered_outputs(self.store);self.assertFalse(folder.exists())
 
+    def test_two_batches_sharing_an_outside_input_keep_it_declared_after_one_run(self):
+        import reusable_inputs
+        art=self.root/'outputs/library/art.png';art.parent.mkdir(parents=True);art.write_bytes(b'reusable artwork')
+        for name in ('logo-rollout-r77','scent-completeness-r79'):
+            folder=self.root/'outputs'/name;folder.mkdir()
+            (folder/'batch.json').write_text(json.dumps({'job':self.job}))
+            (folder/'notes-spec.json').write_text(json.dumps({'layers':[{'notes':[{'png':'outputs/library/art.png'}]}]}))
+            (folder/'contact-sheet.png').write_bytes(b'obsolete shared sheet')
+        self.assertIn(str(art),reusable_inputs.discover(self.root))  # declared by both batches
+        archive.cleanup_delivered_outputs(self.store)
+        self.assertFalse((self.root/'outputs/logo-rollout-r77').exists() or (self.root/'outputs/scent-completeness-r79').exists())
+        self.assertTrue(art.exists());self.assertIn(str(art),reusable_inputs.discover(self.root))  # still protected afterwards
+
     def test_shared_logo_batch_with_undelivered_owner_is_preserved(self):
         folder=self.root/'outputs/logo-rollout-r77';folder.mkdir()
         (folder/'batch.json').write_text(json.dumps({'jobs':[{'job':self.job},{'job':'2026-10-20-morning'}]}))

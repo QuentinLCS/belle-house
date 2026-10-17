@@ -549,8 +549,10 @@ def cleanup_shared_batches(store, groups, opened, dry_run=False, current_binding
                 raise ValueError('Reusable library input declarations changed before removal')
         except (ValueError, KeyError, TypeError, OSError) as exc:
             holds.append({'path':rel,'reason':str(exc),'bytes':total});continue
-        r['retained_library_inputs']=[protected[k] for k in sorted(protected)]
+        outside=reusable_inputs.declared_only_within(store.root,[rel],declared)  # their only declarers are being deleted
+        r['retained_library_inputs']=[protected[k] for k in sorted(protected)]+[outside[k] for k in sorted(outside)]
         save(store,r)
+        reusable_inputs.forget_declarers(declared,store.root,[rel],r['retained_library_inputs'],'output-archive:'+r['job'])
         try:reusable_inputs.remove_except(folder,protected,store.root)
         except (ValueError,OSError) as exc:
             holds.append({'path':rel,'reason':'Leaf removal stopped: '+str(exc),'bytes':total});continue
@@ -1204,7 +1206,7 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
                 'cleanup_binding':{k:binding[k] for k in ('review_signature','expected_files','expected_files_sha256','required_roles')},
                 'cloud_readback':{'checked_at':dd.stamp(),'basis':'Complete current review signature and exact expected-file cloud_verified receipts; masters and intermediates explicitly discarded'},
                 'final_transfer_ids':[t['id'] for t in transfers],'local_bytes_removed':0,
-                'retained_library_inputs':[protected[k] for k in sorted(protected)]}
+                'retained_library_inputs':[protected[k] for k in sorted(protected)]+[v for _,v in sorted(reusable_inputs.declared_only_within(store.root,roots,declared).items())]}
             if binding.get('technical_availability_complete'):
                 r['technical_completion']={k:binding[k] for k in ('technical_availability_complete',
                     'quality_pass_claimed','known_defects','retained_evidence','completion_plan')}
@@ -1229,6 +1231,7 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
             except (ValueError, KeyError, TypeError, OSError) as exc:
                 holds.append({'job':job,'reason':str(exc)});continue
             save(store,r)
+            reusable_inputs.forget_declarers(declared,store.root,roots,r['retained_library_inputs'],'output-archive:'+job)
             try:
                 for rel in roots:
                     p=safe_output(store.root,rel)

@@ -169,6 +169,69 @@ def _bundle_files(directory):
                 yield p
 
 
+RELOCATIONS = 'data/state/project-relocations.json'  # {"previous_roots": [absolute paths this project lived at]}
+
+
+def _previous_roots(root):
+    """Recorded previous project roots. No record means the project never moved; a record that cannot be read or
+    is malformed raises, so cleanup holds instead of protecting only the old, vanished locations."""
+    try:
+        data = (Path(root) / RELOCATIONS).read_bytes()
+    except FileNotFoundError:
+        return []
+    except OSError as exc:
+        raise ValueError('Project relocation record unreadable; cleanup held: ' + str(exc)) from exc
+    try:
+        roots = json.loads(data).get('previous_roots')
+    except (ValueError, UnicodeError, AttributeError) as exc:
+        raise ValueError('Project relocation record malformed; cleanup held') from exc
+    if not isinstance(roots, list) or not all(isinstance(r, str) and os.path.isabs(r) for r in roots):
+        raise ValueError('Project relocation record malformed; cleanup held')
+    return [os.path.normpath(r) for r in roots]
+
+
+def _project_rel(root, path):
+    """Path relative to the project, also for records written at an explicitly recorded previous project root."""
+    path, root = os.path.normpath(str(path)), os.path.normpath(str(root))
+    for base in [root, *_previous_roots(root)]:
+        if path.startswith(base + os.sep):
+            return os.path.relpath(path, base)
+    return None
+
+
+def _here(root, path):
+    """Where a recorded path is now: the path itself, plus its current location when it was recorded under an
+    explicitly recorded previous project root. Both are kept, so an ambiguous record only adds protection."""
+    if not (isinstance(path, str) and os.path.isabs(path)):
+        return [path]
+    norm = os.path.normpath(path)
+    moved = [os.path.join(os.path.normpath(str(root)), os.path.relpath(norm, base))
+             for base in _previous_roots(root) if norm.startswith(base + os.sep)]
+    return [path, *moved]
+
+
+def _dependencies_persisted(root, receipt_path):
+    """True when a completed-artifact cleanup journal recorded this bundle's retained dependencies before deleting
+    any of its provenance (phase bundle_dependencies_declared, also when that list is empty)."""
+    want = _project_rel(root, receipt_path)
+    folder = Path(root) / 'data/state/cleanup-retained-receipts'
+    for journal in sorted(folder.glob('*.jsonl')) if want and folder.is_dir() else []:
+        try:
+            data = journal.read_bytes()
+        except OSError:
+            continue
+        if b'bundle_dependencies_declared' not in data:
+            continue
+        for line in data.splitlines():
+            try:
+                entry = json.loads(line) if line.strip() else {}
+            except ValueError:
+                continue
+            if entry.get('phase') == 'bundle_dependencies_declared' and _project_rel(root, entry.get('bundle', '')) == want:
+                return True
+    return False
+
+
 def _bundle(out, root, directory, retired, index=None):
     """Exact declarations of one automatic bundle directory, or of all its files when it cannot be verified."""
     directory = os.path.normpath(directory)
@@ -182,6 +245,18 @@ def _bundle(out, root, directory, retired, index=None):
     siblings = {rev: os.path.join(contract_dir, f'{match.group(1)}.{rev}-{match.group(2)}.json') for rev in AUTO_REVISIONS}
     receipt_path = os.path.join(directory, 'derivation.json')
     field = AUTO_FIELD
+    # Root retired this exact bundle (same receipt bytes while it exists), its completion proof clears now, and a
+    # cleanup journal records deleting its receipt: that cleanup persisted every declaration it orphaned before
+    # deleting, so what it left behind (an empty folder, copies it did not list) is disposable. Anything less holds.
+    receipt_gone = not os.path.isfile(receipt_path)
+    released = any(r[0] == os.path.normpath(receipt_path) and (receipt_gone or r[1] == _sha(receipt_path)) for r in retired)
+    if receipt_gone or not any(True for _ in _bundle_files(directory)):
+        if released and _dependencies_persisted(root, receipt_path):
+            if index is not None:
+                index.retired.add(receipt_path)
+            return
+        if not any(True for _ in _bundle_files(directory)):
+            raise ValueError(f'Automatic bundle provenance is unverifiable; cleanup held: {directory}')
     try:
         receipt = json.loads(Path(receipt_path).read_bytes()) if not os.path.islink(receipt_path) else None
     except (OSError, ValueError, UnicodeError):
@@ -246,6 +321,10 @@ def _bundle(out, root, directory, retired, index=None):
                 for x in items) for items, _ in groups):
             raise ValueError('unverified manifest')
     except (OSError, ValueError, UnicodeError):
+        if (retiring or released) and _dependencies_persisted(root, receipt_path):  # its retirement cleanup recorded them
+            if index is not None:
+                index.retired.add(receipt_path)
+            return
         # Changed, missing or malformed manifest: the originals outside the bundle are unknown, so no cleanup can know
         # what it must keep. Hold every cleanup rather than protect only the files that are still visible.
         raise ValueError(f'Automatic bundle provenance is unverifiable; cleanup held: {directory}')
@@ -355,18 +434,20 @@ def _durable(out, root, retired=frozenset()):
                 raise ValueError('Unreadable cleanup tombstone: ' + p.name) from exc
             for item in _list(record.get('retained_library_inputs')):
                 if isinstance(item, dict) and not _released(item, retired):
-                    _declare(out, root, item.get('path'), item.get('sha256'), p, 'retained_library_inputs[]')
+                    for here in _here(root, item.get('path')):
+                        _declare(out, root, here, item.get('sha256'), p, 'retained_library_inputs[]')
     folder = state / 'cleanup-retained-receipts'
     for p in sorted(folder.glob('*.jsonl')) if folder.is_dir() else []:
         data = p.read_bytes()
-        if b'library_inputs_declared' not in data:
+        if b'library_inputs_declared' not in data and b'bundle_dependencies_declared' not in data:
             continue
         for line in data.splitlines():
             entry = json.loads(line) if line.strip() else {}
-            if entry.get('phase') == 'library_inputs_declared':
+            if entry.get('phase') in ('library_inputs_declared', 'bundle_dependencies_declared'):
                 for item in _list(entry.get('inputs')):
                     if not _released(item, retired):
-                        _declare(out, root, item.get('path'), item.get('sha256'), p, 'library_inputs_declared')
+                        for here in _here(root, item.get('path')):
+                            _declare(out, root, here, item.get('sha256'), p, entry['phase'])
 
 
 def discover(root, extra_roots=(), store=None):
@@ -456,6 +537,41 @@ def identities(root, declared):
             continue
         result.setdefault((st.st_dev, st.st_ino), []).append((path, info, _symlinked(root, path)))
     return result
+
+
+def _within(root, rel_roots):
+    inside = [os.path.normpath(os.path.join(str(root), r)) + os.sep for r in rel_roots]
+    return lambda p: any((os.path.normpath(str(p)) + os.sep).startswith(d) for d in inside)
+
+
+def forget_declarers(declared, root, rel_roots, kept, record):
+    """Update an index already in use once a cleanup record is saved: its roots no longer declare anything, and the
+    inputs the record carries (retained_library_inputs) are declared by it. A later root of the same run then sees
+    the real remaining declarers."""
+    within = _within(root, rel_roots)
+    for p in list(declared):
+        declared[p]['declared_by'] = [d for d in declared[p].get('declared_by', []) if not within(d.get('source', ''))]
+    for item in kept:
+        _declare(declared, root, item.get('path'), item.get('sha256'), record, 'retained_library_inputs[]')
+    for p in [p for p, info in declared.items() if not info['declared_by']]:
+        del declared[p]
+
+
+def declared_only_within(root, rel_roots, declared):
+    """Existing inputs OUTSIDE the cleanup roots whose every declaration comes from inside them: once those roots are
+    deleted nothing would declare them, so the cleanup record must carry them (as retained_library_inputs) first."""
+    root = str(root)
+    within = _within(root, rel_roots)
+    out = {}
+    for p, info in declared.items():
+        by = info.get('declared_by') or []
+        if within(p) or not by or not os.path.isfile(p) or os.path.islink(p):
+            continue
+        if all(within(d.get('source', '')) for d in by):
+            rel = os.path.relpath(p, root)
+            pins = sorted(info.get('sha256') or ())
+            out[rel] = {'path': rel, 'sha256': pins[0] if len(pins) == 1 else _sha(p), 'declared_by': by}
+    return out
 
 
 def protected_within(root, rel_roots, declared):

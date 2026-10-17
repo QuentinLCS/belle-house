@@ -1300,15 +1300,44 @@ def log_signature(value):
 
 
 def delivered_copy_present(body):
-    """Metadata-only proof that a recorded delivery is still the file in Drive. Never reads (downloads) its bytes, so it
-    stays safe for online-only files under launchd. A missing file, a changed Drive ID or a changed size is not delivered;
-    an unreachable Drive folder raises, so a run holds instead of publishing everything again."""
+    """Proof that a recorded delivery is still the file in Drive, without downloading anything: with a recorded Drive ID
+    it reads metadata only; without one it hashes the exact bytes only while Drive keeps them on this Mac (an
+    online-only placeholder raises instead), so it stays safe for online-only files under launchd. A missing file, another Drive ID, another size or a later edit is not
+    delivered; an unreachable folder, a file Drive has not identified yet or a delivery without a recorded time raises,
+    so a run holds instead of publishing everything again."""
     path=Path(body.get('destination') or '')
     if not path.parent.is_dir():raise OSError('Drive destination unavailable: '+str(path.parent))
     if path.is_symlink() or not path.is_file():return False
-    if not body.get('remote_id'):raise OSError('Delivered copy has no recorded Drive ID yet: '+str(path))
-    if drive_id(path)!=body['remote_id']:return False
-    return body.get('bytes') is None or path.stat().st_size==body['bytes']
+    current=drive_id(path)  # raises while Drive has not assigned an ID to a fresh upload: unverifiable for now
+    if body.get('remote_id'):
+        if current!=body['remote_id']:return False
+    else:  # never bound to an ID: only its exact bytes vouch for it, read only while Drive keeps them on this Mac
+        if _dataless(path):raise OSError('Unbound delivered copy is online-only; not downloaded to verify it: '+str(path))
+        if not body.get('sha256') or sha(path)!=body['sha256']:return False
+    st=path.stat()
+    if body.get('bytes') is not None and st.st_size!=body['bytes']:return False
+    return st.st_mtime<=_content_version_limit(body)
+
+
+def _dataless(path):
+    """An online-only cloud placeholder (macOS SF_DATALESS): reading it would download it."""
+    return bool(os.stat(path).st_flags & 0x40000000)
+
+
+def _content_version_limit(body):
+    """Latest modification time of the delivered content: Drive's recorded modified_time (local copies observed at most
+    0.7 s later), else the handoff time (observed at most 20 s later). An edit in Drive moves the time past it."""
+    import ast
+    parse=lambda v:ast.literal_eval(v) if isinstance(v,str) else v
+    try:  # wrapped ({'structuredContent': {...}}) or unwrapped metadata, as verify_cloud accepts and stores them
+        metadata=parse(parse(body.get('cloud_readback') or {}).get('metadata') or {})
+        meta=parse(metadata.get('structuredContent',metadata)) or {}
+        modified=meta.get('modified_time') or meta.get('modifiedTime')
+    except (ValueError,SyntaxError,AttributeError):
+        modified=None
+    if modified:return datetime.fromisoformat(modified.replace('Z','+00:00')).timestamp()+5
+    if body.get('handed_at'):return datetime.fromisoformat(body['handed_at'].replace('Z','+00:00')).timestamp()+120
+    raise OSError('Delivered copy has no recorded content time: '+str(body.get('destination')))
 
 
 def worker_log():

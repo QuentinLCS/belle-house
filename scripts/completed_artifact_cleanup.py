@@ -325,6 +325,16 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
         return (st.st_dev, st.st_ino) in member_ids
     orphaning = {k: v for k, v in declared.items() if os.path.exists(k) and not member(k)
                  and all(member(d['source']) for d in v['declared_by'])}
+    # A bundle losing its receipt or manifest loses the only list of what it retains (originals, source draft,
+    # policy), even where another declarer exists today: record that list per bundle before any unlink. Discovery
+    # requires this record before it stops holding for a bundle whose provenance is gone.
+    bundles = sorted({os.path.normpath(str(p.parent / 'derivation.json')) for _, p, *_ in plans
+                      if p.name in ('derivation.json', 'manifest.json') and p.parent.parent.name == 'input-auto'})
+    retained = {b: [{'path': k, 'sha256': sha(k) if os.path.isfile(k) and not os.path.islink(k) else None,
+                     'declared_by': v['declared_by']} for k, v in sorted(declared.items())
+                    if os.path.exists(k) and not member(k) and any(
+                        os.path.normpath(str(d.get('source'))) == b and str(d.get('field', '')).startswith(reusable_inputs.KEPT_FIELD)
+                        for d in v['declared_by'])] for b in bundles}
     # Root owns the lock throughout. Refresh open files after hashing, then unlink
     # only exact stat identities; do not re-read/decode every media file.
     opened = output_archive.active_files()
@@ -337,6 +347,10 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
             append(log, {'phase': 'library_inputs_declared', 'revision': reusable_inputs.REVISION, 'inputs': [
                 {'path': k, 'sha256': sha(k) if os.path.isfile(k) and not os.path.islink(k) else None,
                  'declared_by': orphaning[k]['declared_by']} for k in sorted(orphaning)]})
+        for b in bundles:
+            if not any(x.get('phase') == 'bundle_dependencies_declared' and x.get('bundle') == b for x in history):
+                append(log, {'phase': 'bundle_dependencies_declared', 'revision': reusable_inputs.REVISION, 'bundle': b,
+                             'inputs': retained[b]})
         for m, p, proofs, exists, basis_kind, digest in plans:
             prepared.require_lock(store, desktop_lock)
             if exists:
