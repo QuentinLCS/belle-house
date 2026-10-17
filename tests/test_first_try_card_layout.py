@@ -24,6 +24,12 @@ def notes(directory,tiers):
         layers.append({'label':label,'notes':items})
     return {'layers':layers,'descriptions':{'summary':source,'notes':described}}
 
+def _assets_present():
+    import compose_image_set
+    return LOGO.is_file() and (compose_image_set.DISPLAY_FONT_ROOT / compose_image_set.DISPLAY_FONT['path']).is_file()
+
+
+@unittest.skipUnless(_assets_present(), 'needs the gitignored assets/ logo and display font')
 class FirstTryCardLayoutTests(unittest.TestCase):
     def render(self,tiers):
         with tempfile.TemporaryDirectory() as d:

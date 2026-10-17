@@ -172,14 +172,18 @@ def workflow_finished(store,*,desktop_lock,now=None):
             probed=probed or _probe(store,'workflow-finished')
             try:res=ftd.publish(store,subset['path'],desktop_lock=desktop_lock)
             except Exception as exc:  # any publisher error (e.g. a locked database), not only expected ones
-                # The publisher may have written before raising: stop this run's publishing; no retry here.
-                stopped=True;out['held'].append({'posting_date':day,'status':'held_publish_exception','reason':str(exc)});continue
-            stopped=res.get('status')=='blocked'
-            out['published'].append({'posting_date':day,'subset':subset,'publish':res})
-        except (ValueError,OSError,KeyError,sqlite3.Error) as exc:
+                # The publisher may have written before raising: stop this run's publishing like blocked; no retry here.
+                stopped=True;res={'status':'exception','reason':str(exc)}
+                out['held'].append({'posting_date':day,'status':'held_publish_exception','reason':str(exc)})
+            else:
+                stopped=res.get('status')=='blocked'
+                out['published'].append({'posting_date':day,'subset':subset,'publish':res})
+            if armed:_write(p,{**event,'status':'superseded_by_workflow','publish_status':res.get('status')})  # as week events
+        except (ValueError,OSError,KeyError,TypeError,sqlite3.Error) as exc:
             out['held'].append({'posting_date':day,'status':'held','reason':str(exc)})
     out['held']+=[{'job':k,'status':'live_binding_unverified','reason':v} for k,v in sorted(live.items()) if isinstance(v,str)]
-    blocked=any(x['publish'].get('status')=='blocked' for x in out['published'])
+    blocked=any(x['publish'].get('status')=='blocked' for x in out['published']) or any(
+        x.get('status')=='held_publish_exception' for x in out['held'])  # an exception stops the run like blocked (r132)
     out['celebrity_library']=_library_boundary(store,desktop_lock,stopped)
     return {'revision':REVISION,'status':'blocked' if blocked else 'held' if out['held'] or unresolved else 'workflow_finished','enrollment_sha256':ident['sha256'],**out,'unresolved_jobs':unresolved,'quality_pass_claimed':False}
 

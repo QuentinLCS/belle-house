@@ -499,7 +499,7 @@ def verify_identity(root, item):
     # The prompt preserves the exact bottle: at least one selected original must show it (a stated object naming a
     # bottle, or none stated); packaging-only or label-only selections hold the member.
     require(any(not isinstance(listed[(o['path'], o['sha256'])].get('object'), str)
-                or 'bottle' in listed[(o['path'], o['sha256'])]['object'] for o in ident['originals']),
+                or 'bottle' in listed[(o['path'], o['sha256'])]['object'].lower() for o in ident['originals']),
             'reference_presentation_mismatch: ' + item['id'] + ' has no selected original showing the bottle')
     return {'review': dict(ident['review']), 'originals': [dict(o) for o in ident['originals']],
             'brand_basis': brand_basis, 'subtitle': subtitle}
@@ -730,10 +730,8 @@ def _check_inputs(root, creative, guide, kind, selection, inventory, *, fresh=Fa
     snapshot = pin(root, inventory, 'r83 inventory')
     inv = json.loads(snapshot.read_text())
     if fresh:
-        from drive_reference_review import validate_inventory
-        from reference_run import ACTIVE
-        active = json.loads((Path(root) / ACTIVE).read_text()) if (Path(root) / ACTIVE).is_file() else {}
-        validate_inventory(inv, snapshot, preparing=True, run_id=active.get('run_id'), root=root)
+        from drive_reference_review import validate_active_run_inventory
+        validate_active_run_inventory(inv, snapshot, root)
     selected = m.get('selected') if isinstance(m, dict) else None
     require(isinstance(m, dict) and m.get('revision') == 'inspiration-selection-r1' and isinstance(selected, dict)
             and selected.get('original_sha256') == creative['sha256'],

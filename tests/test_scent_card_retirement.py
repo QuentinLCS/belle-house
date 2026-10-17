@@ -160,12 +160,15 @@ class RetirementTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'retirements'):retirement.assert_migration_safe(c)
 
     def test_maintenance_reads_live_source_under_normal_worker_gates(self):
+        queue=[{'id':'j','date':'2026-10-20'}]
         with patch('desktop_delivery.config_paths',return_value=(self.folder,self.root/'source.xlsm')), \
-                patch('read_schedule.read_schedule',return_value={'jobs':[{'id':'j'}]}) as read_source, \
+                patch.object(self.store,'inputs',return_value=({'jobs':queue},self.cfg)), \
+                patch('assignment_delivery_source.snapshot',return_value={'expected':{'j':{'id':'j'}},'held_dates':{}}) as read_source, \
                 patch('desktop_delivery.reconcile_ids') as reconcile, \
                 patch('scent_card_retirement.run',return_value={'status':'dry_run'}) as run:
             self.assertEqual(desktop.retire_scent_cards(self.store,dry_run=True),{'status':'dry_run'})
-            read_source.assert_called_once_with(self.root/'source.xlsm',self.cfg)
+            # AGENTS r128: the date-scoped exact-Quentin rows of the queue's dates, never an unscoped workbook read
+            read_source.assert_called_once_with(self.root/'source.xlsm',self.cfg,queue)
             reconcile.assert_called_once();run.assert_called_once_with(self.store,self.cfg,{'j':{'id':'j'}},dry_run=True)
         self.cfg['automatic_upload_enabled']=False
         self.assertEqual(desktop.retire_scent_cards(self.store),{'status':'disabled'})

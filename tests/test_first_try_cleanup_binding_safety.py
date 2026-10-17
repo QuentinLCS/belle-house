@@ -152,6 +152,34 @@ class BindingTestBase(unittest.TestCase):
         return first_try_cleanup.binding(self.store, JOB, self.transfers, self.cfg, self.raw)
 
 
+class TestThroughCleanup(BindingTestBase):
+    """End to end: output_archive.current_cleanup_binding reaches first_try_cleanup.binding with the store's own
+    current queue row and configuration, and returns its technical proof as the cleanup binding."""
+    def setUp(self):
+        super().setUp()
+        self.raw = {**self.raw, 'id': JOB}  # the queue row the cleanup inventory finds by job id
+
+    def serve(self, raw):
+        self.store.inputs = lambda: ({'jobs': [raw]}, self.cfg)
+
+    def test_cleanup_gets_the_technical_completion_proof(self):
+        import output_archive
+        self.serve(self.raw)
+        result = output_archive.current_cleanup_binding(self.store, JOB, self.transfers)
+        self.assertTrue(result['technical_availability_complete'])
+        self.assertFalse(result['quality_pass_claimed'])
+        self.assertEqual(result, self.call_binding() | {'proved_at_ns': result['proved_at_ns']})
+
+    def test_a_row_changed_since_the_initial_inventory_is_refused(self):
+        import output_archive
+        self.serve({**self.raw, 'brief_revision': 'changed'})
+        with self.assertRaisesRegex(ValueError, 'Current source row changed after its initial cleanup inventory'):
+            output_archive.current_cleanup_binding(self.store, JOB, self.transfers, self.cfg, self.raw)
+        self.serve(self.raw)
+        with self.assertRaisesRegex(ValueError, 'Cleanup configuration changed'):
+            output_archive.current_cleanup_binding(self.store, JOB, self.transfers, {**self.cfg, 'x': 1}, self.raw)
+
+
 class TestUnresolvedDeliveryHolds(BindingTestBase):
     def test_reserved_transfer_blocks_binding(self):
         with contextlib.closing(sqlite3.connect(str(self.db_path))) as c, c:

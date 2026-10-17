@@ -210,12 +210,18 @@ def write_guide(path):
     return {'sha256': hashlib.sha256(data).hexdigest()}
 
 
-def _check_inputs(root, creative, guide, selection, inventory):
+def _check_inputs(root, creative, guide, selection, inventory, *, fresh=False):
+    """Exact pins always. fresh (new preparation and unattempted dispatch, never chain replay): the whole r83
+    inventory check against the active workflow run, as source_carousel does."""
     pin(root, creative, 'creative original')
     guide_path = pin(root, guide, 'guide')
     require(guide_path.read_bytes() == guide_bytes(), 'guide differs from the deterministic regeneration')
     m = json.loads(pin(root, selection, 'selection manifest').read_text())
-    inv = json.loads(pin(root, inventory, 'r83 inventory').read_text())
+    snapshot = pin(root, inventory, 'r83 inventory')
+    inv = json.loads(snapshot.read_text())
+    if fresh:
+        from drive_reference_review import validate_active_run_inventory
+        validate_active_run_inventory(inv, snapshot, root)
     selected = m.get('selected') if isinstance(m, dict) else None
     require(isinstance(m, dict) and m.get('revision') == 'inspiration-selection-r1' and isinstance(selected, dict)
             and selected.get('original_sha256') == creative['sha256'],
@@ -250,7 +256,7 @@ def prepare(root, job_id, *, creative, guide, selection_manifest, inventory, out
     """
     from production_scope import require_editorial
     ed = require_editorial(root, job_id, purpose='editorial scene preparation')
-    _check_inputs(root, creative, guide, selection_manifest, inventory)
+    _check_inputs(root, creative, guide, selection_manifest, inventory, fresh=True)
     body = _request_body(root, job_id, ed, creative, guide, selection_manifest, inventory)
     request_id = digest(body)
     folder = _out_dir(root, job_id, out_dir)
@@ -290,14 +296,14 @@ def preflight_dispatch(root, request_path):
         require(body.get(field) == b[field] == ed['live_row'].get(field), 'source ' + field + ' changed')
     require(body.get('instruction_receipt_sha256') == b['instruction_receipt']['sha256'], 'instruction receipt changed')
     pin(root, b['instruction_receipt'], 'instruction receipt')
-    pins = _rederive(root, body, ed)
+    pins = _rederive(root, body, ed, fresh=True)  # unattempted dispatch: r83 again
     import first_try_generation
     first_try_generation.require_new(body, root, request_id)
     return {'request_id': request_id, 'binding_sha256': ed['binding_sha256'], 'automatic_retry': False,
             'input_hashes': {k: v['sha256'] for k, v in pins.items()}}
 
 
-def _rederive(root, body, ed):
+def _rederive(root, body, ed, *, fresh=False):
     """Re-pin every input against its current bytes and re-derive the whole body from the live binding."""
     inputs = body.get('inputs')
     require(isinstance(inputs, list) and len(inputs) == 2 and all(isinstance(x, dict) for x in inputs)
@@ -310,7 +316,7 @@ def _rederive(root, body, ed):
     require(creative['sha256'] == body.get('creative_sha256') and guide['sha256'] == body.get('guide_sha256')
             and selection['sha256'] == body.get('selection_manifest_sha256')
             and inventory['sha256'] == body.get('inventory_sha256'), 'request input pins disagree')
-    _check_inputs(root, creative, guide, selection, inventory)
+    _check_inputs(root, creative, guide, selection, inventory, fresh=fresh)
     require(body == _request_body(root, body['job'], ed, creative, guide, selection, inventory),
             'request no longer re-derives from the current binding and inputs')
     return {'creative': creative, 'guide': guide, 'selection_manifest': dict(selection), 'inventory': dict(inventory)}

@@ -25,7 +25,7 @@ import drive_delivery as dd
 import first_try_delivery as first
 import production_scope as scope
 import source_carousel as sc
-from drive_reference_review import validate_inventory as REAL_VALIDATE_INVENTORY
+from drive_reference_review import validate_active_run_inventory as REAL_VALIDATE_INVENTORY
 
 JOB, ORD, SEC = '2026-10-27-evening', '2026-10-27-morning', '2026-10-26-morning'
 FID, TAB, SRC = 'workbook-file-id', 'Posting Schedule Sep+Oct 26', '5' * 64
@@ -150,12 +150,17 @@ def section_binding():
 
 class Env(unittest.TestCase):
     BUILT = BUILT
+    ASSETS = ('docs/first-try-delivery-authorization.json', sc.BELLE_HOUSE['black'], sc.BELLE_HOUSE['white'], sc.SERIF)
+
     def setUp(self):
+        missing = [name for name in self.ASSETS if not any((base / name).is_file() for base in (REPO, *REPO.parents))]
+        if missing:  # assets/ is gitignored, so a clean checkout (CI) has no brand logos or fonts
+            self.skipTest('needs the gitignored ' + ', '.join(missing))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = root = Path(tmp.name).resolve()
         # carousel logic is tested on a minimal inventory; R83Tests runs the real r83 inventory validation
-        self.r83 = patch('drive_reference_review.validate_inventory', return_value=None)
+        self.r83 = patch('drive_reference_review.validate_active_run_inventory', return_value=None)
         self.r83_calls = self.r83.start()
         self.addCleanup(self.r83.stop)
         self.store = Store(root)
@@ -163,7 +168,7 @@ class Env(unittest.TestCase):
             dd.init(c)
             desktop.init(c)
         rel = lambda p: str(p.relative_to(root))
-        for name in ('docs/first-try-delivery-authorization.json', sc.BELLE_HOUSE['black'], sc.BELLE_HOUSE['white'], sc.SERIF):
+        for name in self.ASSETS:
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(find_asset(name), root / name)
         brands = []
@@ -627,7 +632,7 @@ class DispatchTests(Env):
                 with self.assertRaisesRegex(ValueError, 'reference_presentation_mismatch: gamma has no selected original showing the bottle'):
                     self.prepare('ghost')
         views = [{**v, 'object': 'packaging'} for v in data['bottle_references']['views']]
-        views[0]['object'] = 'bottle_and_packaging'  # one bottle-bearing original is enough
+        views[0]['object'] = 'Bottle_and_Packaging'  # one bottle-bearing original is enough, whatever its case
         review.write_text(json.dumps({**data, 'bottle_references': {'views': views}}))
         b = copy.deepcopy(self.binding)
         b['items'][2]['identity']['review']['sha256'] = sc.sha_file(review)
@@ -758,8 +763,19 @@ class R83Tests(Env):
 
     def test_unattempted_dispatch_rechecks_the_whole_inventory(self):
         # the shared fixture's requests pin a reviews-only inventory: dispatch now refuses it
+        self.r83_inventory('active-run-only')  # writes the active workflow run
         with self.assertRaisesRegex(ValueError, 'Complete recursive Drive inventory required'):
             sc.preflight_dispatch(self.root, self.requests['witch']['path'])
+
+    def test_a_fresh_request_dispatches_until_its_run_ends(self):
+        request = self.prepare('vampire', inventory=self.r83_inventory('fresh'), out_dir=self.root / 'outputs/carousel-fresh')
+        self.register({'vampire': 'authorized'}, request_ids={'vampire': request['request_id']})
+        self.assertEqual(sc.preflight_dispatch(self.root, request['path'])['request_id'], request['request_id'])
+        # a later workflow run (or a listing over 24 hours old) needs a new preparation: dispatch refuses
+        (self.root / 'data/state/active-reference-run.json').write_text(json.dumps(
+            {'status': 'active', 'run_id': 'run-2', 'started_at': '2026-10-17T00:00:00+00:00'}))
+        with self.assertRaisesRegex(ValueError, 'current workflow run ID'):
+            sc.preflight_dispatch(self.root, request['path'])
 
 
 class RenderTests(Env):

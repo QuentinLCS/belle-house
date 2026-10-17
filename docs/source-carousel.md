@@ -119,6 +119,8 @@ Identity is checked per member, at prepare, dispatch, chain verification and eve
    - The request records `automatic_retry: false`.
 2. Root registers one `authorized` attempt for `(job, carousel-scene-NN)`.
 3. `preflight_dispatch` re-derives the whole request from the live binding, identities and inputs, then calls `first_try_generation.require_new`. It writes nothing.
+   - Like `prepare`, it also runs the full r83 inventory check (`drive_reference_review.validate_inventory`): complete listing, under 24 hours old, the active workflow run, every file reviewed in that run. Chain verification and delivery replay do not.
+   - A request prepared in an earlier run, or from a listing over 24 hours old, therefore cannot be dispatched. Prepare it again from the new run's inventory into a new `out_dir`; the member folder of the old request refuses other inputs. Root then registers the attempt for the new request ID, since an `authorized` attempt names the old one.
 4. One first-try call. Errors are reconciled; nothing is retried.
 5. `bind`, then `render` to a fresh path, then `member_record` for root enrollment.
    - `verify_chain` re-derives everything.

@@ -27,6 +27,7 @@ One narrow route for a root-bound source row whose brief asks for a symbolic gra
 1. `prepare` is idempotent. It writes only the request file: creative original first, deterministic guide last.
 2. Root registers one `authorized` attempt row.
 3. `preflight_dispatch` re-checks the live binding and every input hash before `first_try_generation.require_new`, and writes nothing.
+   `prepare` and `preflight_dispatch` also run the full r83 inventory check against the active workflow run (`drive_reference_review.validate_active_run_inventory`), as the source carousel does; chain verification does not. A request from an earlier run is prepared again from the new run's inventory into a new `out_dir` (the old member folder refuses changed inputs); root then registers the attempt for the new request ID, since an `authorized` attempt names the old one.
 4. One first-try call. Errors are reconciled; nothing is retried.
 5. `bind`, then `render` to a fresh path, then `member_record` for root enrollment. `verify_chain` re-derives the whole request body from the live binding and re-pins the creative original, guide, selection manifest and inventory against their current bytes. The render receipt keeps the exact request and input pins, and `verify_member` requires them to equal the re-verified chain.
 

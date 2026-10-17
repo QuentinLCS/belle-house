@@ -70,18 +70,27 @@ def png(path, size, color, ink=None, root=None):
 
 
 class Env(unittest.TestCase):
+    ASSETS = ('docs/first-try-delivery-authorization.json', 'assets/brand/belle-house-logo-black-transparent.png',
+              'assets/brand/belle-house-logo-white-transparent.png', se.SERIF)
+
     def setUp(self):
+        missing = [name for name in self.ASSETS if not (REPO / name).is_file()]
+        if missing:  # assets/ is gitignored, so a clean checkout (CI) has no brand logos or fonts
+            self.skipTest('needs the gitignored ' + ', '.join(missing))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = root = Path(tmp.name).resolve()
+        # editorial logic is tested on a minimal inventory; R83Tests runs the real r83 inventory validation
+        self.r83 = patch('drive_reference_review.validate_active_run_inventory', return_value=None)
+        self.r83_calls = self.r83.start()
+        self.addCleanup(self.r83.stop)
         self.store = Store(root)
         with self.store.connect() as c:
             dd.init(c)
             desktop.init(c)
         rel = lambda p: str(p.relative_to(root))
         # Authority, logos and fonts are exact copies of the repository bytes.
-        for name in ('docs/first-try-delivery-authorization.json', 'assets/brand/belle-house-logo-black-transparent.png',
-                     'assets/brand/belle-house-logo-white-transparent.png', se.SERIF):
+        for name in self.ASSETS:
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO / name, root / name)
         logos = root / 'assets/brand-logos/bvlgari'
@@ -303,7 +312,7 @@ class ScopeTests(Env):
                 jobs = copy.deepcopy(self.jobs)
                 jobs[0]['source_assignment']['raw_assignment'] = raw
                 bucket, entry = scope.classify(scope.effective_production({'jobs': jobs}, self.cfg), JOB)
-                self.assertEqual(bucket, 'excluded' if raw.strip() == 'Simon' else 'held')
+                self.assertEqual(bucket, 'excluded')  # AGENTS r128: blank, other assignees and Simon are all excluded
         jobs = copy.deepcopy(self.jobs)
         s = scope.effective_production({'jobs': jobs, 'skipped_production_modes': [{'source_row': 104, 'reason': 'real_original_footage'}]}, self.cfg)
         self.assertEqual(scope.classify(s, JOB)[0], 'excluded')
@@ -409,6 +418,22 @@ class BuyingGuideCorrectionTests(Env):
         self.assertEqual(scope.classify(self.effective(), JOB)[0], 'ordinary')
         with self.assertRaisesRegex(ValueError, 'Nonproduction source'):
             first.current_job(self.store, JOB)
+
+
+class R83Tests(Env):
+    """Fresh preparation and unattempted dispatch run the whole r83 inventory check, as the carousel route does."""
+    def test_a_reviews_only_inventory_never_prepares_or_dispatches(self):
+        self.r83.stop()  # the real validator from here on
+        (self.root / 'data/state/active-reference-run.json').write_text(json.dumps(
+            {'status': 'active', 'run_id': 'run-1', 'started_at': '2026-10-17T00:00:00+00:00'}))
+        with self.assertRaisesRegex(ValueError, 'Complete recursive Drive inventory required'):
+            se.prepare(self.root, JOB, creative=self.creative, guide=self.guide, selection_manifest=self.selection,
+                       inventory=self.inventory, out_dir=self.root / 'outputs/editorial-r83')
+        with self.assertRaisesRegex(ValueError, 'Complete recursive Drive inventory required'):
+            se.preflight_dispatch(self.root, self.request['path'])
+        (self.root / 'data/state/active-reference-run.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'No active workflow run'):
+            se.preflight_dispatch(self.root, self.request['path'])
 
 
 class DispatchTests(Env):

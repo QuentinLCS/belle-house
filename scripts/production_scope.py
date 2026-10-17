@@ -11,6 +11,13 @@ import copy
 import json
 import re
 from pathlib import Path
+from zipfile import BadZipFile
+
+try:
+    from openpyxl.utils.exceptions import InvalidFileException
+except ImportError:  # openpyxl is only needed to read a workbook
+    InvalidFileException = BadZipFile
+_WORKBOOK_ERRORS = (BadZipFile, InvalidFileException)  # unreadable or half-synced .xlsx/.xlsm
 
 REVISION = 'one-perfume-per-slot-r1'
 EXCEPTION_KIND = 'one_cohesive_master'
@@ -459,7 +466,7 @@ def require_new_production(root, job_id, *, purpose):
         # exist under the exact-Quentin parser policy; a missing column, workbook or row holds.
         try:
             live = _live_row(cfg, _queue_job(root, job_id))
-        except (ValueError, KeyError, TypeError, OSError) as error:
+        except (ValueError, KeyError, TypeError, OSError, *_WORKBOOK_ERRORS) as error:  # a half-synced workbook holds too
             raise ValueError(f'AGENTS r128: {job_id} has no current live Quentin assignment evidence ({error}); '
                              f'held, no new {purpose}. Not a retry authorization.') from error
         if live['raw_assignment'].strip() != 'Quentin':

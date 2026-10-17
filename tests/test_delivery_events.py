@@ -92,9 +92,15 @@ class EventTests(unittest.TestCase):
     def test_publisher_exception_stops_the_remaining_due_dates(self):
         self.enroll(['2026-10-16','2026-10-17']);self.result=OSError('Drive write failed')
         r=self.finish(at(2026,10,13,0,5))
-        self.assertEqual((len(self.published),r['published'],r['status']),(1,[],'held'))
+        self.assertEqual((len(self.published),r['published'],r['status']),(1,[],'blocked'))  # like blocked, as week mode
         self.assertIn('held_publish_exception',[x['status'] for x in r['held']])
         self.assertIn('held_after_blocked_publish',[x['status'] for x in r['held']])
+    def test_an_armed_day_event_records_the_publisher_exception(self):
+        self.enroll(['2026-10-22'],'-only');self.arm();self.result=OSError('Drive write failed')
+        r=self.finish(at(2026,10,15,10))  # 2026-10-22 is now within today+7: published by this run, and it raises
+        self.assertEqual(r['status'],'blocked')
+        self.assertEqual((self.event()['status'],self.event()['publish_status']),('superseded_by_workflow','exception'))
+
     def test_database_error_from_the_publisher_stops_publishing_and_still_arms(self):
         self.result=sqlite3.OperationalError('database is locked')
         r=self.finish(at(2026,10,13,0,5))

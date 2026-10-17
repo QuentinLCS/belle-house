@@ -211,6 +211,18 @@ class HDSubmission(unittest.TestCase):
    mocked.assert_not_called()
   with connect(self.db) as c:r=c.execute('SELECT status,actual_usd FROM requests').fetchone()
   self.assertEqual((r['status'],r['actual_usd']),('not_submitted',0))
+ def test_unreadable_workbook_after_reservation_releases_it_and_sends_nothing(self):
+  # a half-synced .xlsm at the final check: no live evidence, the reservation is released, nothing is sent
+  from unittest.mock import patch
+  from zipfile import BadZipFile
+  def live(cfg,raw):
+   reserved=self.db.exists() and connect(self.db).execute('SELECT 1 FROM requests').fetchone()
+   if reserved:raise BadZipFile('File is not a zip file')
+   return {**raw,'raw_assignment':'Quentin'}
+  with patch('production_scope._live_row',side_effect=live),patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'nothing was sent'):_seedance.submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  with connect(self.db) as c:self.assertEqual(c.execute('SELECT status FROM requests').fetchone()['status'],'not_submitted')
  def test_live_reassignment_after_reservation_releases_it_and_sends_nothing(self):
   # AGENTS r128: the exact-Quentin live row is re-read just before the sole POST
   from unittest.mock import patch

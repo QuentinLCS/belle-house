@@ -232,7 +232,8 @@ def live_enrollment(root, s):
 def transfer_manifest_lineage(store, s, marker_manifest, week, full_rows):
     """The manifest a successor transfer was published through, bounded to the live enrollment. Either the enrolled
     full manifest itself, or an r132 weekly subset of it (workflow-finished), or a release-week execution manifest
-    of such a subset. Lineage is re-derived from the pinned bytes with weekly_delivery_events.verify_subset: exact
+    of such a subset, or (r125 calendar_horizon, the rollback route) a day subset or a day wake's execution manifest.
+    Lineage is re-derived from the pinned bytes with weekly_delivery_events.verify_subset: exact
     live enrollment SHA, current full-manifest pin, the successor's week, identical header, and every member
     exactly a current enrolled row. Returns the transfer manifest rows; never accepts an attestation."""
     import first_try_delivery as ftd
@@ -264,10 +265,27 @@ def transfer_manifest_lineage(store, s, marker_manifest, week, full_rows):
                 or not (start.toordinal() - 7 <= day.toordinal() <= start.toordinal() + 6)
                 or not body.get('exports') or any(r not in subset['exports'] for r in body['exports'])):
             raise ValueError('Successor execution manifest differs from its pinned weekly subset')
+    elif set(lineage) in ({'enrollment_sha256', 'manifest', 'posting_date'},
+                          {'enrollment_sha256', 'manifest', 'posting_date', 'subset'}):
+        # r125 calendar_horizon (the r132 rollback route): a workflow-finished day subset, or a day wake's execution
+        # manifest of one, for a posting date inside the successor's week; verified like the weekly lineage.
+        day = date.fromisoformat(lineage['posting_date'])
+        start = date.fromisoformat(week)
+        if not start.toordinal() <= day.toordinal() <= start.toordinal() + 6:
+            raise ValueError('Successor day manifest is outside the successor week')
+        event = {'enrollment_sha256': ident['sha256'], 'manifest': ident['manifest'], 'posting_date': lineage['posting_date'],
+                 'subset': lineage.get('subset', marker_manifest)}
+        if 'subset' in lineage:
+            subset = json.loads(ftd.pin(store.root, lineage['subset']).read_text())
+            if ({k: v for k, v in lineage.items() if k != 'subset'} != subset.get('derived_from')
+                    or {k: v for k, v in body.items() if k not in ('exports', 'derived_from')}
+                    != {k: v for k, v in subset.items() if k not in ('exports', 'derived_from')}
+                    or not body.get('exports') or any(r not in subset['exports'] for r in body['exports'])):
+                raise ValueError('Successor day execution manifest differs from its pinned day subset')
     else:
         raise ValueError('Successor transfer manifest is not derived from the live enrollment')
     try:
-        weekly.verify_subset(store, event)
+        (delivery_events if 'posting_date' in event else weekly).verify_subset(store, event)
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError('Successor transfer manifest lineage invalid: '+str(exc)) from exc
     rows = body['exports']
