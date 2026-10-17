@@ -1,6 +1,6 @@
 {
   "automatic_input_copies_r1": {
-    "rule": "MANDATORY for every new ordinary variant_group bag/jewellery contract (AGENTS r130): author the grouped role UNMARKED. Never add input_sheets by hand and never run stage, stage-copies, stage-normalized or stage-auto as a manual fallback.",
+    "rule": "MANDATORY for every new ordinary variant_group bag/jewellery contract (AGENTS r131): author the grouped role UNMARKED. Never add input_sheets by hand and never run stage, stage-copies, stage-normalized or stage-auto as a manual fallback.",
     "new_grouped_contract": {
       "input_sheets": "OMIT this key entirely"
     },

@@ -25,6 +25,7 @@ import drive_delivery as dd
 import first_try_delivery as first
 import production_scope as scope
 import source_carousel as sc
+from drive_reference_review import validate_inventory as REAL_VALIDATE_INVENTORY
 
 JOB, ORD, SEC = '2026-10-27-evening', '2026-10-27-morning', '2026-10-26-morning'
 FID, TAB, SRC = 'workbook-file-id', 'Posting Schedule Sep+Oct 26', '5' * 64
@@ -153,6 +154,10 @@ class Env(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = root = Path(tmp.name).resolve()
+        # carousel logic is tested on a minimal inventory; R83Tests runs the real r83 inventory validation
+        self.r83 = patch('drive_reference_review.validate_inventory', return_value=None)
+        self.r83_calls = self.r83.start()
+        self.addCleanup(self.r83.stop)
         self.store = Store(root)
         with self.store.connect() as c:
             dd.init(c)
@@ -702,6 +707,59 @@ class DispatchTests(Env):
             p.write_bytes(sc.canonical({'request_id': sc.digest(body), 'body': body}))
             with self.subTest(bad), self.assertRaisesRegex(ValueError, 'only a carousel-scene role'):
                 sc.read_request(p)
+
+
+class R83Tests(Env):
+    """Fresh preparation and unattempted dispatch need the whole r83 inventory: complete, fresh, this run's, reviewed."""
+    def setUp(self):
+        super().setUp()
+        self.r83_calls.side_effect = REAL_VALIDATE_INVENTORY
+
+    def r83_inventory(self, name, run='run-1', active='run-1', shift=0, **change):
+        from datetime import datetime, timedelta, timezone
+        from drive_reference_review import FOLDER_ID
+        now = datetime.now(timezone.utc) - timedelta(hours=shift)
+        at = lambda minutes: (now - timedelta(minutes=minutes)).isoformat()
+        ref = self.root / 'outputs/r83' / name
+        ref.mkdir(parents=True)
+        size = (self.root / self.creative['path']).stat().st_size
+        meta = {'id': 'drive-1', 'title': 'original.png', 'mime_type': 'image/png', 'modified_time': '2026-10-01T00:00:00Z', 'size': size}
+        (ref / 'raw-root.json').write_text(json.dumps({'id': FOLDER_ID, 'files': [meta]}))
+        (ref / 'download-1.json').write_text(json.dumps({'id': 'drive-1', 'modified_time': meta['modified_time'], 'file_size_bytes': size}))
+        body = {'complete': True, 'folder_id': FOLDER_ID, 'run_id': run, 'drive_connected_at': at(90), 'checked_at': at(70),
+                'folder_listings': [{'folder_id': FOLDER_ID, 'method': 'fetch', 'path': 'raw-root.json',
+                                     'sha256': sc.sha_file(ref / 'raw-root.json'), 'fetched_at': at(80)}],
+                'files': [meta],
+                'visual_reviews': [{'file_id': 'drive-1', 'run_id': run, 'status': 'visually_reviewed', 'fetched_at': at(60),
+                                    'reviewed_at': at(50), 'path': '../../creative/original.png', 'sha256': self.creative['sha256'],
+                                    'modified_time': meta['modified_time'],
+                                    'observation': 'Low warm key light from the left over a dark satin backdrop.',
+                                    'download_receipt': {'path': 'download-1.json', 'sha256': sc.sha_file(ref / 'download-1.json')}}]}
+        for key, value in change.items():
+            if key == 'review_status':
+                body['visual_reviews'][0]['status'] = value
+            else:
+                body[key] = value
+        (ref / 'inventory.json').write_text(json.dumps(body))
+        state = self.root / 'data/state'
+        state.mkdir(parents=True, exist_ok=True)
+        (state / 'active-reference-run.json').write_text(json.dumps({'status': 'active', 'run_id': active, 'started_at': at(120)}))
+        return {'path': f'outputs/r83/{name}/inventory.json', 'sha256': sc.sha_file(ref / 'inventory.json')}
+
+    def test_fresh_preparation_needs_a_complete_current_run_reviewed_inventory(self):
+        good = self.r83_inventory('good')
+        self.prepare('vampire', inventory=good, out_dir=self.root / 'outputs/carousel-good')
+        for name, why, kwargs in (('incomplete', 'Complete recursive Drive inventory required', {'complete': False}),
+                                  ('stale', 'Refresh Drive reference listing', {'shift': 30}),
+                                  ('wrong-run', 'current workflow run ID', {'active': 'run-2'}),
+                                  ('unreviewed', 'new visual review in this run', {'review_status': 'not_reviewed'})):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, why):
+                self.prepare('vampire', inventory=self.r83_inventory(name, **kwargs), out_dir=self.root / f'outputs/carousel-{name}')
+
+    def test_unattempted_dispatch_rechecks_the_whole_inventory(self):
+        # the shared fixture's requests pin a reviews-only inventory: dispatch now refuses it
+        with self.assertRaisesRegex(ValueError, 'Complete recursive Drive inventory required'):
+            sc.preflight_dispatch(self.root, self.requests['witch']['path'])
 
 
 class RenderTests(Env):

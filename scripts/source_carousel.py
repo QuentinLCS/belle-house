@@ -720,11 +720,20 @@ def _authentic_inputs(root, items, identities, member_dir):
     return entries, writes
 
 
-def _check_inputs(root, creative, guide, kind, selection, inventory):
+def _check_inputs(root, creative, guide, kind, selection, inventory, *, fresh=False):
+    """Exact pins always. fresh (new preparation and unattempted dispatch, never replay of an existing chain): the
+    inventory must also pass r83 as a whole - complete recursive listing, 24-hour freshness, the active workflow run
+    and a visual review of every file in that run."""
     pin(root, creative, 'creative original')
     require(pin(root, guide, 'guide').read_bytes() == guide_bytes(kind), 'guide differs from the deterministic regeneration')
     m = json.loads(pin(root, selection, 'selection manifest').read_text())
-    inv = json.loads(pin(root, inventory, 'r83 inventory').read_text())
+    snapshot = pin(root, inventory, 'r83 inventory')
+    inv = json.loads(snapshot.read_text())
+    if fresh:
+        from drive_reference_review import validate_inventory
+        from reference_run import ACTIVE
+        active = json.loads((Path(root) / ACTIVE).read_text()) if (Path(root) / ACTIVE).is_file() else {}
+        validate_inventory(inv, snapshot, preparing=True, run_id=active.get('run_id'), root=root)
     selected = m.get('selected') if isinstance(m, dict) else None
     require(isinstance(m, dict) and m.get('revision') == 'inspiration-selection-r1' and isinstance(selected, dict)
             and selected.get('original_sha256') == creative['sha256'],
@@ -769,7 +778,7 @@ def prepare(root, job_id, member_id, *, creative, guide, selection_manifest, inv
     member = member_of(cd['binding'], member_id)
     items = member_items(cd['binding'], member)
     identities = {x['id']: verify_identity(root, x) for x in items}
-    _check_inputs(root, creative, guide, member['kind'], selection_manifest, inventory)
+    _check_inputs(root, creative, guide, member['kind'], selection_manifest, inventory, fresh=True)
     folder = (Path(out_dir) if out_dir else Path(root) / 'outputs/source-carousel' / job_id) / member_id
     member_dir = _rel_dir(root, folder)
     authentic, writes = _authentic_inputs(root, items, identities, member_dir)
@@ -809,7 +818,7 @@ def read_request(path):
     return d['request_id'], body
 
 
-def _rederive(root, body, cd):
+def _rederive(root, body, cd, *, fresh=False):
     """Re-verify identities, re-pin every input and re-derive the whole body from the live binding."""
     member = member_of(cd['binding'], body.get('member_id'))
     require(body.get('role') == scene_role(member['index']), 'scene role differs from the member index')
@@ -823,7 +832,7 @@ def _rederive(root, body, cd):
     guide = {k: inputs[-1].get(k) for k in ('path', 'sha256')}
     selection, inventory = body.get('selection_manifest'), body.get('inventory')
     require(_pin_shape(selection) and _pin_shape(inventory), 'selection manifest and inventory need exact pins')
-    _check_inputs(root, creative, guide, member['kind'], selection, inventory)
+    _check_inputs(root, creative, guide, member['kind'], selection, inventory, fresh=fresh)
     member_dir = body.get('member_dir')
     require(isinstance(member_dir, str) and member_dir.startswith('outputs/') and '..' not in member_dir.split('/'),
             'member directory pin differs')
@@ -853,7 +862,7 @@ def preflight_dispatch(root, request_path):
     """Read-only, immediately before root's registered dispatch; nothing is written."""
     request_id, body = read_request(request_path)
     cd = _live(root, body, 'carousel dispatch')
-    pins = _rederive(root, body, cd)
+    pins = _rederive(root, body, cd, fresh=True)  # unattempted dispatch: r83 again
     import first_try_generation
     first_try_generation.require_new(body, root, request_id)
     return {'request_id': request_id, 'role': body['role'], 'member_id': body['member_id'],
