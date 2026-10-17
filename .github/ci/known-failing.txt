@@ -51,7 +51,6 @@ test_source_carousel_review_preimage.ReplayTests  # needs the gitignored assets/
 test_source_editorial  # needs the gitignored assets/brand logos
 test_story_byte_reuse
 test_studio_set_ingredients
-test_studio_set_variety  # pre-existing failure (source binding in its fixture)
 test_surround_dense_advisory
 test_target_framing
 test_weekly_drive_retention

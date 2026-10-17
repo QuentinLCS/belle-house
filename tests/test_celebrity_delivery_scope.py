@@ -70,7 +70,7 @@ class Scoped(unittest.TestCase):
         self.gate_ok=True;self.eligibility=lambda store,j,a,cfg,advisory=False:{'mode':'advisory','assignment':{'source_row':95,'raw_assignment':'Quentin','brief_revision':'b1'}}
         self.due='due';self.writes=[]
         for target,name,fn in ((celebrity_advisory,'evaluate',lambda *a:{'ok':self.gate_ok,'issues':[] if self.gate_ok else ['portrait fit stale']}),
-                               (celebrity_library,'library_eligibility',lambda *a,**k:self.eligibility(*a,**k)),
+                               (celebrity_library,'_advisory',lambda store,j,a,cfg,authority:self.eligibility(store,j,a,cfg,advisory=True)),
                                (dd,'get_job',lambda store,jid:copy.deepcopy(self.job)),
                                (__import__('delivery_schedule'),'eligibility',lambda *a,**k:{'status':self.due})):
             p=patch.object(target,name,side_effect=fn);p.start();self.addCleanup(p.stop)
@@ -142,6 +142,12 @@ class Holds(Scoped):
         self.gate_ok=True
         def critical(*a,**k):raise ValueError('Explicit empty critical_findings required')
         self.eligibility=critical;self.assertHeld('critical_findings')
+
+    def test_a_passed_card_still_needs_its_full_card_evidence(self):
+        # the strict QA-passed shortcut of the ordinary library path never satisfies this scope
+        with patch.object(celebrity_library,'qa_passed',return_value=True):
+            def no_full_card(*a,**k):raise ValueError('Fresh full-card native/mobile QA required, not logo-only review')
+            self.eligibility=no_full_card;self.assertHeld('full-card')
 
     def test_missing_or_extra_or_wrong_hash_files_hold(self):
         files=[{'asset_id':c['asset_id'],'sha256':c['file']['sha256']} for c in self.cards]

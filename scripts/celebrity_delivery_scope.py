@@ -62,7 +62,9 @@ def authorize(store,job,request,cfg,at=None):
         require(not a.get('comments') and (a.get('review') or {}).get('choice') not in {'reject','clear'},'Celebrity feedback remains blocking')
         gate=celebrity_advisory.evaluate(store,job,a,job.get('review_context'),cfg)  # live, never a stored gate
         require(gate.get('ok') is True,'Current celebrity source proof failed: '+'; '.join(gate.get('issues') or ['unknown']))
-        mode=celebrity_library.library_eligibility(store,job,a,cfg,advisory=True)  # raises with the hold reason
+        # r130 for this scope: full-card native/mobile QA and a pinned independent critical review for every card,
+        # passed ones too (library_eligibility's strict QA-passed shortcut is only for the ordinary library path).
+        mode=celebrity_library._advisory(store,job,a,cfg,library)  # raises with the hold reason
         require(mode is not None,'Celebrity card is not eligible')
         if mode.get('assignment'):assignment=mode['assignment']
         members.append({'asset_id':a['asset_id'],'profile':a['export_profile'],'slot':dd.asset_slot(a),'sha256':a['file']['sha256']})
