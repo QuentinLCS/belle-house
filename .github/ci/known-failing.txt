@@ -15,6 +15,7 @@ test_composition_review_fixes
 test_current_schedule_adoption
 test_desktop_delivery
 test_desktop_product_replacement
+test_desktop_retained_final_replacements  # CI runner only: identity path containment vs the runner temp folder
 test_desktop_seasonal_graphic
 test_element_batch
 test_five_photo_sets
