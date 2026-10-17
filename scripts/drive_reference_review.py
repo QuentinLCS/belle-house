@@ -14,18 +14,11 @@ def _date(value):
     return d
 
 
-def validate(d, contract_path, *, preparing=False, now=None, run_id=None, root=None, replay_path=None):
-    review = d.get('drive_reference_review')
-    if not review:
-        if preparing:
-            raise ValueError('Before new generation, inspect the Belle House Drive reference folder and bind drive_reference_review')
-        return []  # Historical contracts and request verification are unchanged.
-    if review.get('folder_id') != FOLDER_ID:
-        raise ValueError('Wrong Drive inspiration folder')
-    snapshot = (Path(contract_path).parent / review['inventory_path']).resolve()
-    if hashlib.sha256(snapshot.read_bytes()).hexdigest() != review.get('inventory_sha256'):
-        raise ValueError('Drive reference inventory changed')
-    inventory = json.loads(snapshot.read_text())
+def validate_inventory(inventory, snapshot, *, preparing=False, now=None, run_id=None, root=None, review_run=None):
+    """r83 inventory checks shared by every route: complete recursive listing from raw connector results, 24-hour
+    freshness and active-run membership when preparing, and a fresh visual review of every file in this run.
+    review_run: the contract review's run_id (image contracts); None binds the inventory's own run.
+    Returns (files by id, visual reviews, checked_at)."""
     if inventory.get('complete') is not True or inventory.get('folder_id') != FOLDER_ID:
         raise ValueError('Complete recursive Drive inventory required')
     checked = _date(inventory['checked_at'])
@@ -39,9 +32,10 @@ def validate(d, contract_path, *, preparing=False, now=None, run_id=None, root=N
         started = _date(active['started_at'])
         if not started <= _date(inventory['drive_connected_at']) <= checked <= (now or datetime.now(timezone.utc)):
             raise ValueError('This workflow must freshly connect and list Drive after its actual run start')
-    if not review.get('run_id') or review.get('run_id') != inventory.get('run_id'):
+    expected = inventory.get('run_id') if review_run is None else review_run
+    if not expected or expected != inventory.get('run_id'):
         raise ValueError('Reference review and current inventory must bind the same workflow run')
-    if preparing and (not run_id or run_id != review['run_id']):
+    if preparing and (not run_id or run_id != expected):
         raise ValueError('Pass the current workflow run ID; an earlier run review cannot satisfy this run')
     if not inventory.get('drive_connected_at') or _date(inventory['drive_connected_at']) > checked:
         raise ValueError('Fresh Drive connection and complete listing are required for this run')
@@ -104,7 +98,7 @@ def validate(d, contract_path, *, preparing=False, now=None, run_id=None, root=N
         raise ValueError('This run must inspect every file, including all descendant folders')
     for item in all_reviews:
         source = media[item['file_id']]
-        if item.get('run_id') != review['run_id'] or item.get('status') != 'visually_reviewed':
+        if item.get('run_id') != expected or item.get('status') != 'visually_reviewed':
             raise ValueError('Every reference needs a new visual review in this run; missing/blocked items remain pending')
         if not checked <= _date(item['fetched_at']) <= _date(item['reviewed_at']) <= (now or datetime.now(timezone.utc)):
             raise ValueError('Old fetch/review timestamps cannot satisfy a fresh workflow run')
@@ -124,6 +118,23 @@ def validate(d, contract_path, *, preparing=False, now=None, run_id=None, root=N
                 str(original.stat().st_size) != str(source.get('size')) or
                 item.get('modified_time') != source.get('modified_time')):
             raise ValueError('Freshly inspected bytes/revision do not match inventory')
+    return files, all_reviews, checked
+
+
+def validate(d, contract_path, *, preparing=False, now=None, run_id=None, root=None, replay_path=None):
+    review = d.get('drive_reference_review')
+    if not review:
+        if preparing:
+            raise ValueError('Before new generation, inspect the Belle House Drive reference folder and bind drive_reference_review')
+        return []  # Historical contracts and request verification are unchanged.
+    if review.get('folder_id') != FOLDER_ID:
+        raise ValueError('Wrong Drive inspiration folder')
+    snapshot = (Path(contract_path).parent / review['inventory_path']).resolve()
+    if hashlib.sha256(snapshot.read_bytes()).hexdigest() != review.get('inventory_sha256'):
+        raise ValueError('Drive reference inventory changed')
+    inventory = json.loads(snapshot.read_text())
+    files, all_reviews, checked = validate_inventory(inventory, snapshot, preparing=preparing, now=now, run_id=run_id,
+                                                     root=root, review_run=review.get('run_id') or '')
     selected = review.get('selected_file_ids') or []
     if not selected or len(set(selected)) != len(selected):
         raise ValueError('Select distinct suitable Drive inspiration images')

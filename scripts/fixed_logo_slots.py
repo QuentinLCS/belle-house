@@ -58,7 +58,7 @@ def candidate_rank(r):
 
 
 def select_photo_logo(background,mark,profile,*,anchor='auto',color='#000000',
-                      edge_padding_ratio=EDGE_INSET_RATIO,exclusion_boxes=(),preserve_exact_size=False):
+                      edge_padding_ratio=EDGE_INSET_RATIO,exclusion_boxes=(),preserve_exact_size=False,content_boxes=()):
     if anchor!='auto' and anchor not in ANCHORS:raise ValueError('Unsupported fixed logo anchor')
     w,h=background.size
     for box in exclusion_boxes:
@@ -82,12 +82,15 @@ def select_photo_logo(background,mark,profile,*,anchor='auto',color='#000000',
             'screen_passed':native['passed'] and mobile['passed'] and quiet and not intersections}
         candidates.append((layer,r))
     explicit=next((pair for pair in candidates if pair[1]['anchor']==anchor and pair[1]['screen_passed']),None)
-    chosen=explicit or min(candidates,key=lambda pair:candidate_rank(pair[1]))
+    # content_boxes (scripted card text/art, also in exclusion_boxes): when no slot is clear,
+    # never let the mark cross our own typography or ingredient art if another slot avoids it.
+    covers=lambda r:any(r['clear_space_bounds'][0]<c[2] and c[0]<r['clear_space_bounds'][2] and r['clear_space_bounds'][1]<c[3] and c[1]<r['clear_space_bounds'][3] for c in content_boxes)
+    chosen=explicit or min(candidates,key=lambda pair:(covers(pair[1]),*candidate_rank(pair[1])))
     return chosen[0],{'revision':'photo-logo-six-slots-r1',**chosen[1],
         'status':'screen_passed_pending_visual_qa' if chosen[1]['screen_passed'] else 'needs_rework',
         'requested_anchor':anchor,'explicit_anchor_fallback':anchor!='auto' and chosen[1]['anchor']!=anchor,
         'candidates':[r for _,r in candidates],'ranking_objective':RANKING,'stable_tie_order':list(ANCHORS),
-        'selected_rank':list(candidate_rank(chosen[1])),'measurement_quantization':'Region stddev, edge fraction and clearance rounded to6 decimals before ranking; measured contrast precision retained.','visual_review_required':True,
+        'selected_rank':list(candidate_rank(chosen[1])),**({'content_overlap_priority':{'rule':'Slots whose clear space crosses scripted card text or ingredient art rank after every slot that does not, before ranking_objective','selected_covers_content':covers(chosen[1])}} if content_boxes else {}),'measurement_quantization':'Region stddev, edge fraction and clearance rounded to6 decimals before ranking; measured contrast precision retained.','visual_review_required':True,
         'limitations':'Fixed-slot contrast/texture and supplied real exclusions only; inspect every actual native/mobile image. All-failed candidates remain advisory rework.'}
 
 

@@ -799,7 +799,7 @@ def _current_checks(store, manifest, group, *, expected=None):
     identity(store,group,job)
     from read_schedule import read_schedule
     _, workbook = desktop.config_paths(cfg)
-    inspected = read_schedule(workbook,cfg,posting_dates={job['date']},excluded_graphic_tasks={'Simon'},
+    inspected = read_schedule(workbook,cfg,posting_dates={job['date']},excluded_graphic_tasks={'Simon'},required_graphic_task='Quentin',
                               excluded_production_modes={'real_original_footage'})
     live = next((x for x in inspected['jobs'] if x['id'] == job['id']),{})
     exact_source=(inspected['source_file_id'] == cfg['source_file_id']
@@ -927,7 +927,7 @@ def current_phase_checks(store,manifest,group,job,assets,*,expected=None):
         if expected is None: expected = initial[group['job']]
     from read_schedule import read_schedule
     _, workbook = desktop.config_paths(cfg)
-    inspected = read_schedule(workbook,cfg,posting_dates={job['date']},excluded_graphic_tasks={'Simon'},
+    inspected = read_schedule(workbook,cfg,posting_dates={job['date']},excluded_graphic_tasks={'Simon'},required_graphic_task='Quentin',
                               excluded_production_modes={'real_original_footage'})
     live = next((x for x in inspected['jobs'] if x['id'] == job['id']),{})
     exact_source=(inspected['source_file_id'] == cfg['source_file_id']
@@ -966,7 +966,7 @@ def batch_phase_checks(store,manifest,group,job,assets,*,expected=None):
     require(manifest.get('revision') == manifest_revision(manifest,group), 'Category branch differs from sealed manifest revision')
     from read_schedule import read_schedule
     _, workbook = desktop.config_paths(cfg)
-    inspected = read_schedule(workbook,cfg,posting_dates={job['date']},excluded_graphic_tasks={'Simon'},
+    inspected = read_schedule(workbook,cfg,posting_dates={job['date']},excluded_graphic_tasks={'Simon'},required_graphic_task='Quentin',
                               excluded_production_modes={'real_original_footage'})
     live = next((x for x in inspected['jobs'] if x['id'] == job['id']),{})
     exact_source=(inspected['source_file_id'] == cfg['source_file_id']
@@ -1417,7 +1417,7 @@ def validate_continuation_source(store,manifest,cfg):
     _,workbook=desktop.config_paths(cfg)
     require(evidence.get('revision')=='retained-source-row-revalidation-r1' and evidence.get('mounted_source_path')==str(Path(workbook).resolve()) and evidence.get('source_file_id')==cfg['source_file_id'], 'Exact current workbook provenance missing')
     dates={g['raw_job']['date'] for g in manifest['jobs']}
-    observed=read_schedule(workbook,cfg,posting_dates=dates,excluded_graphic_tasks={'Simon'},
+    observed=read_schedule(workbook,cfg,posting_dates=dates,excluded_graphic_tasks={'Simon'},required_graphic_task='Quentin',
                            excluded_production_modes={'real_original_footage'})
     require(observed.get('source_sha256') and observed['source_file_id']==evidence['source_file_id'] and observed.get('full_workbook_import_validated') is False, 'Fresh current workbook/partial inspection binding differs')
     current={j['id']:j for j in observed['jobs']}

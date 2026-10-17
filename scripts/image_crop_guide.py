@@ -34,7 +34,7 @@ def build(width=1536,height=1152):
 def required_revision(product_type, jewelry_configuration=None):
     return JEWELRY_REVISION if product_type=='jewelry' and jewelry_configuration is not None else PRIMARY_REVISION
 
-def metadata(width=1536,height=1152,product_type='perfume',revision=None,jewelry_configuration=None,necklace_loop_width_fraction=None,target_footprint=None,layout_source=None,complete_group=None,boxed_group=False):
+def metadata(width=1536,height=1152,product_type='perfume',revision=None,jewelry_configuration=None,necklace_loop_width_fraction=None,target_footprint=None,layout_source=None,complete_group=None,boxed_group=False,restrained_decor=False):
     if product_type not in PRODUCTS:raise ValueError('Unsupported planning product type')
     revision=revision or required_revision(product_type,jewelry_configuration)
     if type(width) is not int or type(height) is not int or width<256 or height<256 or width*3!=height*4:
@@ -42,8 +42,9 @@ def metadata(width=1536,height=1152,product_type='perfume',revision=None,jewelry
     if revision not in SUPPORTED_REVISIONS:raise ValueError('Unsupported planning guide revision')
     if revision == OBJECT_REVISION:
         from primary_object_generation import guide_metadata
-        return guide_metadata(width,height,product_type,jewelry_configuration,boxed_group)
+        return guide_metadata(width,height,product_type,jewelry_configuration,boxed_group,restrained_decor)
     if boxed_group:raise ValueError('Boxed group centering requires the primary-object guide')
+    if restrained_decor:raise ValueError('Restrained decor requires the primary-object guide')
     if revision == COMPLETE_GROUP_REVISION:
         from complete_group_layout import metadata as group_metadata
         return group_metadata(width,height,product_type,target_footprint,layout_source,complete_group,ROOT)
@@ -187,12 +188,12 @@ def planning_image(data):
     d.rectangle(data['card_item_safe_box'],outline='#125044',width=3)
     x,y,_,_=data['card_item_safe_box'];d.text((x+8,y+8),'\n'.join(textwrap.wrap(PRODUCTS[data['product_type']],28))+'\n+ ESSENTIAL SUPPORT\nCard-fit reserve\nDo not render guides',fill='#125044',font=f)
     return im
-def render(output,width=1536,height=1152,product_type='perfume',jewelry_configuration=None,revision=None,necklace_loop_width_fraction=None,target_footprint=None,layout_source=None,complete_group=None,boxed_group=False):
-    data=metadata(width,height,product_type,revision=revision or required_revision(product_type,jewelry_configuration),jewelry_configuration=jewelry_configuration,necklace_loop_width_fraction=necklace_loop_width_fraction,target_footprint=target_footprint,layout_source=layout_source,complete_group=complete_group,boxed_group=boxed_group);output=Path(output);output.parent.mkdir(parents=True,exist_ok=True)
+def render(output,width=1536,height=1152,product_type='perfume',jewelry_configuration=None,revision=None,necklace_loop_width_fraction=None,target_footprint=None,layout_source=None,complete_group=None,boxed_group=False,restrained_decor=False):
+    data=metadata(width,height,product_type,revision=revision or required_revision(product_type,jewelry_configuration),jewelry_configuration=jewelry_configuration,necklace_loop_width_fraction=necklace_loop_width_fraction,target_footprint=target_footprint,layout_source=layout_source,complete_group=complete_group,boxed_group=boxed_group,restrained_decor=restrained_decor);output=Path(output);output.parent.mkdir(parents=True,exist_ok=True)
     planning_image(data).save(output,format='PNG');data['sha256']=sha(output)
     output.with_suffix('.json').write_text(json.dumps(data,indent=2)+'\n');return data
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('output');p.add_argument('--width',type=int,default=1536);p.add_argument('--height',type=int,default=1152);p.add_argument('--product-type',choices=PRODUCTS,default='perfume');p.add_argument('--jewelry-configuration');p.add_argument('--revision');p.add_argument('--boxed-group',action='store_true');a=p.parse_args();cfg=json.loads(Path(a.jewelry_configuration).read_text()) if a.jewelry_configuration else None;render(a.output,a.width,a.height,a.product_type,cfg,revision=a.revision,boxed_group=a.boxed_group)
+    p=argparse.ArgumentParser();p.add_argument('output');p.add_argument('--width',type=int,default=1536);p.add_argument('--height',type=int,default=1152);p.add_argument('--product-type',choices=PRODUCTS,default='perfume');p.add_argument('--jewelry-configuration');p.add_argument('--revision');p.add_argument('--boxed-group',action='store_true');p.add_argument('--restrained-decor',action='store_true');a=p.parse_args();cfg=json.loads(Path(a.jewelry_configuration).read_text()) if a.jewelry_configuration else None;render(a.output,a.width,a.height,a.product_type,cfg,revision=a.revision,boxed_group=a.boxed_group,restrained_decor=a.restrained_decor)
 
 
 def square_card_metadata(side, protected_box, source_rectangle, design, product_type='perfume'):

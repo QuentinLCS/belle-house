@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""One-shot, prepaid pilot submission with durable reservations; never retries POST."""
+"""One-shot paid video submission with durable USD reservations; never retries POST."""
 import argparse, base64, hashlib, json, math, re, sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from io import BytesIO
@@ -14,8 +14,6 @@ DIRECT_CREATIVE_REVISION = 'direct-drive-original-r1'
 BUSINESS_ZONE = ZoneInfo('Asia/Ho_Chi_Minh')
 # Provider-confirmed terminal outcomes; the reservation still counts toward monthly spend.
 RESOLVED = ('succeeded','failed','expired','failed_confirmed','not_submitted')
-# The provider's balance page reconciles usage up to three days late (T+3).
-BALANCE_LAG = timedelta(days=3)
 def budget_month(at=None): return (at or datetime.now(timezone.utc)).astimezone(BUSINESS_ZONE).strftime('%Y-%m')
 def stamp(): return datetime.now(timezone.utc).isoformat()
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -55,32 +53,24 @@ def automatic_policy(config):
     return auto if auto.get('enabled') is True else None
 
 
+def activation_evidence(root):
+    """Legacy account file, consulted only for model_activation_verified (AGENTS r129)."""
+    try:return json.loads((Path(root)/'data/state/byteplus-account.json').read_text())
+    except (OSError,ValueError):raise ValueError('Seedance model activation evidence is unavailable') from None
+
+
 def spending_checks(c, request_id, request_hash, account, config, duration, automatic_day=None, recheck=False, posting_day=None):
-    """Every budget/quota rule, evaluated inside the caller's BEGIN IMMEDIATE transaction.
-    recheck=True re-evaluates an existing reservation just before the POST, excluding itself."""
+    """Every budget rule, evaluated inside the caller's BEGIN IMMEDIATE transaction.
+    recheck=True re-evaluates an existing reservation just before the POST, excluding itself.
+    The account's balance, package and expiry fields never admit or refuse a request (AGENTS r129)."""
     reserved_usd=reservation_for(duration)
     posting_day=posting_day or automatic_day
     today=datetime.now(timezone.utc)
-    checked=datetime.fromisoformat(account.get('balance_checked_at',account['verified_on']+'T00:00:00+00:00'))
-    age=(today-checked).total_seconds()
-    confirmation=config.get('attended_quota_confirmation',{})
-    attended=False
-    if not automatic_day and age>86400 and confirmation.get('request_id')==request_id:
-        confirmed=datetime.fromisoformat(confirmation.get('confirmed_at',''))
-        expires=datetime.fromisoformat(confirmation.get('expires_at',''))
-        attended=bool(confirmation.get('basis') and confirmation.get('source')=='explicit_user_confirmation'
-            and 0 <= (today-confirmed).total_seconds() <= 86400 and today<expires
-            and 4 <= duration <= 7 and confirmation.get('max_reserved_usd',0)==reserved_usd
-            and confirmation.get('account_snapshot_sha256')==hashlib.sha256(json.dumps(account,sort_keys=True).encode()).hexdigest())
-    auto=automatic_policy(config) if automatic_day else None
-    if automatic_day and not auto:raise ValueError('Automatic video mode is off')
-    # Automatic mode may rely on an older snapshot, projected down by every request since it (checked below).
-    projected=bool(auto and age>86400 and 0<=age<=auto.get('balance_snapshot_max_age_days',0)*86400)
-    if not (0 <= age <= 86400 or attended or projected): raise ValueError('Prepaid balance evidence is stale; refresh it or bind an attended user confirmation')
-    if datetime.fromisoformat(account['expires_at']) <= today: raise ValueError('Prepaid package expired')
-    if not account.get('model_activation_verified') or account.get('pack')!='Dreamina-Seedance-2.0-pack-1000ktokens': raise ValueError('Matching activated prepaid package required')
+    if automatic_day and not automatic_policy(config):raise ValueError('Automatic video mode is off')
+    if not isinstance(account,dict) or account.get('model_activation_verified') is not True:
+        raise ValueError('Verified Seedance model activation required')
     cap=min(30,config['monthly_generation_cap_usd'],config['video_format_policy']['monthly_planned_allowance_usd'])
-    pack=math.ceil(reserved_usd/4.3*1_000_000)
+    pack=math.ceil(reserved_usd/4.3*1_000_000)  # pack_reserved ledger column: accounting only, not admission
     others=[r for r in c.execute('SELECT * FROM requests').fetchall() if r['id']!=request_id]
     if not recheck and (c.execute('SELECT 1 FROM requests WHERE id=?',(request_id,)).fetchone() or any(r['request_hash']==request_hash for r in others)):
         raise ValueError('This request already has a reservation; inspect its status, never resubmit')
@@ -99,15 +89,8 @@ def spending_checks(c, request_id, request_hash, account, config, duration, auto
     # Derive the Vietnam month from `created` for every row: older rows carry UTC month labels.
     used=sum(r['actual_usd'] if r['actual_usd'] is not None else r['reserved_usd'] for r in others
              if budget_month(datetime.fromisoformat(r['created']))==month)
-    # The balance snapshot already reflects older usage; only subtract requests it may not include yet.
-    reserved=sum(r['usage_tokens'] if r['usage_tokens'] is not None else r['pack_reserved'] for r in others
-                 if datetime.fromisoformat(r['created'])>=checked-BALANCE_LAG)
     if used+reserved_usd>cap: raise ValueError('Protected monthly budget would be exceeded')
-    if reserved+pack>account['remaining_pack_tokens']: raise ValueError('Insufficient verified prepaid tokens')
-    if projected and account['remaining_pack_tokens']-reserved-pack<auto.get('min_projected_pack_tokens',float('inf')):
-        raise ValueError('Projected prepaid balance would fall below the automatic safety floor; refresh the balance snapshot')
-    return {'month':month,'pack':pack,'reserved_usd':reserved_usd,'checked':checked,
-            'quota_basis':'user_confirmation_with_conservative_prior_snapshot' if attended else 'ledger_projected_prior_snapshot' if projected else 'recent_recorded_balance'}
+    return {'month':month,'pack':pack,'reserved_usd':reserved_usd}
 
 
 def reserve(request_id, request_hash, account, config, db=DB, duration=4, automatic_day=None, posting_day=None):
@@ -116,8 +99,9 @@ def reserve(request_id, request_hash, account, config, db=DB, duration=4, automa
         r=spending_checks(c,request_id,request_hash,account,config,duration,automatic_day,posting_day=posting_day)
         c.execute('INSERT INTO requests(id,month,created,status,reserved_usd,actual_usd,pack_reserved,task_id,request_hash,usage_tokens,posting_day) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
                   (request_id,r['month'],stamp(),'submission_unknown',r['reserved_usd'],None,r['pack'],None,request_hash,None,posting_day or automatic_day))
+    # The only spending limit is the local USD ledger cap; no provider balance reading is claimed.
     return {'reserved_usd':r['reserved_usd'],'estimated_usd':720*1280*24*duration/1024*7/1e6,'protected_buffer_usd':10,
-            'quota_basis':r['quota_basis'],'balance_checked_at':r['checked'].isoformat()}
+            'quota_basis':'monthly_usd_ledger_cap'}
 
 HD_PARAMETERS={'duration':4,'resolution':'720p','ratio':'9:16','generate_audio':True,'watermark':False}
 
@@ -217,6 +201,9 @@ def prepare_payload(plan, root=ROOT, automatic=False, guide_path=None, *, authen
     encoded_evidence = []
     if plan.get('product_type') == 'jewelry':
         raise ValueError('Jewelry video explicitly pending; no perfume fallback or paid submission')
+    from row_product_group import KEY as ROW_GROUP, UNSUPPORTED as ROW_VIDEO
+    if ROW_GROUP in plan:
+        raise ValueError(ROW_VIDEO)
     from video_checklist import opted_in as checklist_opted_in
     concise = checklist_opted_in(plan)
     parameters=plan.get('parameters',{})
@@ -364,6 +351,17 @@ def automatic_authorized(cfg, plan, request_id, plan_hash, duration, root):
     return day
 
 
+def refuse_joint_video(root,job,evidence,plan):
+    """AGENTS r136: never a lead-only video of a joint row. The queued selection decides, even when the
+    review and the plan omit the group marker."""
+    from row_product_group import KEY, UNSUPPORTED, selection_members
+    from production_scope import load_effective, classify
+    if KEY in evidence or KEY in plan:
+        raise ValueError(UNSUPPORTED)
+    if selection_members(classify(load_effective(root)[0] or {},job)[1]) is not None:
+        raise ValueError(UNSUPPORTED)
+
+
 def submit(plan_path, request_id, root=ROOT, db=DB):
     # Read the plan once: the payload and both authorization checks bind to these exact bytes.
     root=Path(root);plan_bytes=plan_path.read_bytes();plan_hash=hashlib.sha256(plan_bytes).hexdigest();p=json.loads(plan_bytes)
@@ -406,6 +404,7 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
     from product_types import product_type
     if product_type(p) == 'jewelry':
         raise ValueError('Jewelry video explicitly pending; no perfume fallback or paid submission')
+    refuse_joint_video(root,job,ev,p)
     if product_type(p)!=product_type(ev):
         raise ValueError('Video plan product type does not match current product evidence')
     if product_type(p)=='handbag' and p.get('handbag_identity')!=ev.get('handbag_identity'):
@@ -432,7 +431,7 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
             import os
             os.fsync(stream.fileno())
         usage_hash = sha(usage_path)
-    budget=reserve(request_id,h,json.loads((root/'data/state/byteplus-account.json').read_text()),cfg,db,duration=payload['duration'],automatic_day=automatic_day,posting_day=posting_day_of(job))
+    budget=reserve(request_id,h,activation_evidence(root),cfg,db,duration=payload['duration'],automatic_day=automatic_day,posting_day=posting_day_of(job))
     # Preserve the actual guide used, even when later requests revise the shared template.
     (plan_path.parent/'submitted-guide.png').write_bytes(guide_bytes)
     (plan_path.parent/'submitted-guide.json').write_bytes(guide_record_bytes)
@@ -460,13 +459,16 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
                     raise ValueError('Video inspiration usage changed before submission')
             from video_studio_selection import validate as validate_studio
             validate_studio(p, root)  # exact current master/review/source again before the sole POST
-            # Re-run every budget/quota rule against fresh config and balance, excluding this reservation.
+            from production_scope import require_new_production
+            require_new_production(root,job,purpose='video submission')  # live exact-Quentin row again (AGENTS r128)
+            refuse_joint_video(root,job,json.loads((root/f'data/state/reviews/{job}.json').read_text()),p)  # adopted after the reservation: release it, send nothing
+            # Re-run every budget rule against fresh config and activation, excluding this reservation.
             with connect(db) as c:
                 c.execute('BEGIN IMMEDIATE')
-                spending_checks(c,request_id,h,json.loads((root/'data/state/byteplus-account.json').read_text()),fresh,payload['duration'],automatic_day,recheck=True,posting_day=posting_day_of(job))
-    except (ValueError,OSError):still=False
+                spending_checks(c,request_id,h,activation_evidence(root),fresh,payload['duration'],automatic_day,recheck=True,posting_day=posting_day_of(job))
+    except (ValueError,OSError,KeyError,TypeError,AttributeError):still=False  # nothing was sent yet: release the reservation
     if fresh.get('paid_generation_enabled') is not True or sha(plan_path)!=plan_hash or not still:
-        # Proven non-submission: release both the dollar and the prepaid-token reservation (row kept for audit).
+        # Proven non-submission: release the reservation (row kept for audit).
         with connect(db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0,usage_tokens=0 WHERE id=?",(request_id,))
         raise ValueError('Paid generation was switched off or the authorization changed before submission; nothing was sent')
     # Reservation is committed BEFORE the sole POST; network/error/unknown responses retain it.

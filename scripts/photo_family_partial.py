@@ -74,6 +74,7 @@ def nominated_cards(current, finals):
     return out
 
 def policy_for(j,cfg,context):
+    from production_scope import _recorded_assignment_exclusion  # AGENTS r128: recorded assignment exactly Quentin
     p=cfg.get('desktop_delivery',{}).get('photo_family_partial_release')
     if (not isinstance(p,dict) or set(p)!={'revision','enabled','authorization_basis','jobs'}
         or p.get('revision')!=REVISION or p.get('enabled') is not True
@@ -85,7 +86,7 @@ def policy_for(j,cfg,context):
         or any(j.get(k)!=v for k,v in MARKERS.items())
         or not '2026-10-12'<=j.get('date','')<='2026-10-18'
         or j.get('deliverable') is False or j.get('production_hold')
-        or str((j.get('source_assignment') or {}).get('raw_assignment') or '').strip() not in ('','Quentin')
+        or _recorded_assignment_exclusion(j) is not None
         or j.get('production_mode')=='real_original_footage'):return None
     return p
 

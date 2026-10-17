@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath
 
 import desktop_delivery as desktop
 import drive_delivery as dd
+import reusable_inputs
 
 _CLEANUP_CURRENT_REVIEW = ContextVar("cleanup_current_review", default=False)
 
@@ -47,6 +48,24 @@ def save(store, r):
     fd = os.open(p.parent, os.O_RDONLY)
     try: os.fsync(fd)
     finally: os.close(fd)
+
+
+def retained_inputs(store, record_job, roots, protected, index):
+    """retained_library_inputs for a cleanup record about to be saved: the declared inputs kept inside its roots,
+    the outside inputs whose only declarers it deletes (from the freshest index), and the outside inputs the record
+    being replaced already carried, which may now be declared only by it."""
+    items=[protected[k] for k in sorted(protected)]
+    items+=[v for _,v in sorted(reusable_inputs.declared_only_within(store.root,roots,index).items())]
+    seen={x['path'] for x in items}
+    try:prior=json.loads(journal(store,record_job).read_text()).get('retained_library_inputs') or []
+    except (OSError,ValueError):prior=[]
+    for item in prior:
+        rel=item.get('path') if isinstance(item,dict) else None
+        here=reusable_inputs._current(store.root,rel) if isinstance(rel,str) else None  # also re-roots an old absolute path
+        if here and os.path.isfile(here):
+            rel=os.path.relpath(here,store.root)
+            if rel not in seen:items.append({**item,'path':rel});seen.add(rel)
+    return items
 
 
 def fingerprint(store, job):
@@ -299,10 +318,11 @@ def references(value):
         for v in value: yield from references(v)
 
 
-def no_borrowed_sources(store, job, roots):
+def no_borrowed_sources(store, job, roots, retained=()):
     def matches(value):
         value=os.path.normpath(value)
         if value.startswith(str(store.root)+'/'):value=value[len(str(store.root))+1:]
+        if value in retained:return False  # Kept in place as a declared library input.
         return any(value==rel or value.startswith(rel+'/') for rel in roots)
     for p in (store.root / 'data/state/reviews').glob('*.json'):
         if p.stem == job: continue
@@ -443,9 +463,12 @@ def active_files():
     return {line[1:] for line in result.stdout.splitlines() if line.startswith('n/')}
 
 
-def cleanup_shared_batches(store, groups, opened, dry_run=False, current_bindings=None):
+def cleanup_shared_batches(store, groups, opened, dry_run=False, current_bindings=None, declared=None):
     """Discard closed shared batches only when every source job is delivered."""
-    results=[];holds=[];base=store.root/'outputs'
+    results=[];holds=[];base=store.root/'outputs';index_error=None
+    if declared is None:
+        try:declared=reusable_inputs.discover(store.root,store=store)
+        except (ValueError,OSError) as exc:declared={};index_error=str(exc)
     candidates=[p for p in base.iterdir() if p.is_dir() and not p.name.startswith('.')] if base.is_dir() else []
     category=base/'category-tests'
     report=category/'report.json'
@@ -491,7 +514,16 @@ def cleanup_shared_batches(store, groups, opened, dry_run=False, current_binding
         if not invalid:
             try:initial_scope=output_cleanup_scope(store,[rel],None)
             except (ValueError, KeyError, TypeError, OSError):invalid=True
+        protected={};library_reason=None
+        if not invalid:
+            try:
+                if index_error:raise ValueError(index_error)
+                protected=reusable_inputs.protected_within(store.root,[rel],declared)
+            except (ValueError,OSError) as exc:library_reason='Reusable library input hold: '+str(exc)
+            if protected and not reusable_inputs.has_disposable(store.root,rel,protected):continue
+            count-=len(protected);total-=sum(v['bytes'] for v in protected.values())
         if invalid:reason='Shared batch has unsafe or unreadable provenance'
+        elif library_reason:reason=library_reason
         elif not owners or any(job not in groups or any(t['status']!='cloud_verified' for t in groups[job]) for job in owners):reason='Shared batch contains an undelivered or unknown job'
         elif any(x==str(folder) or x.startswith(str(folder)+'/') for x in opened):reason='Shared batch is in use'
         else:
@@ -523,7 +555,7 @@ def cleanup_shared_batches(store, groups, opened, dry_run=False, current_binding
             for job in owners:assert_output_cleanup_scope(store,[rel],bindings[job],initial_scope)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             holds.append({'path':rel,'reason':str(exc),'bytes':total});continue
-        if dry_run:results.append({'path':rel,'status':'planned','files':count,'bytes':total});continue
+        if dry_run:results.append({'path':rel,'status':'planned','files':count,'bytes':total,'library_inputs_retained':len(protected)});continue
         r={'job':'cleanup-batch:'+folder.name,'revision':'delivered-shared-output-cleanup-r1',
             'mode':'discarded_shared_trials','status':'removing','roots':[rel],'owners':sorted(owners),
             'provenance':proofs,'members':{},'files':count,'bytes':total,'created_at':dd.stamp()}
@@ -531,11 +563,19 @@ def cleanup_shared_batches(store, groups, opened, dry_run=False, current_binding
             for job in owners:
                 assert_cleanup_binding_current(store,job,bindings[job])
                 assert_output_cleanup_scope(store,[rel],bindings[job],scopes[job])
+            fresh=reusable_inputs.refresh(store.root,declared,store=store)
+            if set(reusable_inputs.protected_within(store.root,[rel],fresh))!=set(protected):
+                raise ValueError('Reusable library input declarations changed before removal')
+            r['retained_library_inputs']=retained_inputs(store,r['job'],[rel],protected,fresh)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             holds.append({'path':rel,'reason':str(exc),'bytes':total});continue
-        save(store,r);shutil.rmtree(folder)
+        save(store,r)
+        reusable_inputs.forget_declarers(declared,store.root,[rel],r['retained_library_inputs'],'output-archive:'+r['job'])
+        try:reusable_inputs.remove_except(folder,protected,store.root)
+        except (ValueError,OSError) as exc:
+            holds.append({'path':rel,'reason':'Leaf removal stopped: '+str(exc),'bytes':total});continue
         r.update(status='removed',removed_at=dd.stamp(),local_bytes_removed=total);save(store,r)
-        results.append({'path':rel,'status':'removed','files':count,'local_bytes_removed':total})
+        results.append({'path':rel,'status':'removed','files':count,'local_bytes_removed':total,'library_inputs_retained':len(protected)})
     return results,holds
 
 
@@ -593,6 +633,8 @@ def package(store, j, parent, parent_id, dry_run=False):
     if old and old.get('delivery_binding') == binding:
         return {**old, 'status': 'restored_for_rework'}
     roots = roots_for(store, job,j.get('archive_roots')); no_borrowed_sources(store, job, roots)
+    if reusable_inputs.protected_within(store.root,roots,reusable_inputs.discover(store.root,store=store)):
+        raise ValueError('Reusable library input inside archive root')
     members = inventory(store, roots)
     # Each nominated asset must be covered; shared/unnamed directories need an
     # explicit job ownership arrangement before cleanup can touch them.
@@ -973,7 +1015,7 @@ def archived_view(store, raw):
     j = copy.deepcopy(r['snapshot']); unchanged = fingerprint(store, raw['id']) == r['fingerprint']
     for key in ('assets','delivery_assets','delivery_files'):
         j[key]=[receipt_asset_fields(a.get('asset_id',''))|a for a in j.get(key,[])]
-    if r.get('mode')=='final_outputs_only' and not unchanged and (any((store.root/rel).exists() for rel in r['roots']) or live_replacement_outputs(store, raw)):return None
+    if r.get('mode')=='final_outputs_only' and not unchanged and (any(reusable_inputs.has_disposable(store.root,rel,[x['path'] for x in r.get('retained_library_inputs',[])]) for rel in r['roots']) or live_replacement_outputs(store, raw)):return None
     j.update(output_archive={'status': r['status'], 'remote_id': r['remote_id'],
              'name': r['destination_name'], 'restore_required': not unchanged},
              can_approve=False, delivery_ready=False, delivery_batch_ready=False)
@@ -1106,6 +1148,9 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
             holds.append({'job':owner,'path':rel,'reason':str(exc)});continue
         existing.append(rel);inferred.setdefault(owner,[]).append(rel)
     opened = active_files(); results = []; current_bindings = {}
+    # Index declared library inputs once per invocation; unreadable canonical state holds.
+    try:declared=reusable_inputs.discover(store.root,store=store);index_error=None
+    except (ValueError,OSError) as exc:declared={};index_error=str(exc)
     for job, transfers in groups.items():
         if any(t['status']!='cloud_verified' for t in transfers):
             holds.append({'job':job,'reason':'Current delivery still needs cloud verification'});continue
@@ -1113,13 +1158,20 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
         roots=owned.get(job,[])
         if not roots:continue
         try:
+            if index_error:raise ValueError(index_error)
+            protected=reusable_inputs.protected_within(store.root,roots,declared)
+        except (ValueError,OSError) as exc:
+            holds.append({'job':job,'reason':'Reusable library input hold: '+str(exc)});continue
+        # Roots kept alive only by declared library inputs need no new record.
+        if protected and not any(reusable_inputs.has_disposable(store.root,rel,protected) for rel in roots):continue
+        try:
             guard_new_work_after_prior_cleanup(store,job,transfers,roots)
             output_scope = output_cleanup_scope(store,roots,None)
             binding = current_cleanup_binding(store,job,transfers,cfg,known.get(job))
             assert_output_cleanup_scope(store,roots,binding,output_scope)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             holds.append({'job':job,'reason':'Current complete delivery proof required: ' + str(exc)});continue
-        try:no_borrowed_sources(store,job,roots)
+        try:no_borrowed_sources(store,job,roots,{*protected,*(a for v in protected.values() for a in v['aliases'])})
         except (ValueError, OSError) as exc:
             holds.append({'job':job,'reason':str(exc)});continue
         current_bindings[job] = binding
@@ -1130,12 +1182,12 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
         for rel in roots:
             for folder, dirs, names in os.walk(safe_output(store.root,rel),followlinks=False):
                 for name in names:
-                    p=Path(folder)/name
-                    if p.is_symlink():continue
-                    st=p.stat(); key=p.relative_to(store.root).as_posix()
+                    p=Path(folder)/name; key=p.relative_to(store.root).as_posix()
+                    if p.is_symlink() or key in protected:continue
+                    st=p.stat()
                     members[key]={'bytes':st.st_size};total+=st.st_size
         if dry_run:
-            results.append({'job':job,'status':'planned','files':len(members),'bytes':total});continue
+            results.append({'job':job,'status':'planned','files':len(members),'bytes':total,'library_inputs_retained':len(protected)});continue
         evidence=store.evidence(job); source_assets={a.get('path'):a for a in evidence.get('assets',[])}
         finals=[]
         for t in transfers:
@@ -1163,7 +1215,7 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
                 snapshot.update(technical_availability_complete=True, quality_pass_claimed=False,
                                 known_defects=binding['known_defects'])
             if old and old.get('mode')=='final_outputs_only' and old.get('final_transfer_ids')==[t['id'] for t in transfers]:
-                members={**old.get('members',{}),**members}
+                members={k:v for k,v in {**old.get('members',{}),**members}.items() if k not in protected}
                 snapshot=old['snapshot']
             r={'revision':'delivered-output-cleanup-r1','mode':'final_outputs_only','job':job,'status':'removing',
                 'project_root':str(store.root),'roots':roots,'members':members,'snapshot':snapshot,'fingerprint':fingerprint(store,job),
@@ -1171,7 +1223,8 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
                 'master_claims':[{'job':job,'master_sha256':a['master_sha256']} for a in evidence.get('assets',[]) if a.get('master_sha256')],
                 'cleanup_binding':{k:binding[k] for k in ('review_signature','expected_files','expected_files_sha256','required_roles')},
                 'cloud_readback':{'checked_at':dd.stamp(),'basis':'Complete current review signature and exact expected-file cloud_verified receipts; masters and intermediates explicitly discarded'},
-                'final_transfer_ids':[t['id'] for t in transfers],'local_bytes_removed':0}
+                'final_transfer_ids':[t['id'] for t in transfers],'local_bytes_removed':0,
+                'retained_library_inputs':[]}
             if binding.get('technical_availability_complete'):
                 r['technical_completion']={k:binding[k] for k in ('technical_availability_complete',
                     'quality_pass_claimed','known_defects','retained_evidence','completion_plan')}
@@ -1189,16 +1242,25 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
                 if inferred.get(job):
                     latest_rows=current_slot_receipts(store)
                     for rel in inferred[job]:inferred_directory_proof(store,rel,job,latest_rows)
-                no_borrowed_sources(store,job,roots)
+                no_borrowed_sources(store,job,roots,{*protected,*(a for v in protected.values() for a in v['aliases'])})
+                # Change-aware recheck of the whole indexed domain before any unlink.
+                fresh=reusable_inputs.refresh(store.root,declared,store=store)
+                if set(reusable_inputs.protected_within(store.root,roots,fresh))!=set(protected):
+                    raise ValueError('Reusable library input declarations changed before removal')
+                r['retained_library_inputs']=retained_inputs(store,job,roots,protected,fresh)
             except (ValueError, KeyError, TypeError, OSError) as exc:
                 holds.append({'job':job,'reason':str(exc)});continue
             save(store,r)
-            for rel in roots:
-                p=safe_output(store.root,rel)
-                if p.is_dir():shutil.rmtree(p)
+            reusable_inputs.forget_declarers(declared,store.root,roots,r['retained_library_inputs'],'output-archive:'+job)
+            try:
+                for rel in roots:
+                    p=safe_output(store.root,rel)
+                    if p.is_dir():reusable_inputs.remove_except(p,protected,store.root)
+            except (ValueError,OSError) as exc:
+                holds.append({'job':job,'reason':'Leaf removal stopped: '+str(exc)});continue
             r.update(status='removed',removed_at=dd.stamp(),local_bytes_removed=total);save(store,r)
-            results.append({'job':job,'status':'removed','files':len(members),'local_bytes_removed':total})
-    shared,shared_holds=cleanup_shared_batches(store,groups,opened,dry_run=dry_run,current_bindings=current_bindings)
+            results.append({'job':job,'status':'removed','files':len(members),'local_bytes_removed':total,'library_inputs_retained':len(protected)})
+    shared,shared_holds=cleanup_shared_batches(store,groups,opened,dry_run=dry_run,current_bindings=current_bindings,declared=None if index_error else declared)
     holds.extend(shared_holds)
     staging=desktop.prune_staging(store,cfg.get('desktop_delivery',{}).get('staging_retention_days',14),opened=opened) if not dry_run else None
     from state_patch import prune_backups

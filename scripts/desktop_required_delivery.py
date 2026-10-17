@@ -71,11 +71,12 @@ def _reviewed_photo_family(job, cfg, store=None):
     return True
 
 
-def run(store, request):
+def run(store, request, desktop_lock=None):
     from campaign_file_holds import require_allowed
     from read_schedule import read_schedule
     from scene_proof_cache import proof_session
-    if (not isinstance(request, dict) or set(request) != {'job', 'signature', 'config_sha256', 'files'} or
+    # current-celebrity-only-r1: the one optional key; its exact shape is checked by celebrity_delivery_scope.
+    if (not isinstance(request, dict) or set(request) - {'scope'} != {'job', 'signature', 'config_sha256', 'files'} or
             not isinstance(request.get('job'), str) or not request['job'] or
             any(not isinstance(request.get(k), str) or not re.fullmatch(r'[a-f0-9]{64}', request[k])
                 for k in ('signature', 'config_sha256')) or
@@ -104,12 +105,16 @@ def run(store, request):
         raise ValueError('Unique exact files required')
     if request.get('config_sha256') != desktop.sha(store.root / 'config/workflow.json'):
         raise ValueError('Backfill configuration changed')
+    import celebrity_delivery_scope as celebrity_scope
+    scoped = celebrity_scope.requested(request)
+    if scoped and request.get('scope') != {'revision': celebrity_scope.REVISION}:
+        raise ValueError('Exact celebrity-only scope request required')
     with proof_session(dd.digest(cfg)):
         job = dd.get_job(store, request['job'])
         if job['review_signature'] != request['signature']:
             raise ValueError('Backfill selection changed')
         _, source = desktop.config_paths(cfg)
-        live = read_schedule(source, cfg, posting_dates={job['date']}, excluded_graphic_tasks={'Simon'},
+        live = read_schedule(source, cfg, posting_dates={job['date']}, excluded_graphic_tasks={'Simon'},required_graphic_task='Quentin',
                              excluded_production_modes={'real_original_footage'})
         expected = next((j for j in live['jobs'] if j['id'] == job['id']), {})
         if not desktop.source_matches(store, job, expected):
@@ -119,20 +124,25 @@ def run(store, request):
                candidates[item['asset_id']]['file']['sha256'] != item['sha256']
                for item in request['files']):
             raise ValueError('Backfill files differ from current delivery family')
-        if job.get('missing_scent_card_variants') and not _reviewed_photo_family(job, cfg, store):
+        if not scoped and job.get('missing_scent_card_variants') and not _reviewed_photo_family(job, cfg, store):
             raise ValueError('Complete required card family before backfill delivery')
-        with store.connect() as connection:
-            result = automation_policy.evaluate(connection, cfg, job)
-            if not result['accepted']:
-                raise ValueError('Backfill acceptance: ' + json.dumps(result))
-            advisory = result['status'] == 'policy_accepted_advisory_visual_qa'
-            basis = (cfg['desktop_delivery']['advisory_visual_qa']['authorization_basis']
-                     if advisory else cfg['automation_policy']['authorization_basis'])
-            dd.authorize_scope(connection, job,
-                               'policy_accepted_advisory_visual_qa' if advisory else 'policy_acceptance', basis)
-            dd.enqueue(connection, job)
-            if delivery_schedule.eligibility(connection, job, queue, cfg)['status'] != 'due':
-                raise ValueError('Backfill delivery is not due')
+        scope = None
+        if scoped:
+            # A scoped request never evaluates, authorizes or enqueues whole-job acceptance.
+            scope = celebrity_scope.authorize(store, job, request, cfg)
+        else:
+            with store.connect() as connection:
+                result = automation_policy.evaluate(connection, cfg, job)
+                if not result['accepted']:
+                    raise ValueError('Backfill acceptance: ' + json.dumps(result))
+                advisory = result['status'] == 'policy_accepted_advisory_visual_qa'
+                basis = (cfg['desktop_delivery']['advisory_visual_qa']['authorization_basis']
+                         if advisory else cfg['automation_policy']['authorization_basis'])
+                dd.authorize_scope(connection, job,
+                                   'policy_accepted_advisory_visual_qa' if advisory else 'policy_acceptance', basis)
+                dd.enqueue(connection, job)
+                if delivery_schedule.eligibility(connection, job, queue, cfg)['status'] != 'due':
+                    raise ValueError('Backfill delivery is not due')
         # Authority writes above must commit before sealing; then decorate again
         # inside the seal so a pre-capture change cannot bless a stale job.
         extra = quality.dependency_paths(store, job, cfg, source)
@@ -147,33 +157,58 @@ def run(store, request):
                 any(candidates2[k]['file']['sha256'] != candidates[k]['file']['sha256'] for k in candidates) or
                 any(item['asset_id'] not in candidates2 or candidates2[item['asset_id']]['file']['sha256'] != item['sha256'] for item in request['files'])):
             raise ValueError('Backfill files changed before quality conclusion')
-        if job2.get('missing_scent_card_variants') and not _reviewed_photo_family(job2, cfg, store):
+        if not scoped and job2.get('missing_scent_card_variants') and not _reviewed_photo_family(job2, cfg, store):
             raise ValueError('Backfill partial scope changed before quality conclusion')
         if quality.dependency_paths(store, job2, cfg, source) != extra:
             raise ValueError('Backfill input scope changed before quality conclusion')
-        conclusion = quality.conclude(store, seal, job2, desktop.accepted(store, job2))
+        if scoped:
+            # Same sealed inputs, but the authority is the typed five-card scope, never job acceptance.
+            quality.verify(store, seal, job2['id'])
+            if celebrity_scope.authorize(store, job2, request, cfg)['digest'] != scope['digest']:
+                raise ValueError('Celebrity-only authority changed before planning')
+            conclusion = None
+        else:
+            conclusion = quality.conclude(store, seal, job2, desktop.accepted(store, job2))
         job, candidates = job2, candidates2
         destination = desktop.destination(job, cfg)
-        desktop.reconcile_ids(store)
+        if scoped:
+            # Only the exact requested dated slots' current owners; never the global journal reconcile.
+            celebrity_scope.reconcile_exact(store, scope)
+        else:
+            desktop.reconcile_ids(store)
         plans = []
         for item in request['files']:
             require_allowed(store.root, cfg, job['id'], item['sha256'])
             plan = desktop.plan_file(store, job, candidates[item['asset_id']], destination)
             if plan:
+                if scoped:
+                    # Journal marker, rechecked by write_file and recovery; never a job-wide acceptance.
+                    plan['celebrity_only_scope'] = celebrity_scope.marker(scope, request['config_sha256'])
                 plans.append(plan)
+        # celebrity-library-obligations-r1: committed before any dated write.
+        celebrity = [(dd.asset_slot(candidates[item['asset_id']]), item['sha256']) for item in request['files']
+                     if candidates[item['asset_id']].get('role') == 'celebrity']
+        obligations = None
+        if celebrity and cfg.get('desktop_delivery', {}).get('celebrity_library', {}).get('enabled'):
+            import celebrity_library
+            obligations = celebrity_library.record_obligations(store, job['id'], celebrity)
         transfers = []
         for plan in plans:
-            fresh = quality.current(store, conclusion, job['id'])
+            if scoped:
+                quality.verify(store, seal, job['id'])
+                fresh = dd.get_job(store, job['id'])  # write_file re-derives the scoped authority itself
+            else:
+                fresh = quality.current(store, conclusion, job['id'])
             current = store.inputs()[1]
             if (fresh['review_signature'] != request['signature'] or
                     desktop.sha(store.root / 'config/workflow.json') != request['config_sha256'] or
                     not desktop.uploads_enabled(current) or
-                    (fresh.get('missing_scent_card_variants') and not _reviewed_photo_family(fresh, current, store))):
+                    (not scoped and fresh.get('missing_scent_card_variants') and not _reviewed_photo_family(fresh, current, store))):
                 raise ValueError('Backfill authority changed before write')
             with store.connect() as connection:
                 if delivery_schedule.eligibility(connection, fresh, store.inputs()[0], current)['status'] != 'due':
                     raise ValueError('Backfill delivery window changed')
-            live = read_schedule(source, current, posting_dates={fresh['date']}, excluded_graphic_tasks={'Simon'},
+            live = read_schedule(source, current, posting_dates={fresh['date']}, excluded_graphic_tasks={'Simon'},required_graphic_task='Quentin',
                                  excluded_production_modes={'real_original_footage'})
             expected = next((j for j in live['jobs'] if j['id'] == fresh['id']), {})
             if not desktop.source_matches(store, fresh, expected):
@@ -184,11 +219,27 @@ def run(store, request):
                     plan['parent_id'] != fresh['route']['id']):
                 raise ValueError('Backfill destination changed before write')
             transfers.append(desktop.write_file(store, plan))
-        return {'status': 'handed_to_drive', 'job': job['id'],
+        result = {'status': 'handed_to_drive', 'job': job['id'],
                 'requested_files': len(ids), 'changed_files': len(plans), 'transfers': transfers,
                 'partial': bool(job.get('delivery_partial')),
                 'pending_roles': job.get('delivery_pending_roles', []),
                 'partial_scope': job.get('delivery_partial_scope'),
                 'coverage': job.get('delivery_coverage'),
                 'deferred': job.get('delivery_deferred', {}),
+                **({'celebrity_only_scope': scope} if scoped else {}),
                 'cloud_verification': 'Local exact-byte handoff only; remote readback remains required'}
+    # Reported separately: a waiting, held or blocked library mirror never changes the dated handoff. Every locked
+    # handoff is a boundary that revalidates the open obligations, not only one that records new ones.
+    library = {'obligations': obligations} if obligations is not None else None
+    if desktop_lock is not None and (library is not None or result.get('status') == 'handed_to_drive'):
+        import celebrity_library
+        library = library or {}
+        try:
+            boundary = celebrity_library.consume_obligations(store, desktop_lock)
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            boundary = {'status': 'held', 'reason': str(exc)}
+        if boundary.get('status') != 'no_obligations' or obligations is not None:  # an ordinary handoff stays silent
+            library['boundary'] = boundary
+    if library:
+        result['celebrity_library'] = library
+    return result

@@ -9,7 +9,7 @@ def snapshot(source, cfg, jobs):
     expected, dates, held = {}, {}, {}
     for day in sorted({j['date'] for j in jobs}):
         try:
-            live = read_schedule(source, cfg, posting_dates={day}, excluded_graphic_tasks={'Simon'},
+            live = read_schedule(source, cfg, posting_dates={day}, excluded_graphic_tasks={'Simon'},required_graphic_task='Quentin',
                                  excluded_production_modes={'real_original_footage'})
             dates[day] = live
             expected.update({j['id']: j for j in live['jobs']})

@@ -111,15 +111,16 @@ def jewelry_measurement(observation, identity):
     configuration=identity.get('jewelry_configuration')
     if configuration is not None:
         from product_types import validate_jewelry_configuration
-        validate_jewelry_configuration(configuration,[r['id'] for r in identity['references']])
-        included=sorted(k for k,v in configuration['components'].items() if v['included'])
+        validate_jewelry_configuration(configuration,[r['id'] for r in identity['references']],hidden_clasp=True)
+        # A hidden-clasp part has no included value: it is never measured and never visible.
+        included=sorted(k for k,v in configuration['components'].items() if v.get('included') is True)
         if (observation.get('product_type')!='jewelry' or observation.get('includes_complete_jewelry') is not True
             or observation.get('jewelry_configuration')!=configuration or observation.get('included_components_measured')!=included):
             raise ValueError('Measurement must bind the complete exact jewelry kind and every included component')
     elif observation.get('product_type') != 'jewelry' or observation.get('includes_complete_bracelet') is not True:
         raise ValueError('Jewelry measurement must include the complete authentic bracelet silhouette')
     closure = observation.get('closure_visibility') or {}
-    if configuration is not None and not configuration['components']['clasp']['included'] and closure.get('visible') is not False:
+    if configuration is not None and configuration['components']['clasp'].get('included') is not True and closure.get('visible') is not False:
         raise ValueError('Excluded jewelry clasp/closure must not be depicted as visible')
     fact = identity['identity']['closure']
     if (closure.get('reference_ids') != fact['reference_ids']

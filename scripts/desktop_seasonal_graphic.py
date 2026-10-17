@@ -101,7 +101,7 @@ def live_source(root,cfg,group):
     from read_schedule import read_schedule
     _,source=desktop.config_paths(cfg);s=group['source_job']
     before=desktop.sha(source);require(before==s['source_sha256'], 'Seasonal workbook bytes changed')
-    live=read_schedule(source,cfg,posting_dates={s['date']},excluded_graphic_tasks={'Simon'},
+    live=read_schedule(source,cfg,posting_dates={s['date']},excluded_graphic_tasks={'Simon'},required_graphic_task='Quentin',
                        excluded_production_modes={'real_original_footage'})
     require(desktop.sha(source)==before, 'Workbook changed during seasonal validation')
     candidates=[g for g in live.get('groups',[]) if g.get('id')==PARENT]

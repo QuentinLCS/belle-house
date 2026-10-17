@@ -106,6 +106,33 @@ class StatePatchTests(unittest.TestCase):
         self.assertTrue((self.root / 'data/state/state-patch-backups/source-use-audits.json' /
                          (sp.sha(before)[:16] + '.json')).exists())
 
+    def test_automatic_input_copies_receipt_is_the_only_orchestrator_authorization(self):
+        auth = self.root / 'data/state/authorizations'; auth.mkdir(parents=True)
+        path = auth / 'automatic-input-copies-r1.json'
+        for role in sp.OWNERSHIP:
+            with self.assertRaisesRegex(ValueError, 'Only the orchestrator'):
+                sp.apply(path, role, {'set': {'revision': 'automatic-input-copies-r1'}}, self.root, basis='t')
+        self.assertFalse(path.exists())
+        sp.apply(path, 'orchestrator', {'set': {'revision': 'automatic-input-copies-r1'}}, self.root,
+                 expect_sha256=sp.sha(b'{}'), basis='root adoption of the standing receipt')
+        self.assertEqual(self.read(path), {'revision': 'automatic-input-copies-r1'})
+        r2 = auth / 'automatic-input-copies-r2.json'  # AGENTS r136 row groups: its own exact orchestrator-only receipt
+        with self.assertRaisesRegex(ValueError, 'Only the orchestrator'):
+            sp.apply(r2, 'art-director', {'set': {'revision': 'automatic-input-copies-r2'}}, self.root, basis='t')
+        sp.apply(r2, 'orchestrator', {'set': {'revision': 'automatic-input-copies-r2'}}, self.root,
+                 expect_sha256=sp.sha(b'{}'), basis='root adoption of the row-group receipt')
+        self.assertEqual(self.read(path), {'revision': 'automatic-input-copies-r1'})  # r1 untouched
+        for name in ('automatic-input-copies-r3.json', 'variant-group-revision-2026-10-22-midday.json',
+                     'variant-group-revision-2026-10-24-midday.json'):  # one-off replacement receipts: orchestrator only
+            with self.assertRaisesRegex(ValueError, 'Only the orchestrator'):
+                sp.apply(auth / name, 'art-director', {'set': {'x': 1}}, self.root, basis='t')
+            sp.apply(auth / name, 'orchestrator', {'set': {'x': 1}}, self.root, expect_sha256=sp.sha(b'{}'), basis='t')
+        for name in ('automatic-input-copies-r4.json', 'variant-group-revision-2026-10-19-midday.json',
+                     'other-r1.json'):  # neighbouring authorizations stay closed
+            (auth / name).write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'Only config'):
+                sp.apply(auth / name, 'orchestrator', {'set': {'x': 1}}, self.root, basis='t')
+
     def test_other_files_are_never_patchable(self):
         other = self.root / 'data/state/category-roundups.json'; other.write_text('{}')
         with self.assertRaisesRegex(ValueError, 'Only config'):

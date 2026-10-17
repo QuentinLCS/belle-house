@@ -235,6 +235,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
     """
     import desktop_prepared_delivery as prepared
     import output_archive
+    import reusable_inputs
     prepared.require_lock(store, desktop_lock)
     auth = pinned(authorization)
     require(auth.get('revision') == 'completed-job-local-cleanup-r1', 'Wrong cleanup authority')
@@ -262,6 +263,8 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
     prior = {x['path']: x for x in history[1:] if x.get('phase') == 'unlink_intent'}
     deleted = {x['path'] for x in history[1:] if x.get('phase') == 'deleted'}
     opened = output_archive.active_files()
+    # Index declared library inputs once before hashing; one change-aware recheck before any journal write.
+    declared = reusable_inputs.discover(store.root, extra_roots=roots, store=store)
     plans = []
     with closing(store.connect()) as connection:
         completed = completed_job_proofs(connection, data) if data['revision'] == JOB_COHORT else {}
@@ -304,6 +307,36 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
             if entry:
                 generated_dir(p.parent, entry, opened)
             plans.append((m, p, proofs, True, basis_kind, digest))
+    # Reusable library inputs are never disposable, whatever the manifest claims.
+    # Match file identity, so case or link aliases cannot hide a declared member;
+    # the change-aware refresh sees declarations added while members were hashed.
+    paths = {str(p) for _, p, *_ in plans}
+    member_ids = {(m['device'], m['inode']) for m, *_ in plans}
+    fresh = reusable_inputs.refresh(store.root, declared, store=store)
+    for index in (declared, fresh):
+        ids = reusable_inputs.identities(store.root, index)
+        clash = sorted(str(p) for m, p, _, exists, *_ in plans if exists and (m['device'], m['inode']) in ids)
+        require(not clash, 'Reusable library input is not disposable: ' + (clash[0] if clash else ''))
+    # Declarations held only by members become durable before their declarer is unlinked.
+    def member(path):
+        try:
+            st = os.stat(path)
+        except OSError:
+            return path in paths
+        return (st.st_dev, st.st_ino) in member_ids
+    declared = fresh  # durable records come from the freshest index: a declaration seen only by the refresh counts too
+    orphaning = {k: v for k, v in declared.items() if os.path.exists(k) and not member(k)
+                 and all(member(d['source']) for d in v['declared_by'])}
+    # A bundle losing its receipt or manifest loses the only list of what it retains (originals, source draft,
+    # policy), even where another declarer exists today: record that list per bundle before any unlink. Discovery
+    # requires this record before it stops holding for a bundle whose provenance is gone.
+    bundles = sorted({os.path.normpath(str(p.parent / 'derivation.json')) for _, p, *_ in plans
+                      if p.name in ('derivation.json', 'manifest.json') and p.parent.parent.name == 'input-auto'})
+    retained = {b: [{'path': k, 'sha256': sha(k) if os.path.isfile(k) and not os.path.islink(k) else None,
+                     'declared_by': v['declared_by']} for k, v in sorted(declared.items())
+                    if os.path.exists(k) and not member(k) and any(
+                        os.path.normpath(str(d.get('source'))) == b and str(d.get('field', '')).startswith(reusable_inputs.KEPT_FIELD)
+                        for d in v['declared_by'])] for b in bundles}
     # Root owns the lock throughout. Refresh open files after hashing, then unlink
     # only exact stat identities; do not re-read/decode every media file.
     opened = output_archive.active_files()
@@ -312,6 +345,14 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
             append(log, header)
         if completed and not any(x.get('phase') == 'completed_job_proofs' for x in history):
             append(log, {'phase': 'completed_job_proofs', 'jobs': completed})
+        if orphaning and not any(x.get('phase') == 'library_inputs_declared' for x in history):
+            append(log, {'phase': 'library_inputs_declared', 'revision': reusable_inputs.REVISION, 'inputs': [
+                {'path': k, 'sha256': sha(k) if os.path.isfile(k) and not os.path.islink(k) else None,
+                 'declared_by': orphaning[k]['declared_by']} for k in sorted(orphaning)]})
+        for b in bundles:
+            if not any(x.get('phase') == 'bundle_dependencies_declared' and x.get('bundle') == b for x in history):
+                append(log, {'phase': 'bundle_dependencies_declared', 'revision': reusable_inputs.REVISION, 'bundle': b,
+                             'inputs': retained[b]})
         for m, p, proofs, exists, basis_kind, digest in plans:
             prepared.require_lock(store, desktop_lock)
             if exists:

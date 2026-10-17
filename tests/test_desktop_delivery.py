@@ -392,11 +392,11 @@ class InstallTests(unittest.TestCase):
         (self.root/'data/state').mkdir(parents=True);self.store=Store(self.root)
         self.home=self.root/'home';(self.home/'Library/LaunchAgents').mkdir(parents=True)
         self.plist=self.home/'Library/LaunchAgents'/f'{desktop.LABEL}.plist';self.plist.write_bytes(b'previous-agent')
-        self.calls=[];real=desktop.subprocess.run
+        self.calls=[];self.stuck=False;real=desktop.subprocess.run
         def run(cmd,*a,**k):
             if cmd[0]=='launchctl':
                 # 'print' fails once the job is unloaded, as on a real system.
-                self.calls.append(cmd);return type('R',(),{'returncode':1 if cmd[1]=='print' else 0,'stderr':'','stdout':''})()
+                self.calls.append(cmd);return type('R',(),{'returncode':(0 if self.stuck else 1) if cmd[1]=='print' else int(self.stuck),'stderr':'','stdout':''})()
             return real(cmd,*a,**k)
         for p in (patch.object(desktop.Path,'home',return_value=self.home),patch.object(desktop.subprocess,'run',side_effect=run),
                   patch.object(desktop.shutil,'which',return_value='/usr/bin/true')):
@@ -405,12 +405,21 @@ class InstallTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'left untouched'):
             desktop.install(self.store,sys.executable,probe=lambda *a:{'ok':False,'error':'Google Drive file identity unavailable'})
         self.assertEqual(self.plist.read_bytes(),b'previous-agent');self.assertEqual(self.calls,[])
-    def test_verified_runtime_replaces_the_worker_under_the_lock(self):
+    def test_verified_runtime_is_recorded_and_leftover_polling_removed(self):
         def probe(*a):return {'ok':True}
         result=desktop.install(self.store,sys.executable,probe=probe)
         self.assertEqual(result['drive_access'],'verified_under_launchd')
-        self.assertIn(sys.executable,self.plist.read_bytes().decode())
-        self.assertEqual([c[1] for c in self.calls],['bootout','print','bootstrap'])
+        self.assertEqual((result['polling_agent'],[c[1] for c in self.calls]),('unloaded_and_removed',['bootout','print']))
+        self.assertFalse(self.plist.exists())  # a leftover polling agent goes; none is ever bootstrapped
+        self.assertEqual(json.loads((self.root/'data/state/delivery-runtime.json').read_text())['python'],sys.executable)
+    def test_install_never_creates_a_polling_agent(self):
+        self.plist.unlink();result=desktop.install(self.store,sys.executable,probe=lambda *a:{'ok':True})
+        self.assertEqual((result['polling_agent'],[c[1] for c in self.calls],list(self.plist.parent.iterdir())),('unloaded_without_plist',['bootout','print'],[]))
+    def test_agent_still_loaded_after_bootout_is_never_labelled_absent(self):
+        self.stuck=True
+        with patch('time.sleep'),self.assertRaisesRegex(ValueError,'still loaded'):
+            desktop.install(self.store,sys.executable,probe=lambda *a:{'ok':True})
+        self.assertEqual(self.plist.read_bytes(),b'previous-agent');self.assertFalse((self.root/'data/state/delivery-runtime.json').exists())
     def test_probe_runner_creates_launchagents_dir_and_always_cleans_up(self):
         import shutil as sh;sh.rmtree(self.home/'Library/LaunchAgents')
         r=desktop.run_access_probe(self.store,Path(sys.executable),'/usr/bin',timeout=0)

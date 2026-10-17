@@ -1,4 +1,16 @@
+## One row, one shared set — 15 October 2026 (r135)
+
+A row naming several items is one task and one shared family. Do not create per-item `product_selections` children, lead-only contracts or fake variant groups. With no supporting route, keep one actionable row task listing its members and implement and review support before dispatch; never fall back to separate families or claim the joint renderer already exists. The replacement answer and the supported joint route for existing Bvlgari families are recorded in [AGENTS r136](../AGENTS.md#joint-ordinary-rows-v1-route-and-the-bvlgari-replacement--15-october-2026-r136). [AGENTS r135](../AGENTS.md#one-row-one-shared-set-for-several-named-items--15-october-2026-r135).
+
 Current [r108 parallel-worker policy](../AGENTS.md#parallel-image-workers-at-medium-reasoning--9-october-2026-r108): every new production worker, including fresh independent QA, uses explicit `model: "gpt-6.1-sol"`, `reasoning_effort: "medium"`, `fork_turns: "none"` and short specific inputs. Main thread coordinates, monitors and reconciles only; image creation and visual QA belong to separate workers. Run ready jobs in parallel within eight-agent capacity and at most two built-in imagegen calls; root owns shared state/serial paid video, desktop worker owns delivery. Preserve active workers, run identity, approved files and attempt/budget limits.
+
+## Weekly first-try delivery — 15 October 2026 (r132)
+
+When `delivery_policy.mode` is `weekly_horizon`, every posting date of a Monday–Sunday week releases together from the previous Monday 09:00 Asia/Ho_Chi_Minh; past dates and exactly delivered members never publish, and an r125 day wake retires only when its pending exact members are delivered or armed in a loaded week wake. Otherwise r125 `calendar_horizon` stays live. Rule and migration: [AGENTS r132](../AGENTS.md#whole-next-week-released-the-monday-before--15-october-2026-r132).
+
+## Calmer studios and chosen bag variants — 15 October 2026 (r133)
+
+New primary-object stills set `creative_restraint_revision: creative-restraint-r1` and bind a `--restrained-decor` guide: recognizable decor with room to breathe, no automatic filler petals or loose pieces (brief- or reference-led accents may still be used sparingly), a clean single-colour studio floor and wall as a preferred candidate, and another support when recent sets show stone frequently. Handbag groups show a chosen two or three variants that fit the creative original (a preparation preference, not a runtime cap); jewellery keeps every variant. Exact sheet briefs win. Rule: [AGENTS r133](../AGENTS.md#calmer-studios-restrained-decor-and-chosen-bag-variants--15-october-2026-r133).
 
 ## Five photographs for every item, next run only — 8 October 2026 (r104)
 

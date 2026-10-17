@@ -222,6 +222,9 @@ def build_new_day_plan(posting_date, jobs, *, as_of, scope, existing_plan=None,
         raise ValueError('AGENTS r110 effective production scope is required for a new day plan')
     if video_job is not None and classify(scope, video_job)[0] != 'ordinary':
         raise ValueError(f'AGENTS r110: {video_job} is not ordinary new production; no new video')
+    from row_product_group import selection_members, UNSUPPORTED
+    if video_job is not None and selection_members(classify(scope, video_job)[1]) is not None:
+        raise ValueError(f'AGENTS r136: {video_job}: ' + UNSUPPORTED)
     result = {'date': posting_date.isoformat(), 'video_job': video_job,
               'video_reason': video_reason, 'jobs': {},
               'production_scope': {'revision': REVISION, 'held_jobs': {}, 'history_only': [],
@@ -239,6 +242,8 @@ def build_new_day_plan(posting_date, jobs, *, as_of, scope, existing_plan=None,
         if kind != 'ordinary':
             summary['held_jobs'][job_id] = ((info or {}).get('reason')
                 or ('exception_draft_uses_root_managed_route' if kind == 'exception_drafts'
+                    else 'editorial_uses_root_managed_route' if kind == 'editorial_drafts'
+                    else 'carousel_uses_root_managed_route' if kind == 'carousel_drafts'
                     else 'not_in_effective_production_scope'))
             continue
         result['jobs'][job_id] = deepcopy(entry)

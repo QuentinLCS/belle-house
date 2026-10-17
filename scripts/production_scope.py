@@ -28,6 +28,17 @@ def _type(job):
         return 'unresolved'
 
 
+def _recorded_assignment_exclusion(job):
+    """AGENTS r128 on recorded evidence: None when absent or exactly Quentin, else the skip reason."""
+    if 'source_assignment' not in job:
+        return None
+    assignment = job['source_assignment']
+    if not isinstance(assignment, dict) or 'raw_assignment' not in assignment:
+        return 'r128_source_assignment_invalid'
+    from read_schedule import graphic_task_exclusion_reason
+    return graphic_task_exclusion_reason(assignment['raw_assignment'])
+
+
 def _source_bound(entry, group):
     """Exact root-applied binding to one source row and brief revision; never inferred."""
     source = group.get('source_job') or {}
@@ -45,6 +56,64 @@ def _pin(value):
             and isinstance(value['sha256'], str) and bool(SHA256.fullmatch(value['sha256'])))
 
 
+HOLD_KEYS = frozenset({'source_row', 'brief_revision', 'source_sha256', 'reason'})
+
+
+def _source_bound_editorial(job, editorials, source_holds, bindings, drafts, hold, notice):
+    """AGENTS r126: exact source holds first, then exact editorial bindings; never ordinary."""
+    named = [n for n, scope in (('editorials', editorials), ('source_holds', source_holds),
+                                ('exceptions/primaries', bindings)) if job['id'] in scope]
+    if len(named) > 1:
+        hold(job, 'scope_binding_conflict')
+        notice('hold', 'scope_binding_conflict', job.get('date'), [job['id']],
+               f"{job['id']}: named in {', '.join(named)}; held for root review")
+        return
+    if job['id'] in source_holds:
+        entry = source_holds[job['id']]
+        exact = (isinstance(entry, dict) and set(entry) == HOLD_KEYS and isinstance(entry['reason'], str)
+                 and entry['reason'].strip() and type(entry['source_row']) is int
+                 and all(entry[k] == job.get(k) for k in ('source_row', 'brief_revision', 'source_sha256')))
+        if exact:
+            hold(job, 'source_bound_editorial_pending')
+        else:
+            hold(job, 'source_hold_stale')
+            notice('hold', 'source_hold_stale', job.get('date'), [job['id']],
+                   f"{job['id']}: source hold no longer matches the exact row/brief/source; held for root re-audit")
+        return
+    import source_editorial
+    try:
+        sha = source_editorial.validate_binding(job, editorials[job['id']])
+    except ValueError as error:
+        hold(job, 'editorial_binding_mismatch')
+        notice('hold', 'editorial_binding_mismatch', job.get('date'), [job['id']], f"{job['id']}: {error}")
+        return
+    drafts.append({'id': job['id'], 'kind': source_editorial.KIND, 'revision': source_editorial.REVISION,
+                   'binding_sha256': sha, 'date': job.get('date'), 'slot': job.get('slot'),
+                   'source_row': job.get('source_row'), 'brief_revision': job.get('brief_revision')})
+
+
+def _source_bound_carousel(job, carousels, editorials, source_holds, bindings, drafts, hold, notice):
+    """source-product-carousel-r1: an exact carousel binding; never ordinary, never beside another binding."""
+    named = [n for n, scope in (('carousels', carousels), ('editorials', editorials), ('source_holds', source_holds),
+                                ('exceptions/primaries', bindings)) if job['id'] in scope]
+    if len(named) > 1:
+        hold(job, 'scope_binding_conflict')
+        notice('hold', 'scope_binding_conflict', job.get('date'), [job['id']],
+               f"{job['id']}: named in {', '.join(named)}; held for root review")
+        return
+    import source_carousel
+    try:
+        sha = source_carousel.validate_binding(job, carousels[job['id']])
+    except ValueError as error:
+        hold(job, 'carousel_binding_mismatch')
+        notice('hold', 'carousel_binding_mismatch', job.get('date'), [job['id']], f"{job['id']}: {error}")
+        return
+    drafts.append({'id': job['id'], 'kind': source_carousel.KIND, 'revision': source_carousel.REVISION,
+                   'binding_sha256': sha, 'date': job.get('date'), 'slot': job.get('slot'),
+                   'source_row': job.get('source_row'), 'brief_revision': job.get('brief_revision'),
+                   'members': len(carousels[job['id']]['members'])})
+
+
 def effective_production(queue, config):
     """Ordinary jobs, single-master exception drafts, held jobs, exclusions and root notices."""
     policy = (config or {}).get('production_scope') or {}
@@ -52,6 +121,18 @@ def effective_production(queue, config):
     primaries = policy.get('primaries', {}) if isinstance(policy, dict) else None
     if not isinstance(exceptions, dict) or not isinstance(primaries, dict):
         raise ValueError('production_scope exceptions and primaries must be objects')
+    # AGENTS r126: exact root-bound source editorials and source holds. Absent keys keep
+    # today's projection byte-identical (no editorial_drafts bucket is emitted).
+    editorials = policy.get('editorials', {}) if isinstance(policy, dict) else {}
+    source_holds = policy.get('source_holds', {}) if isinstance(policy, dict) else {}
+    if not isinstance(editorials, dict) or not isinstance(source_holds, dict):
+        raise ValueError('production_scope editorials and source_holds must be objects')
+    scoped = isinstance(policy, dict) and ('editorials' in policy or 'source_holds' in policy)
+    # source-product-carousel-r1: exact root-bound carousels; an absent key emits no carousel_drafts bucket.
+    carousels = policy.get('carousels', {}) if isinstance(policy, dict) else {}
+    if not isinstance(carousels, dict):
+        raise ValueError('production_scope carousels must be an object')
+    carousel_scoped = isinstance(policy, dict) and 'carousels' in policy
     jobs = queue.get('jobs', [])
     groups = {g['id']: g for g in queue.get('groups', []) if g.get('kind') == 'multi_perfume'}
     known = {j['id'] for j in jobs} | set(groups)
@@ -62,7 +143,12 @@ def effective_production(queue, config):
                if r.get('source_row') is not None}
     out = {'revision': REVISION, 'ordinary': [], 'exception_drafts': [], 'held': [],
            'excluded': [], 'notices': []}
-    ordinary, members, drafts = set(), {}, []
+    if scoped:
+        out['editorial_drafts'] = []
+    if carousel_scoped:
+        out['carousel_drafts'] = []
+    ordinary, members, drafts, editorial_drafts = set(), {}, [], []
+    carousel_drafts = []
 
     def hold(job, reason, group=None):
         out['held'].append({'job': job['id'], 'reason': reason, 'group': group,
@@ -74,12 +160,21 @@ def effective_production(queue, config):
                                'job_ids': sorted(job_ids), 'message': message})
 
     for job in jobs:
-        assignment = job.get('source_assignment')
-        raw = assignment.get('raw_assignment') if isinstance(assignment, dict) else None
-        if isinstance(raw, str) and raw.strip() == 'Simon':
-            out['excluded'].append({'job': job['id'], 'reason': 'explicit_user_instruction_skip_Simon_continue_Quentin'})
+        # AGENTS r128: a recorded assignment must be exactly Quentin. A job without recorded
+        # evidence (pre-column queue) is classified here and gated by the live row elsewhere.
+        reason = _recorded_assignment_exclusion(job)
+        if reason == 'explicit_user_instruction_skip_Simon_continue_Quentin':
+            out['excluded'].append({'job': job['id'], 'reason': reason})
+        elif reason is not None:
+            out['excluded'].append({'job': job['id'], 'reason': reason, 'source_row': job.get('source_row'),
+                                    'raw_assignment': job['source_assignment'].get('raw_assignment')
+                                    if isinstance(job['source_assignment'], dict) else None})
         elif job.get('source_row') in skipped:
             out['excluded'].append({'job': job['id'], 'reason': skipped[job['source_row']]})
+        elif job['id'] in carousels:
+            _source_bound_carousel(job, carousels, editorials, source_holds, bindings, carousel_drafts, hold, notice)
+        elif job['id'] in editorials or job['id'] in source_holds:
+            _source_bound_editorial(job, editorials, source_holds, bindings, editorial_drafts, hold, notice)
         elif job.get('parent_job_id'):
             members.setdefault(job['parent_job_id'], []).append(job)
         elif job['id'] in bindings:
@@ -97,11 +192,24 @@ def effective_production(queue, config):
     for key in sorted(bindings - known):
         notice('hold', 'binding_without_source_row', None, [],
                f'{key}: production_scope binding has no current source row; nothing is created')
+    for key in sorted((set(editorials) | set(source_holds)) - {j['id'] for j in jobs}):
+        notice('hold', 'binding_without_source_row', None, [],
+               f'{key}: source editorial/hold names no current source row; nothing is created')
+    for key in sorted(set(carousels) - {j['id'] for j in jobs}):
+        notice('hold', 'binding_without_source_row', None, [],
+               f'{key}: source carousel names no current source row; nothing is created')
     for parent in sorted(set(members) - set(groups)):
         for job in members[parent]:
             hold(job, 'missing_source_group', parent)
     for gid in sorted(groups):
         group, children, date = groups[gid], members.get(gid, []), groups[gid].get('date')
+        if (_recorded_assignment_exclusion(group.get('source_job') or {}) is not None
+                or (group.get('source_job') or {}).get('source_row') in skipped):
+            # AGENTS r128: an excluded parent row excludes the whole slot: no child, primary or draft.
+            if gid in bindings:
+                notice('hold', 'binding_on_excluded_source_row', date, [],
+                       f'{gid}: source row is excluded by its Graphic Task assignment; binding inactive', gid)
+            continue
         if group.get('status') != 'expanded':
             # Held groups have no children; expansion already reports their reason.
             if gid in bindings:
@@ -220,8 +328,52 @@ def effective_production(queue, config):
                 hold(job, 'same_slot_ambiguous_with_exception', job.get('parent_job_id'))
                 notice('hold', 'same_slot_ambiguous_with_exception', job.get('date'), [job['id']],
                        f"{job['id']}: non-perfume product shares a slot with a single-master exception; held")
+    # AGENTS r126: an editorial draft shares no (date, slot); every record there is held, none chosen.
+    editorial_blocked = set()
+    for draft in editorial_drafts:
+        key = (draft['date'], draft['slot'])
+        others = [j for j in jobs if j['id'] != draft['id'] and j['id'] not in excluded_ids
+                  and (j.get('date'), j.get('slot')) == key]
+        rivals = [d for d in drafts if (d['date'], d['slot']) == key]
+        if not others and not rivals:
+            out['editorial_drafts'].append(draft)
+            continue
+        editorial_blocked.add(key)
+        hold(draft, 'editorial_slot_conflict')
+        for job in others:
+            if job['id'] in ordinary:
+                ordinary.discard(job['id'])
+                hold(job, 'editorial_slot_conflict', job.get('parent_job_id'))
+        notice('hold', 'editorial_slot_conflict', draft['date'], [draft['id']] + [j['id'] for j in others]
+               + [d['id'] for d in rivals], f"{draft['date']} {draft['slot']}: a source editorial shares its "
+               'posting slot with another record; all held, none chosen')
+    # source-product-carousel-r1: a carousel draft shares no (date, slot) either; every record there is held.
+    carousel_blocked = set()
+    for draft in carousel_drafts:
+        key = (draft['date'], draft['slot'])
+        others = [j for j in jobs if j['id'] != draft['id'] and j['id'] not in excluded_ids
+                  and (j.get('date'), j.get('slot')) == key]
+        rivals = [d for d in drafts if (d['date'], d['slot']) == key]
+        if not others and not rivals:
+            out['carousel_drafts'].append(draft)
+            continue
+        carousel_blocked.add(key)
+        hold(draft, 'carousel_slot_conflict')
+        for job in others:
+            if job['id'] in ordinary:
+                ordinary.discard(job['id'])
+                hold(job, 'carousel_slot_conflict', job.get('parent_job_id'))
+        notice('hold', 'carousel_slot_conflict', draft['date'], [draft['id']] + [j['id'] for j in others]
+               + [d['id'] for d in rivals], f"{draft['date']} {draft['slot']}: a source carousel shares its "
+               'posting slot with another record; all held, none chosen')
     for draft in drafts:
         key = (draft['date'], draft['slot'])
+        if key in carousel_blocked:
+            hold(draft, 'carousel_slot_conflict', draft['parent_job_id'])
+            continue
+        if key in editorial_blocked:
+            hold(draft, 'editorial_slot_conflict', draft['parent_job_id'])
+            continue
         if key in conflicted or key in draft_blocked:
             if key in draft_blocked and key not in conflicted:
                 hold(draft, 'same_slot_ambiguous_with_exception', draft['parent_job_id'])
@@ -237,8 +389,9 @@ def effective_production(queue, config):
 
 def classify(scope, job_id):
     """Return (bucket, entry) for one job id; (None, None) when it is not production work."""
-    for bucket, key in (('ordinary', 'id'), ('exception_drafts', 'id'), ('held', 'job'), ('excluded', 'job')):
-        for entry in scope[bucket]:
+    for bucket, key in (('ordinary', 'id'), ('exception_drafts', 'id'), ('editorial_drafts', 'id'),
+                        ('carousel_drafts', 'id'), ('held', 'job'), ('excluded', 'job')):
+        for entry in scope.get(bucket, []):
             if entry[key] == job_id:
                 return bucket, entry
     return None, None
@@ -257,12 +410,31 @@ def load_effective(root):
         raise ValueError(f'AGENTS r110: data/queue.json is unreadable ({error}); no current queue evidence') from error
     if not isinstance(raw, dict) or not isinstance(raw.get('jobs'), list):
         raise ValueError('AGENTS r110: data/queue.json has no jobs list; no current queue evidence')
-    from read_schedule import expand_multi_perfume_jobs
-    routes_path = root / 'data/state/folder-routes.json'
-    routes = (json.loads(routes_path.read_text()).get('routes', cfg.get('folder_routes', {}))
-              if routes_path.is_file() else cfg.get('folder_routes', {}))
-    queue = expand_multi_perfume_jobs(raw, {**cfg, 'folder_routes': routes})
-    return effective_production(queue, cfg), cfg
+    queue = _expand(root, raw, cfg)
+    scope = effective_production(queue, cfg)
+    # AGENTS r128: expansion rebuilds children from the parent row, so a stored child can never
+    # bypass its parent's assignment. A stored child whose recorded assignment differs from the
+    # parent's (or is not exactly Quentin) is held, never ordinary; the parent decides the rest.
+    saved = {g['id']: g for g in raw.get('groups', []) if isinstance(g, dict) and g.get('kind') == 'multi_perfume'}
+    for child in raw['jobs']:
+        gid = child.get('parent_job_id') if isinstance(child, dict) else None
+        if not gid:
+            continue
+        parent = (saved.get(gid) or {}).get('source_job') or {}
+        if (child.get('source_assignment') == parent.get('source_assignment')
+                and _recorded_assignment_exclusion(child) is None):
+            continue
+        if classify(scope, child['id'])[0] != 'ordinary':
+            continue
+        scope['ordinary'] = [j for j in scope['ordinary'] if j['id'] != child['id']]
+        scope['held'].append({'job': child['id'], 'reason': 'r128_child_assignment_differs_from_parent',
+                              'group': gid, 'date': child.get('date'), 'slot': child.get('slot')})
+        scope['notices'].append({'revision': REVISION, 'channel': 'root_report', 'severity': 'hold',
+                                 'reason': 'r128_child_assignment_differs_from_parent', 'group': gid,
+                                 'date': child.get('date'), 'job_ids': [child['id']],
+                                 'message': f"{child['id']}: stored Graphic Task assignment differs from its "
+                                            f"source group {gid} or is not exactly Quentin; held"})
+    return scope, cfg
 
 
 def require_new_production(root, job_id, *, purpose):
@@ -276,14 +448,118 @@ def require_new_production(root, job_id, *, purpose):
     if '##' in job_id:
         raise ValueError(f'AGENTS r110: {job_id} is an exception draft; it uses its root-managed '
                          f'one-master route, never ordinary {purpose}')
-    scope, _ = load_effective(root)
+    scope, cfg = load_effective(root)
     if scope is None:
         # Fail closed: without current queue evidence no job can be proven ordinary or within the cap.
         raise ValueError(f'AGENTS r110: {job_id} has no current queue evidence (data/queue.json missing); '
                          f'held, no new {purpose}. History and bound requests stay unchanged; not a retry authorization.')
     bucket, entry = classify(scope, job_id)
     if bucket == 'ordinary':
+        # AGENTS r128: the saved queue alone never proves assignment. The fresh live row must
+        # exist under the exact-Quentin parser policy; a missing column, workbook or row holds.
+        try:
+            live = _live_row(cfg, _queue_job(root, job_id))
+        except (ValueError, KeyError, TypeError, OSError) as error:
+            raise ValueError(f'AGENTS r128: {job_id} has no current live Quentin assignment evidence ({error}); '
+                             f'held, no new {purpose}. Not a retry authorization.') from error
+        if live['raw_assignment'].strip() != 'Quentin':
+            raise ValueError(f'AGENTS r128: {job_id} live Graphic Task is not exactly Quentin; no new {purpose}')
         return {'job': job_id, 'status': 'ordinary', 'revision': REVISION}
     reason = (entry or {}).get('reason') or 'not_in_effective_production_scope'
     raise ValueError(f'AGENTS r110: {job_id} is not ordinary new production ({reason}); no new {purpose}. '
                      'Root reports the notice; history and bound requests stay unchanged; not a retry authorization.')
+
+
+def _expand(root, raw, cfg):
+    """The expanded queue Store.inputs uses: joint and multi-perfume children exist only after this."""
+    from read_schedule import expand_multi_perfume_jobs
+    routes_path = Path(root) / 'data/state/folder-routes.json'
+    routes = (json.loads(routes_path.read_text()).get('routes', cfg.get('folder_routes', {}))
+              if routes_path.is_file() else cfg.get('folder_routes', {}))
+    return expand_multi_perfume_jobs(raw, {**cfg, 'folder_routes': routes})
+
+
+def _queue_job(root, job_id):
+    """The job as the effective scope classified it: from the expanded queue, so a child that exists
+    only after selection expansion reaches its live-row check instead of being refused as missing."""
+    root = Path(root)
+    cfg_path = root / 'config/workflow.json'
+    cfg = json.loads(cfg_path.read_text()) if cfg_path.is_file() else {}
+    jobs = _expand(root, json.loads((root / 'data/queue.json').read_text()), cfg).get('jobs', [])
+    hits = [j for j in jobs if isinstance(j, dict) and j.get('id') == job_id]
+    if len(hits) != 1:
+        raise ValueError(f'AGENTS r126: {job_id} is missing or ambiguous in the current queue')
+    return hits[0]
+
+
+def _live_row(cfg, raw):
+    """Fresh scoped live row through the same date-cohort snapshot first-try delivery uses."""
+    import desktop_delivery as desktop
+    from assignment_delivery_source import snapshot, owner_matches
+    _, source = desktop.config_paths(cfg)
+    live = snapshot(source, cfg, [raw])
+    row = live['expected'].get(raw['id'])
+    if live['held_dates'] or not owner_matches(raw, row) or row.get('brief_revision') != raw.get('brief_revision'):
+        raise ValueError(f"AGENTS r126: {raw['id']} live row/assignment/brief differs; held")
+    projection = (live['dates'].get(raw['date']) or {}).get('delivery_header_projection') or {}
+    values = [v for v in projection.get('assignment_values') or []
+              if isinstance(v, dict) and v.get('source_row') == raw.get('source_row')]
+    if len(values) != 1 or not isinstance(values[0].get('raw_assignment'), str):
+        raise ValueError(f"AGENTS r126: {raw['id']} live assignment evidence missing; held")
+    return {**copy.deepcopy(row), 'source_sha256': live['source_sha256'], 'source_file_id': cfg.get('source_file_id'),
+            'source_tab': cfg.get('source_tab'), 'raw_assignment': values[0]['raw_assignment']}
+
+
+def require_editorial(root, job_id, *, purpose):
+    """Twin of require_new_production for the one root-bound source editorial (AGENTS r126).
+
+    Passes only for editorial_drafts, re-reading the live row and the pinned receipt and
+    facts every time; returns the validated objects so callers compare the same values.
+    Never authorizes a retry, ordinary production or a write.
+    """
+    if not isinstance(job_id, str) or not job_id:
+        raise ValueError(f'AGENTS r126: {purpose} requires an exact job id')
+    if '##' in job_id:
+        raise ValueError(f'AGENTS r126: {job_id} is an exception draft, never a source editorial')
+    scope, cfg = load_effective(root)
+    if scope is None:
+        raise ValueError(f'AGENTS r126: {job_id} has no current queue evidence; held, no {purpose}')
+    bucket, entry = classify(scope, job_id)
+    if bucket != 'editorial_drafts':
+        reason = (entry or {}).get('reason') or bucket or 'not_in_effective_production_scope'
+        raise ValueError(f'AGENTS r126: {job_id} is not a bound source editorial ({reason}); no {purpose}')
+    raw = _queue_job(root, job_id)
+    binding = ((cfg.get('production_scope') or {}).get('editorials') or {}).get(job_id)
+    live_row = _live_row(cfg, raw)
+    import source_editorial
+    sha = source_editorial.validate_binding(raw, binding, live_row, Path(root))
+    if sha != entry['binding_sha256']:
+        raise ValueError(f'AGENTS r126: {job_id} editorial binding changed during {purpose}')
+    return {'binding': copy.deepcopy(binding), 'binding_sha256': sha, 'live_row': live_row, 'raw_job': copy.deepcopy(raw)}
+
+
+def require_carousel(root, job_id, *, purpose):
+    """Twin of require_editorial for a root-bound source carousel (source-product-carousel-r1).
+
+    Passes only for carousel_drafts, re-reading the live row and the pinned receipt every time.
+    Never authorizes a retry, ordinary production or a write.
+    """
+    if not isinstance(job_id, str) or not job_id:
+        raise ValueError(f'source-product-carousel-r1: {purpose} requires an exact job id')
+    if '##' in job_id:
+        raise ValueError(f'source-product-carousel-r1: {job_id} is an exception draft, never a source carousel')
+    scope, cfg = load_effective(root)
+    if scope is None:
+        raise ValueError(f'source-product-carousel-r1: {job_id} has no current queue evidence; held, no {purpose}')
+    bucket, entry = classify(scope, job_id)
+    if bucket != 'carousel_drafts':
+        reason = (entry or {}).get('reason') or bucket or 'not_in_effective_production_scope'
+        raise ValueError(f'source-product-carousel-r1: {job_id} is not a bound source carousel ({reason}); no {purpose}')
+    raw = _queue_job(root, job_id)
+    binding = ((cfg.get('production_scope') or {}).get('carousels') or {}).get(job_id)
+    live_row = _live_row(cfg, raw)
+    import source_carousel
+    sha = source_carousel.validate_binding(raw, binding, live_row, Path(root))
+    if sha != entry['binding_sha256']:
+        raise ValueError(f'source-product-carousel-r1: {job_id} carousel binding changed during {purpose}')
+    return {'binding': copy.deepcopy(binding), 'binding_sha256': sha, 'live_row': live_row, 'raw_job': copy.deepcopy(raw)}

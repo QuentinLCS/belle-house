@@ -1,0 +1,22 @@
+{
+  "product_selection_joint": {
+    "note": "config product_selections.<parent> (root adopts through scripts/state_patch.py): keep source_revision and products (each with explicit product_type, every member the same handbag or jewelry type); add joint. Without joint the historical per-item split is unchanged.",
+    "joint": {
+      "slug": "REQUIRED: lowercase slug, distinct from every member slug; the child job is <parent>--<slug>",
+      "product": "REQUIRED: joint label; becomes the child job product, the contract product and the review product_name",
+      "product_type": "REQUIRED: handbag | jewelry (perfume and mixed types are held as joint_product_type_unsupported in v1)"
+    }
+  },
+  "row_product_group": {
+    "revision": "row-product-group-r1",
+    "parent_job": "REQUIRED: the source row job, e.g. 2026-10-21-midday; the contract job is <parent_job>--<joint slug>",
+    "members": [
+      {
+        "id": "REQUIRED: the queued member slug, in queued order",
+        "product": "REQUIRED: the queued member product, exactly",
+        "identity": "REQUIRED: complete handbag_identity or jewelry_identity object of this exact item (scripts/product_types.py), on its own authentic originals; one brand and, for jewelry, one sourced kind across members"
+      }
+    ],
+    "rules": "Identical on all five contracts and in the joint review evidence. Every role shows every member. The contract handbag_identity/jewelry_identity equals the first (lead) member identity. product_inputs are every member's originals in member order; above five direct inputs, image_request prepare derives automatic-input-copies-r2 once root has adopted data/state/authorizations/automatic-input-copies-r2.json. Never a variant_group, never a lead-only contract, no video."
+  }
+}

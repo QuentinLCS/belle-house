@@ -18,6 +18,10 @@ Patch format: {"set": {"key": value, ...}, "assets": [{"id": ..., ...}, ...]}
 Orchestrator-only replacement: {"replace_document": object_or_list}. Restricted
 to reviews, data/queue.json and delivery-source-reconciliations.json; requires
 an expected SHA-256 and retains original bytes in the normal backup/journal.
+Orchestrator-only brand-logo adoption: {"add_brands": [entry, ...], "revision": str}
+on data/state/brand-logos.json appends new verified entries, keeps every existing
+record unchanged, requires an expected SHA-256 and the desktop lock, and validates
+the complete resulting registry against its actual files before any write.
 Use desktop_transaction(root) and pass its desktop_lock handle to apply() for
 worker exclusion across a root-owned sequence. Each file is atomic; this does
 not promise crash-atomic multi-file rollback. Archive/verify old state first.
@@ -59,10 +63,19 @@ ORCHESTRATOR_FILES = ('data/state/image-context-history.json', 'data/state/image
                       'data/state/active-reference-run.json', 'data/state/first-try-delivery-pending.json',
                       'data/state/first-try-generation-attempts.json', 'data/state/first-try-cleanup-completion.json',
                       'data/state/completed-artifact-cleanup-pending.json',
-                      'data/state/production-batches.json')
+                      'data/state/production-batches.json',
+                      'data/state/authorizations/automatic-input-copies-r1.json',  # exact receipts, no directory
+                      'data/state/authorizations/automatic-input-copies-r2.json',  # AGENTS r136 row groups
+                      'data/state/authorizations/automatic-input-copies-r3.json',  # five listed additional roles
+                      # one-off revised Givenchy/Chiquito replacement groups (variant_group.REVISION_JOBS)
+                      'data/state/authorizations/variant-group-revision-2026-10-22-midday.json',
+                      'data/state/authorizations/variant-group-revision-2026-10-24-midday.json')
 # Fields only independent QA (qa) or the review/acceptance system may set.
 COMPOSITOR_FORBIDDEN = {'qa', 'review', 'approved', 'approval', 'policy_accepted', 'delivery_approved',
                         'image_qa_gate', 'image_qa_required', 'palette_qa_gate', 'palette_qa_required', 'bottle_scale_qa_required', 'bottle_scale_qa_gate', 'fourth_closed_box_required', 'fourth_closed_box_gate', 'celebrity_advisory_gate'}
+BRAND_REGISTRY = 'data/state/brand-logos.json'
+# Targets the desktop worker reads under its own lock; writers share that lock.
+DESKTOP_LOCKED = {'config', 'queue', 'source_reconciliations', 'folder_routes', 'brand_logos'}
 
 
 def sha(data):
@@ -90,6 +103,8 @@ def target_kind(path, root):
         return 'queue'
     if path == (root / 'data/state/delivery-source-reconciliations.json').resolve():
         return 'source_reconciliations'
+    if path == (root / BRAND_REGISTRY).resolve():
+        return 'brand_logos'
     reviews = (root / 'data/state/reviews').resolve()
     if path.parent == reviews and path.suffix == '.json' and not path.name.startswith('.'):
         return 'review'
@@ -98,10 +113,20 @@ def target_kind(path, root):
     if path.parent == (root / 'data/state/day-plans').resolve() and re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json', path.name):
         datetime.strptime(path.stem, '%Y-%m-%d')
         return 'orchestrator_state'
-    raise ValueError('Only config/workflow.json, data/state/reviews/<job>.json and the image ledger/legacy registry/source-use audits, queue/source reconciliations are patchable')
+    raise ValueError('Only config/workflow.json, data/state/reviews/<job>.json and the image ledger/legacy registry/source-use audits, queue/source reconciliations and brand-logo registry are patchable')
 
 
 def check(role, kind, patch):
+    if kind == 'brand_logos':
+        if role != 'orchestrator':
+            raise ValueError('Only the orchestrator may change this shared file')
+        if not isinstance(patch, dict) or set(patch) != {'add_brands', 'revision'}:
+            raise ValueError('Brand-logo registry patches must be exactly {"add_brands": [...], "revision": "..."}')
+        if not isinstance(patch['add_brands'], list) or not patch['add_brands'] or any(not isinstance(b, dict) for b in patch['add_brands']):
+            raise ValueError('add_brands must be a non-empty list of brand entries')
+        if not isinstance(patch['revision'], str) or not patch['revision'].strip():
+            raise ValueError('Brand-logo adoption requires a new registry revision')
+        return
     if isinstance(patch,dict) and 'replace_document' in patch:
         if role!='orchestrator':raise ValueError('Only the orchestrator may replace a document')
         if kind not in {'review','queue','source_reconciliations'} or set(patch)!={'replace_document'}:
@@ -148,6 +173,12 @@ def check(role, kind, patch):
 def merge(current, role, patch):
     if 'replace_document' in patch:
         return patch['replace_document']
+    if 'add_brands' in patch:
+        if not isinstance(current.get('brands'), list):
+            raise ValueError('Brand-logo registry has no brands list')
+        if patch['revision'] == current.get('revision'):
+            raise ValueError('Brand-logo adoption requires a new registry revision')
+        return {**current, 'revision': patch['revision'], 'brands': [*current['brands'], *patch['add_brands']]}
     result = dict(current)
     result.update(patch.get('set', {}))
     if 'assets' in patch:
@@ -170,7 +201,7 @@ def merge(current, role, patch):
 
 def lock_path(kind, path, root):
     # Config shares the delivery worker's lock so the worker never reads a half-applied change.
-    return root / 'data/state/desktop-delivery.lock' if kind in {'config','queue','source_reconciliations','folder_routes'} else path.with_name('.' + path.name + '.lock')
+    return root / 'data/state/desktop-delivery.lock' if kind in DESKTOP_LOCKED else path.with_name('.' + path.name + '.lock')
 
 
 @contextmanager
@@ -195,13 +226,15 @@ def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_secon
     path = canonical(path, root)
     kind = target_kind(path, root)
     check(role, kind, patch)
-    if 'replace_document' in patch and (not isinstance(expect_sha256,str) or not re.fullmatch(r'[0-9a-f]{64}',expect_sha256)):
-        raise ValueError('Document replacement requires an exact expected SHA-256')
+    if ('replace_document' in patch or kind == 'brand_logos') and (not isinstance(expect_sha256,str) or not re.fullmatch(r'[0-9a-f]{64}',expect_sha256)):
+        raise ValueError('Document replacement and brand-logo adoption require an exact expected SHA-256')
+    if kind == 'brand_logos' and not path.is_file():
+        raise ValueError('Brand-logo registry must already exist')
     if not basis.strip():
         raise ValueError('Record a basis (why this change is made)')
     lock_file = lock_path(kind, path, root)
     lock_file.parent.mkdir(parents=True, exist_ok=True)
-    borrowed=desktop_lock is not None and kind in {'config','queue','source_reconciliations','folder_routes'}
+    borrowed=desktop_lock is not None and kind in DESKTOP_LOCKED
     if desktop_lock is not None:
         if role!='orchestrator':raise ValueError('Only orchestrator may reuse desktop transaction lock')
         expected_lock=root/'data/state/desktop-delivery.lock'
@@ -224,6 +257,15 @@ def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_secon
             raise ValueError('State changed since the patch was prepared; re-read and rebuild it')
         current = json.loads(before)
         updated = merge(current, role, patch)
+        if kind == 'brand_logos':
+            import sys
+            scripts = str(Path(__file__).resolve().parent)
+            if scripts not in sys.path:
+                sys.path.insert(0, scripts)
+            from brand_logos import validate_manifest
+            if updated['brands'][:len(current['brands'])] != current['brands']:
+                raise ValueError('Brand-logo adoption must keep every existing record unchanged')
+            validate_manifest(updated, root)
         data = (json.dumps(updated, ensure_ascii=False, indent=2) + '\n').encode()
         json.loads(data)  # never write something unparsable
         backups = root / 'data/state/state-patch-backups' / path.name
@@ -232,7 +274,8 @@ def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_secon
         record = {'at': stamp(), 'file': str(path.relative_to(root)), 'role': role, 'basis': basis,
                   'before_sha256': sha(before), 'after_sha256': sha(data),
                   'keys': sorted(patch.get('set', {})), 'assets': [a['id'] for a in patch.get('assets', [])],
-                  **({'operation':'replace_document'} if 'replace_document' in patch else {})}
+                  **({'operation':'replace_document'} if 'replace_document' in patch else {}),
+                  **({'operation':'add_brands','brands_added':[b['id'] for b in patch['add_brands']]} if 'add_brands' in patch else {})}
         journal_path = root / 'data/state/state-patches.jsonl'
         def journal(entry):
             with journal_path.open('a') as f:

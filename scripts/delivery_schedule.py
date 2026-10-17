@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 
 GRANT_SCOPES = {'exact_signatures','all_revisions'}
+EVENT_MODES = ('calendar_horizon','weekly_horizon')  # AGENTS r125/r132: first-try publishes only through saved events
 
 
 def init(c):
@@ -87,12 +88,16 @@ def release(c, jobs, policy):
 
 def eligibility(c, job, queue, cfg, at=None):
     at=at or datetime.now(timezone.utc)
+    horizon={'calendar_horizon':calendar_horizon,'weekly_horizon':weekly_horizon}.get(cfg.get('delivery_policy',{}).get('mode'))
+    # Event modes never release a past posting date, not even under a historical immediate exception.
+    if horizon and horizon(job,cfg,at)['status']=='past':return horizon(job,cfg,at)
     for grant in cfg.get('desktop_delivery',{}).get('immediate_exceptions',[]):
         if grant_problem(grant):continue
         if (job['id'] in grant['jobs']
             and (grant['scope']=='all_revisions' or grant['signatures'].get(job['id'])==job.get('review_signature'))
             and at<datetime.fromisoformat(grant['expires_at'])):
             return {'status':'due','basis':grant['basis'],'exception':grant['id']}
+    if horizon:return horizon(job,cfg,at)
     peers=[j for j in queue['jobs'] if j['date']==job['date']]
     plan=release(c,peers,cfg['delivery_policy'])
     if plan['status']!='scheduled':return plan
@@ -116,3 +121,39 @@ def replan(c, jobs, policy, basis):
     c.execute('INSERT INTO delivery_release_replans VALUES(?,?,?,?,?)',(day,datetime.now(timezone.utc).isoformat(),old['fingerprint'],old['body'],basis))
     c.execute('DELETE FROM delivery_release_days WHERE day=?',(day,))
     return release(c,jobs,policy)
+
+
+def week_start(day):
+    """Monday of the posting date's Monday-Sunday week."""
+    return day-timedelta(days=day.weekday())
+
+
+def week_window(week, zone):
+    """weekly-horizon-r1 (AGENTS r132): week W releases at W-7 09:00 local; its event closes at the end of W's Sunday."""
+    if week.weekday()!=0:raise ValueError('Week must start on Monday: '+week.isoformat())
+    return {'week_start':week.isoformat(),'release_at':datetime.combine(week-timedelta(days=7),time(9),zone).isoformat(),
+            'deadline':datetime.combine(week+timedelta(days=7),time(0),zone).isoformat()}
+
+
+def weekly_horizon(job, cfg, at=None):
+    """Weekly release: every posting date of a week is due from the previous Monday 09:00 local through
+    the end of that date; earlier it waits; past dates never release. No persisted plan."""
+    at=at or datetime.now(timezone.utc)
+    zone=ZoneInfo(cfg.get('delivery_policy',{}).get('timezone','Asia/Ho_Chi_Minh'))
+    today=at.astimezone(zone).date();day=datetime.fromisoformat(job['date']).date()
+    body={**week_window(week_start(day),zone),'posting_date':day.isoformat(),
+          'deadline':datetime.combine(day+timedelta(days=1),time(0),zone).isoformat()}
+    if day<today:return {**body,'status':'past'}
+    return {**body,'status':'due' if at>=datetime.fromisoformat(body['release_at']) else 'waiting'}
+
+
+def calendar_horizon(job, cfg, at=None):
+    """Local-date horizon: today..today+7 is due at any hour; later dates wait for their
+    posting_date-7 09:00 release; past dates never release. No persisted plan."""
+    at=at or datetime.now(timezone.utc)
+    zone=ZoneInfo(cfg.get('delivery_policy',{}).get('timezone','Asia/Ho_Chi_Minh'))
+    today=at.astimezone(zone).date();day=datetime.fromisoformat(job['date']).date()
+    body={'posting_date':day.isoformat(),'release_at':datetime.combine(day-timedelta(days=7),time(9),zone).isoformat(),
+          'deadline':datetime.combine(day+timedelta(days=1),time(0),zone).isoformat()}
+    if day<today:return {**body,'status':'past'}
+    return {**body,'status':'waiting' if day>today+timedelta(days=7) else 'due'}

@@ -1,9 +1,39 @@
 {
-  "input_sheets": {
-    "revision": "authentic-input-sheets-r1",
-    "manifest": {
-      "path": "REQUIRED: contract-relative manifest.json printed by scripts/input_sheets.py stage <contract> (AGENTS r120)",
-      "sha256": "REQUIRED: printed by stage"
+  "automatic_input_copies_r1": {
+    "rule": "MANDATORY for every new ordinary variant_group bag/jewellery contract (AGENTS r131): author the grouped role UNMARKED. Never add input_sheets by hand and never run stage, stage-copies, stage-normalized or stage-auto as a manual fallback.",
+    "new_grouped_contract": {
+      "input_sheets": "OMIT this key entirely"
+    },
+    "prepare": "scripts/image_request.py prepare <unmarked source contract> --reference-run <run-id>: under the adopted standing policy (data/state/authorizations/automatic-input-copies-r1.json) it chooses direct, native lossless sheets, ICC-preserving copies or sRGB copies by arithmetic, stages them once and writes the derived sibling contract <stem>.automatic-input-copies-r1-<sha12>.json (source + input_sheets only). Without the adopted policy it fails the five-input limit honestly; report that, do not stage manually.",
+    "marker_written_by_prepare_only": {
+      "input_sheets": {
+        "revision": "automatic-input-copies-r1",
+        "policy": {
+          "path": "data/state/authorizations/automatic-input-copies-r1.json",
+          "sha256": "WRITTEN BY prepare"
+        },
+        "choice": {
+          "strategy": "native | copies | normalized",
+          "max_edge": "null for native, else 256..1024"
+        },
+        "manifest": {
+          "path": "WRITTEN BY prepare: input-auto/<stem>-<sha12>/manifest.json relative to the contract",
+          "sha256": "WRITTEN BY prepare"
+        }
+      }
+    },
+    "downstream": "Use the request.json that prepare prints and its exact contract {path, sha256} (the derived contract) for preflight, bind, exports and delivery. Never substitute the source draft path; request-id on an eligible source refuses and names the derived contract instead of predicting a source-only id.",
+    "unchanged": "Historical and already-marked contracts (authentic-input-sheets-r1, -identity-r1, smaller-input-copies-r1, normalized-input-copies-r1, including the current Chiquito 720 scoped contracts and requests), focus roles, single identities and additional-generation contracts keep their existing route and bytes; prepare never derives for them.",
+    "cleanup": "input-auto bundles, derived contracts and their pinned sources stay protected from local cleanup until root retires the exact bundle under fresh technical-completion evidence (docs/proposals/automatic-input-copies-r1.md)."
+  },
+  "historical_authentic_input_sheets_r1": {
+    "use": "Existing or explicitly authorized scoped routes only (AGENTS r120); not the default for new contracts.",
+    "input_sheets": {
+      "revision": "authentic-input-sheets-r1",
+      "manifest": {
+        "path": "REQUIRED: contract-relative manifest.json printed by scripts/input_sheets.py stage <contract> (AGENTS r120)",
+        "sha256": "REQUIRED: printed by stage"
+      }
     }
   }
 }

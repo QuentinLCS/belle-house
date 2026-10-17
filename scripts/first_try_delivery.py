@@ -28,10 +28,42 @@ def current_job(store,job):
     queue,cfg=store.inputs();hits=[x for x in queue['jobs'] if x['id']==job];require(len(hits)==1,'Current job missing/ambiguous')
     raw=hits[0]
     from production_scope import load_effective,classify
-    effective,_=load_effective(store.root);require(effective is not None and classify(effective,job)[0]=='ordinary','Current effective production excludes job')
+    effective,_=load_effective(store.root);require(effective is not None,'Current effective production excludes job')
+    editorial=None;carousel=None
+    if classify(effective,job)[0]=='editorial_drafts':
+        # AGENTS r126: the one root-bound source editorial; live binding, never ordinary production.
+        from production_scope import require_editorial
+        editorial=require_editorial(store.root,job,purpose='editorial delivery')
+        require(editorial['raw_job']==raw,'Editorial queue job differs')
+    elif classify(effective,job)[0]=='carousel_drafts':
+        # source-product-carousel-r1: a root-bound source carousel; live binding, never ordinary production.
+        from production_scope import require_carousel
+        carousel=require_carousel(store.root,job,purpose='carousel delivery')
+        require(carousel['raw_job']==raw,'Carousel queue job differs')
+    else:
+        require(classify(effective,job)[0]=='ordinary','Current effective production excludes job')
     _,source=desktop.config_paths(cfg);live=snapshot(source,cfg,[raw]);row=live['expected'].get(job,{})
     require(not live['held_dates'] and owner_matches(raw,row) and raw.get('brief_revision')==row.get('brief_revision'),'Live assignment/row/brief differs')
-    require(str((raw.get('source_assignment') or {}).get('raw_assignment') or '').strip() in ('','Quentin') and raw.get('production_mode')!='real_original_footage','Excluded assignment/footage')
+    # source-row-movement-r1: a job adopted through a hop also needs its own live raw row, header and date exclusions unchanged.
+    from source_row_movement import live_check
+    live_check(store.root,queue,cfg,raw,source,live)
+    # AGENTS r128: a recorded assignment must be exactly Quentin; absent pre-column evidence relies on the live row above.
+    from production_scope import _recorded_assignment_exclusion
+    require(_recorded_assignment_exclusion(raw) is None and raw.get('production_mode')!='real_original_footage','Excluded assignment/footage')
+    if editorial:
+        hold=raw.get('production_hold')
+        require(raw.get('deliverable') is not False and (not hold or hold.get('reason')==editorial['binding']['supersedes_hold_reason']),'Nonproduction source')
+        routes=json.loads((store.root/'data/state/folder-routes.json').read_text())['routes'];ev=store.evidence(job)
+        route=resolve_route(routes,raw,cfg,editorial={'job':job,'binding_sha256':editorial['binding_sha256']})
+        j={**raw,'evidence':ev,'route':route,'review_signature':dd.digest({'raw':raw,'route':route}),'review_context':'first-try-technical-r1','editorial_binding_sha256':editorial['binding_sha256']}
+        return j,cfg
+    if carousel:
+        hold=raw.get('production_hold')
+        require(raw.get('deliverable') is not False and (not hold or hold.get('reason')==carousel['binding']['supersedes_hold_reason']),'Nonproduction source')
+        routes=json.loads((store.root/'data/state/folder-routes.json').read_text())['routes'];ev=store.evidence(job)
+        route=resolve_route(routes,raw,cfg,carousel={'job':job,'binding_sha256':carousel['binding_sha256']})
+        j={**raw,'evidence':ev,'route':route,'review_signature':dd.digest({'raw':raw,'route':route}),'review_context':'first-try-technical-r1','carousel_binding_sha256':carousel['binding_sha256']}
+        return j,cfg
     require(raw.get('deliverable') is not False and not raw.get('production_hold'),'Nonproduction source')
     routes=json.loads((store.root/'data/state/folder-routes.json').read_text())['routes'];ev=store.evidence(job)
     j={**raw,'evidence':ev,'route':resolve_route(routes,raw,cfg),'review_signature':dd.digest({'raw':raw,'route':resolve_route(routes,raw,cfg)}),'review_context':'first-try-technical-r1'}
@@ -43,32 +75,105 @@ def _norm(text):
 def _variant(text):
     return re.sub(r'(\d) ?ml\b', r'\1 ml', _norm(text))
 
+def _moved(store,j,cfg,anchor):
+    """source-row-movement-r1: j at an older workbook of the enrolled verified hop chain, for binding checks only."""
+    if not anchor or anchor==j.get('source_sha256'):return j
+    import source_row_movement
+    inputs=getattr(store,'inputs',None)
+    return source_row_movement.project_job(store.root,inputs()[0] if inputs else {},cfg,j,anchor)
+
+# The keys current_job adds on top of the queue row; review_signature is digest({'raw': row, 'route': route}).
+JOB_DERIVED_KEYS=('evidence','route','review_signature','review_context','editorial_binding_sha256','carousel_binding_sha256')
+
+def moved_since(store,j,cfg,anchor,signature):
+    """A delivery made before an adopted, verified row movement: projecting the current job back to the schedule
+    version recorded at its handoff (source_sha256) reproduces exactly the signature it was delivered under. Without a
+    recorded version, or on any doubt, it is not."""
+    if not anchor or anchor==j.get('source_sha256') or j.get('editorial_binding_sha256') or j.get('carousel_binding_sha256'):
+        return False  # editorial and carousel members never use row movement
+    import source_row_movement
+    raw={k:v for k,v in j.items() if k not in JOB_DERIVED_KEYS}
+    try:projected=source_row_movement.project_job(store.root,store.inputs()[0],cfg,raw,anchor)
+    except (ValueError,OSError,KeyError,TypeError):return False
+    return projected.get('source_sha256')==anchor and dd.digest({'raw':projected,'route':j['route']})==signature
+
+def _binding_view(store,j,binding,cfg):
+    if not isinstance(binding,dict):return j
+    a,w=binding.get('source_sha256'),binding.get('workbook_sha256')
+    require(not (a and w and a!=w),'Conflicting workbook hash aliases')
+    return _moved(store,j,cfg,a or w)
+
 def _check_source_binding(store,j,chain,cfg):
     contract=chain['contract'];evidence=j['evidence']
     from product_types import product_type
     category=product_type(j)
+    # AGENTS r136: a joint row child proves ALL its queued and reviewed members, never the lead identity alone;
+    # a single-item job never carries a row group. Lead identity and product name are checked below as usual.
+    import row_product_group
+    row_product_group.require_job(contract,j,evidence if row_product_group.selection_members(j) is not None else None)
     require(product_type(contract,legacy_default=True)==category,'Generation product category differs')
+    succession=None
     if category=='perfume':
         name=_variant(evidence.get('product_name'));conc=_variant(evidence.get('concentration'));size=_variant(evidence.get('size'))
         require(name and conc and size,'Current perfume evidence missing product_name/concentration/size')
         expected=(name if name.endswith(' '+conc) else name+' '+conc)+' '+size
-        require(_variant(contract.get('product'))==expected,'Generation contract product differs from current perfume evidence')
+        if _variant(contract.get('product'))!=expected:
+            # Only the exact verified r2 succession may keep its pinned legacy product string; no generic bypass.
+            import schedule_source_succession as source_succession
+            require(chain.get('master_sha256') in source_succession.R2_GENERATIONS and 'source_schedule_binding' in contract and 'source_binding' not in contract,'Generation contract product differs from current perfume evidence')
+            succession=source_succession.verify_r2(store,_moved(store,j,cfg,source_succession.SUCCESSOR['sha256']),cfg,chain)
     elif category=='handbag':
         require(isinstance(evidence.get('handbag_identity'),dict) and evidence['handbag_identity'],'Current handbag evidence missing handbag_identity')
         require(contract.get('handbag_identity')==evidence['handbag_identity'],'Generation contract handbag_identity differs')
-        require(contract.get('product')==evidence.get('product_name'),'Generation contract product name differs from current handbag evidence')
+        if contract.get('product')!=evidence.get('product_name'):
+            # AGENTS r118: a grouped role of a valid variant_group shows every variant under the shared label, which is
+            # the current name minus only its final ", <verified focus color>"; validate proves focus == this identity.
+            import variant_group
+            try:group=variant_group.validate(contract)
+            except (ValueError,TypeError,KeyError,AttributeError):group=None
+            facts=evidence['handbag_identity'].get('identity')
+            brand,color=((facts.get(k) or {}).get('value') if isinstance(facts,dict) and isinstance(facts.get(k),dict) else None for k in ('brand','color'))
+            name,label=evidence.get('product_name'),contract.get('product')
+            same=group is not None and chain.get('role')==contract.get('role')
+            shared=same and all(isinstance(x,str) and x and x==x.strip() for x in (brand,color,name,label))
+            suffix=', '+color if shared else ''
+            shared=shared and name[-len(suffix):].casefold()==suffix.casefold() and name[:-len(suffix)]==label and label.startswith(brand+' ')
+            ok=shared and contract.get('role') in group['grouped_roles']
+            # AGENTS r137: the approved focus-alone replacement keeps its job's shared label only under the exact adopted
+            # group-revision receipt listing this contract; consulted only when the grouped rule above does not apply.
+            ok=ok or (shared and _revision_focus_label(store,j,chain,contract,group))
+            require(ok,'Generation contract product name differs from current handbag evidence')
     elif category=='jewelry':
-        require(isinstance(evidence.get('jewelry_identity'),dict) and evidence['jewelry_identity'],'Current jewelry evidence missing jewelry_identity')
-        require(contract.get('jewelry_identity')==evidence['jewelry_identity'],'Generation contract jewelry_identity differs')
-        require(contract.get('product')==evidence.get('product_name'),'Generation contract product name differs from current jewelry evidence')
+        import schedule_source_succession as source_succession
+        if chain.get('master_sha256') in source_succession.R3_GENERATIONS:
+            # Only the four exact retained Cartier masters; r3 checks identity and source together, no generic bypass.
+            succession=source_succession.verify_r3(store,_moved(store,j,cfg,source_succession.SUCCESSOR['sha256']),cfg,chain)
+        else:
+            require(isinstance(evidence.get('jewelry_identity'),dict) and evidence['jewelry_identity'],'Current jewelry evidence missing jewelry_identity')
+            require(contract.get('jewelry_identity')==evidence['jewelry_identity'],'Generation contract jewelry_identity differs')
+            require(contract.get('product')==evidence.get('product_name'),'Generation contract product name differs from current jewelry evidence')
     schedule_binding = contract.get('source_schedule_binding')
     alt_binding = contract.get('source_binding')
     has_schedule = 'source_schedule_binding' in contract
     has_alt = 'source_binding' in contract
-    if has_schedule:
-        _check_binding_fields(j, schedule_binding, cfg)
-    if has_alt:
-        _check_binding_fields(j, alt_binding, cfg)
+    if succession is not None:
+        pass
+    elif has_schedule and not has_alt and chain.get('master_sha256') in (evidence.get('current_schedule_successions') or {}):
+        import schedule_source_succession as source_succession
+        anchored=_moved(store, j, cfg, source_succession.SUCCESSOR['sha256'])
+        if chain['master_sha256'] in source_succession.R2_GENERATIONS:
+            succession=source_succession.verify_r2(store, anchored, cfg, chain)
+        else:
+            source_succession.verify(store, anchored, cfg, chain)
+    elif has_schedule:
+        _check_binding_fields(_binding_view(store, j, schedule_binding, cfg), schedule_binding, cfg)
+    if has_alt and not (succession is not None and category=='jewelry'):
+        # r3 already proved the historical source_binding against its exact row-96 successor.
+        import source_identity_completion as identity_completion
+        if identity_completion.applies(chain, alt_binding):
+            # source-identity-completion-r1: only the ten pinned Bvlgari generations complete a missing source_file_id.
+            alt_binding = identity_completion.complete(store, j, cfg, chain, alt_binding)
+        _check_binding_fields(_binding_view(store, j, alt_binding, cfg), alt_binding, cfg)
     if has_schedule and has_alt:
         require(all(alt_binding.get(k) == schedule_binding.get(k) for k in ('job', 'source_row', 'brief_revision')), 'Conflicting source bindings')
         for k in ('source_sha256', 'workbook_sha256', 'source_file_id'):
@@ -81,7 +186,24 @@ def _check_source_binding(store,j,chain,cfg):
         j_adopt = {**j}
         for k, v in markers.items(): j_adopt.setdefault(k, v)
         verify_current_adoption(store, j_adopt, cfg, chain)
+    # r2 retains its source only with an explicit advisory the delivered record must carry.
+    return succession[2] if succession else None
 
+
+def _revision_focus_label(store,j,chain,contract,group):
+    """True only for the listed focus role of a REVISION_JOBS job whose adopted receipt validates this exact contract
+    (variant_group.revision_change, unchanged). Absent receipt: False; malformed, stale or unlisted: ValueError."""
+    import variant_group
+    job,role,path=contract.get('job'),contract.get('role'),chain.get('contract_path')
+    pair=variant_group.REVISION_ROLES.get(job) if isinstance(job,str) else None
+    root=getattr(store,'root',None) if store is not None else None
+    if not (pair and role==pair['focus'] and job==j.get('id') and root is not None and isinstance(path,str) and path):
+        return False
+    try:
+        receipt=variant_group.revision_change(contract,group,root,Path(root)/path)
+    except (ValueError,TypeError,KeyError,AttributeError,OSError) as exc:
+        raise ValueError('Generation contract product name differs from current handbag evidence; group revision receipt rejected: '+str(exc)) from exc
+    return receipt is not None
 
 def _check_binding_fields(j,binding,cfg):
     require(isinstance(binding,dict) and binding,'Source binding must be a non-empty dict')
@@ -124,11 +246,52 @@ def ordinary_derived(root,job,r):
     require(not claims&(set(r)|set(r.get('asset') or {})),'Cloud-derived ordinary source must not claim generation binding/master or a card')
     return ordinary_source.resolve(root,r['cloud_derived_ordinary'],job,r['role'],r['slot'])
 
+EDITORIAL_SLOT='editorial:square'
+CLOUD_MARKERS=('cloud_derived_half_card','cloud_derived_ordinary')
+
+def _editorial(*records):
+    """AGENTS r126 trigger: the provenance key or the editorial slot/role, so a stripped marker is still checked."""
+    return any('source_editorial' in x or x.get('slot')==EDITORIAL_SLOT or x.get('role')=='editorial' for x in records if isinstance(x,dict))
+
+def _editorial_member(store,body,hit):
+    """Exact editorial member + body: no cloud-derived or ordinary chain markers, equal provenance, live verification."""
+    import source_editorial
+    present=[k for k in (*CLOUD_MARKERS,'generation_binding') if k in hit or k in body]
+    require(not present,'Editorial transfer must not carry cloud-derived markers or an ordinary chain: '+', '.join(present))
+    require('source_editorial' in hit and 'source_editorial' in body and body['source_editorial']==hit['source_editorial'],'Editorial provenance changed')
+    require(body.get('slot')==EDITORIAL_SLOT and hit.get('slot')==EDITORIAL_SLOT,'Editorial slot differs')
+    return source_editorial.verify_member(store.root,body['job'],hit)
+
+CAROUSEL_PREFIX='carousel-'
+CAROUSEL_FORBIDDEN=(*CLOUD_MARKERS,'generation_binding','source_editorial')
+
+def _carousel(*records):
+    """source-product-carousel-r1 trigger: the provenance key or a carousel- role/slot, so a stripped marker is still checked."""
+    return any('source_carousel' in x or str(x.get('role') or '').startswith(CAROUSEL_PREFIX)
+               or str(x.get('slot') or '').startswith(CAROUSEL_PREFIX) for x in records if isinstance(x,dict))
+
+def _carousel_member(store,body,hit):
+    """Exact carousel member + body: no cloud-derived, editorial or ordinary chain markers, equal provenance, live verification."""
+    import source_carousel
+    present=[k for k in CAROUSEL_FORBIDDEN if k in hit or k in body]
+    require(not present,'Carousel transfer must not carry cloud-derived/editorial markers or an ordinary chain: '+', '.join(present))
+    require('source_carousel' in hit and 'source_carousel' in body and body['source_carousel']==hit['source_carousel'],'Carousel provenance changed')
+    require(body.get('slot')==hit.get('slot') and str(hit.get('slot') or '').startswith(CAROUSEL_PREFIX),'Carousel slot differs')
+    return source_carousel.verify_member(store.root,body['job'],hit)
+
 def asset(root,j,r,decode=True,source_cache=None,store=None,cfg=None):
     p=pin(root,{'path':r['path'],'sha256':r['sha256']});require(p.is_relative_to((Path(root)/'outputs').resolve()),'Only finished project outputs may leave')
     require(p.stat().st_size==r['bytes'] and r.get('quality_pass_claimed') is False and isinstance(r.get('known_defects'),list),'Exact bytes and honest advisory required')
     source=pin(root,r['source'])
-    if r.get('cloud_derived_ordinary') is not None:
+    carousel=_carousel(r)
+    editorial=not carousel and _editorial(r)
+    if carousel:
+        import source_carousel
+        source_carousel.verify_member(root,j['id'],r)
+    elif editorial:
+        import source_editorial
+        source_editorial.verify_member(root,j['id'],r)
+    elif r.get('cloud_derived_ordinary') is not None:
         derived=ordinary_derived(root,j['id'],r)
         require(source==Path(derived['source']['path']) and r['source']['sha256']==derived['source']['sha256'],'Cloud-derived ordinary source differs')
         require(set(derived['inherited_defects'])<=set(r['known_defects']),'Cloud-derived inherited defects omitted')
@@ -155,7 +318,8 @@ def asset(root,j,r,decode=True,source_cache=None,store=None,cfg=None):
         expected='studio' if r['role']=='detail' else (r.get('source_photo_role') or r['role'])
         require(chain['role']==expected,'Generation role differs')
         if store is not None and cfg is not None:
-            _check_source_binding(store,j,chain,cfg)
+            advisory=_check_source_binding(store,j,chain,cfg)
+            require(advisory is None or advisory in r['known_defects'],'Retained-source advisory omitted from known defects')
     if decode:
         if p.suffix.lower()=='.mp4':
             from export_media import probe
@@ -163,8 +327,9 @@ def asset(root,j,r,decode=True,source_cache=None,store=None,cfg=None):
         else:
             with Image.open(p) as im:im.load();require(im.width>0 and im.height>0,'Undecodable image')
     a={**r.get('asset',{}),**r,**({'cloud_derived_half_card':derived} if r.get('cloud_derived_half_card') is not None else {}),**({'cloud_derived_ordinary':derived} if r.get('cloud_derived_ordinary') is not None else {}),'path':str(p.relative_to(root)),'product_type':j.get('product_type','perfume'),'file':{'path':str(p.relative_to(root)),'sha256':r['sha256']},'visual_qa_advisory':{'authorization_basis':'Quentin first-try delivery; visual success is not a prerequisite'},'qa':((r.get('existing_actual_qa') or {}).get('record') or {'status':r.get('qa_status','unreviewed'),'known_defects':r['known_defects']})}
-    from photo_set import workflow_fields
-    a.update(workflow_fields(j['evidence']))
+    if not editorial and not carousel:
+        from photo_set import workflow_fields
+        a.update(workflow_fields(j['evidence']))
     require(dd.asset_slot(a)==r['slot'],'Exact delivery slot differs')
     require(a['role']!='notes' or j.get('product_type','perfume')=='perfume','Perfume-only cards')
     return a
@@ -173,12 +338,15 @@ def validate_manifest(store,manifest_path,authorization_path=None):
     p=Path(manifest_path).resolve();m=json.loads(p.read_text());require(m.get('revision')==REVISION and isinstance(m.get('exports'),list) and m['exports'],'First-try manifest required')
     authority(store.root,m['authorization'])
     if authorization_path:require(Path(authorization_path).resolve()==pin(store.root,m['authorization']),'Authority path differs')
-    seen=set();out=[];jobs={};source_cache={}
+    seen=set();names=set();out=[];jobs={};source_cache={}
     for r in m['exports']:
         require((r['job'],r['slot']) not in seen,'Duplicate current slot');seen.add((r['job'],r['slot']))
         if r['job'] not in jobs:jobs[r['job']]=current_job(store,r['job'])
         j,cfg=jobs[r['job']];require(desktop.uploads_enabled(cfg),'Uploads disabled')
         a=asset(store.root,j,r,source_cache=source_cache,store=store,cfg=cfg);dest=desktop.destination(j,cfg)
+        # Resolve the readable name before publishing; aliased roles must not share a destination file.
+        name=desktop.readable_filename(a,Path(r['path']).suffix)
+        require((r['job'],name) not in names,'Duplicate destination filename within job: '+name);names.add((r['job'],name))
         out.append({'job':j,'asset':a,'destination':str(dest),'record':r})
     return {'manifest':{'path':str(p),'sha256':desktop.sha(p)},'authorization':m['authorization'],'members':out}
 
@@ -186,6 +354,22 @@ def authorize_plan(store,j,a,marker):
     authority(store.root,marker['authorization']);p=pin(store.root,marker['manifest']);m=json.loads(p.read_text())
     hits=[r for r in m['exports'] if r['job']==j['id'] and r['asset_id']==a['asset_id'] and r['slot']==dd.asset_slot(a)]
     require(len(hits)==1 and hits[0]['sha256']==a['file']['sha256'],'Exact first-try member not authorized')
+    if _carousel(hits[0],a):
+        # source-product-carousel-r1: plan time verifies the exact carousel member, never a derived/editorial/ordinary chain.
+        present=[k for k in CAROUSEL_FORBIDDEN if k in hits[0] or k in a]
+        require(not present,'Carousel member must not carry cloud-derived/editorial markers or an ordinary chain: '+', '.join(present))
+        require('source_carousel' in hits[0] and a.get('source_carousel')==hits[0]['source_carousel'],'Carousel provenance changed before plan')
+        import source_carousel
+        source_carousel.verify_member(store.root,j['id'],hits[0])
+        return hits[0]
+    if _editorial(hits[0],a):
+        # AGENTS r126: plan time verifies the exact editorial member, never a derived or ordinary chain.
+        present=[k for k in (*CLOUD_MARKERS,'generation_binding') if k in hits[0] or k in a]
+        require(not present,'Editorial member must not carry cloud-derived markers or an ordinary chain: '+', '.join(present))
+        require('source_editorial' in hits[0] and a.get('source_editorial')==hits[0]['source_editorial'],'Editorial provenance changed before plan')
+        import source_editorial
+        source_editorial.verify_member(store.root,j['id'],hits[0])
+        return hits[0]
     if hits[0].get('cloud_derived_half_card') is not None:require(cloud_derived(store.root,j['id'],hits[0])==a.get('cloud_derived_half_card'),'Cloud-derived source/target changed before plan')
     if hits[0].get('cloud_derived_ordinary') is not None:require(ordinary_derived(store.root,j['id'],hits[0])==a.get('cloud_derived_ordinary'),'Cloud-derived ordinary source/target changed before plan')
     return hits[0]
@@ -193,26 +377,65 @@ def authorize_plan(store,j,a,marker):
 def recheck_before_write(store,body,*,check_release=True):
     marker=body['first_try_delivery'];require(marker.get('revision')==REVISION,'Unsupported first-try transfer');authority(store.root,marker['authorization']);p=pin(store.root,marker['manifest']);m=json.loads(p.read_text());hits=[r for r in m['exports'] if r['job']==body['job'] and r['asset_id']==body['asset_id'] and r['slot']==body['slot']]
     require(len(hits)==1 and hits[0]['sha256']==body['sha256'] and (store.root/hits[0]['path']).resolve()==Path(body['source']).resolve(),'Transfer differs from exact authorized member')
-    if hits[0].get('cloud_derived_half_card') is not None or body.get('cloud_derived_half_card') is not None:
-        import cloud_derived_half_card as derived_source
-        derived=cloud_derived(store.root,body['job'],hits[0]);require(body.get('cloud_derived_half_card')==derived,'Cloud-derived provenance changed');derived_source.check_target_body(derived,body)
-    if hits[0].get('cloud_derived_ordinary') is not None or body.get('cloud_derived_ordinary') is not None:
-        import cloud_derived_ordinary as ordinary_source
-        require(hits[0].get('cloud_derived_ordinary') is not None,'Cloud-derived ordinary provenance changed');derived=ordinary_derived(store.root,body['job'],hits[0]);require(body.get('cloud_derived_ordinary')==derived,'Cloud-derived ordinary provenance changed');ordinary_source.check_target_body(derived,body)
+    carousel=_carousel(hits[0],body)
+    editorial=not carousel and _editorial(hits[0],body)
+    if carousel:
+        # source-product-carousel-r1: before any derived block; no derived module is imported for a carousel transfer.
+        _carousel_member(store,body,hits[0])
+    elif editorial:
+        # AGENTS r126: before any derived block; no derived module is imported for an editorial transfer.
+        _editorial_member(store,body,hits[0])
+    else:
+        if hits[0].get('cloud_derived_half_card') is not None or body.get('cloud_derived_half_card') is not None:
+            import cloud_derived_half_card as derived_source
+            derived=cloud_derived(store.root,body['job'],hits[0]);require(body.get('cloud_derived_half_card')==derived,'Cloud-derived provenance changed');derived_source.check_target_body(derived,body)
+        if hits[0].get('cloud_derived_ordinary') is not None or body.get('cloud_derived_ordinary') is not None:
+            import cloud_derived_ordinary as ordinary_source
+            require(hits[0].get('cloud_derived_ordinary') is not None,'Cloud-derived ordinary provenance changed');derived=ordinary_derived(store.root,body['job'],hits[0]);require(body.get('cloud_derived_ordinary')==derived,'Cloud-derived ordinary provenance changed');ordinary_source.check_target_body(derived,body)
     j,cfg=current_job(store,body['job'])
-    require(j['review_signature']==body['signature'],'Current row/route changed')
+    # A completed receipt delivered before an adopted row movement keeps its exact anchored signature; a new write
+    # always binds the current one.
+    require(j['review_signature']==body['signature'] or (body.get('phase')=='handed'
+            and moved_since(store,j,cfg,body.get('source_sha256'),body['signature'])),'Current row/route changed')
     require(str(desktop.destination(j,cfg))==str(Path(body['destination']).parent) and j['route']['id']==body['parent_id'],'Owned destination changed')
     require(desktop.uploads_enabled(cfg) and desktop.sha(body['source'])==body['sha256'],'Master switch/file changed')
     r=hits[0]
-    if r.get('generation_binding') and not r.get('cloud_derived_half_card') and not r.get('cloud_derived_ordinary') and r.get('role')!='video':
+    if r.get('generation_binding') and not r.get('cloud_derived_half_card') and not r.get('cloud_derived_ordinary') and r.get('role')!='video' and not editorial and not carousel:
         import image_request
         chain=image_request.verify_chain(pin(store.root,r['generation_binding']),root=store.root,expected_master_sha256=r['source']['sha256'])
-        _check_source_binding(store,j,chain,cfg)
+        advisory=_check_source_binding(store,j,chain,cfg)
+        require(advisory is None or advisory in (r.get('known_defects') or []),'Retained-source advisory omitted from known defects')
     if check_release:
         _check_eligibility(store,j,cfg)
     return True
 
+def recover_editorial_check(store,body):
+    """AGENTS r126, read-only: exact editorial provenance before interrupted-transfer recovery acts.
+
+    Recovery never publishes, so release timing and route resolution are not rerun here;
+    restoration keeps the existing inode/Drive-ID/backup checks.
+    """
+    marker=body['first_try_delivery'];require(marker.get('revision')==REVISION,'Unsupported first-try transfer');authority(store.root,marker['authorization']);p=pin(store.root,marker['manifest']);m=json.loads(p.read_text())
+    hits=[r for r in m['exports'] if r['job']==body['job'] and r['asset_id']==body['asset_id'] and r['slot']==body['slot']]
+    require(len(hits)==1 and hits[0]['sha256']==body['sha256'] and (store.root/hits[0]['path']).resolve()==Path(body['source']).resolve(),'Transfer differs from exact authorized member')
+    _editorial_member(store,body,hits[0])
+    return True
+
+def recover_carousel_check(store,body):
+    """source-product-carousel-r1, read-only: exact carousel provenance before interrupted-transfer recovery acts."""
+    marker=body['first_try_delivery'];require(marker.get('revision')==REVISION,'Unsupported first-try transfer');authority(store.root,marker['authorization']);p=pin(store.root,marker['manifest']);m=json.loads(p.read_text())
+    hits=[r for r in m['exports'] if r['job']==body['job'] and r['asset_id']==body['asset_id'] and r['slot']==body['slot']]
+    require(len(hits)==1 and hits[0]['sha256']==body['sha256'] and (store.root/hits[0]['path']).resolve()==Path(body['source']).resolve(),'Transfer differs from exact authorized member')
+    _carousel_member(store,body,hits[0])
+    return True
+
 def check_authority(store,body):
+    if _carousel(body):
+        require(not any(k in body for k in (*CLOUD_MARKERS,'source_editorial')),'Carousel transfer must not carry cloud-derived or editorial markers')
+        return recheck_before_write(store,body,check_release=body.get('phase')!='handed')
+    if _editorial(body):
+        require(not any(k in body for k in CLOUD_MARKERS),'Editorial transfer must not carry cloud-derived markers')
+        return recheck_before_write(store,body,check_release=body.get('phase')!='handed')
     if body.get('cloud_derived_half_card') is not None and body.get('phase')=='handed':return completed_derived(store,body)
     if body.get('cloud_derived_ordinary') is not None and body.get('phase')=='handed':return completed_derived(store,body,'cloud_derived_ordinary')
     if body.get('phase')=='handed':

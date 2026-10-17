@@ -116,7 +116,8 @@ class StudioSetVarietyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td, patch('photo_set.require_next_run_contract'), \
                 patch('generation_framing.validate'), patch('drive_reference_review.validate'), \
                 patch('first_try_generation.require_new'), patch.object(request, 'validate_new_direct_profile'), \
-                patch.object(request, 'verify_request', return_value=(r, d)):
+                patch('source_identity_completion.require_fresh'), \
+                patch.object(request, 'verify_request', return_value=(r, d)):  # source binding has its own tests
             root = Path(td); folder = root / 'job/requests/img-r2'; folder.mkdir(parents=True)
             path = folder / 'request.json'; path.write_text('{}')
             sibling = root / 'job/studio-contract.json'
