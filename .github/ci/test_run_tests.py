@@ -16,6 +16,14 @@ class SelectionTests(unittest.TestCase):
         suite = unittest.TestSuite([case('test_product_details'), case('tests.test_product_details'), case('test_other')])
         self.assertEqual([type(t).__module__ for t in run_tests.select([suite], listed)], ['test_other'])
 
+    def test_a_single_class_can_be_listed(self):
+        def named(module, name):
+            cls = type(name, (unittest.TestCase,), {'test_it': lambda self: None, '__module__': module})
+            return cls('test_it')
+        suite = unittest.TestSuite([named('test_a', 'Replay'), named('tests.test_a', 'Replay'), named('test_a', 'Root')])
+        kept = run_tests.select([suite], {'test_a.Replay'})
+        self.assertEqual([type(t).__name__ for t in kept], ['Root'])
+
     def test_nested_suites_are_flattened(self):
         nested = unittest.TestSuite([unittest.TestSuite([case('test_a')]), case('tests.test_b')])
         self.assertEqual(len(run_tests.select([nested], set())), 2)
