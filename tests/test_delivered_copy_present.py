@@ -1,4 +1,4 @@
-"""desktop_delivery.delivered_copy_present: metadata-only proof that a recorded delivery is still the file in Drive."""
+"""desktop_delivery.delivered_copy_present: proof that a recorded delivery is still exactly the file in Drive."""
 import os, sys, tempfile, time, unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,14 +17,24 @@ class DeliveredCopyTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name) / 'Week'; self.folder.mkdir()
         self.file = self.folder / 'hero.png'; self.file.write_bytes(b'x' * 10)
-        self.handed = time.time()
-        os.utime(self.file, (self.handed - 3, self.handed - 3))  # written just before the handoff was recorded
-        self.body = {'destination': str(self.file), 'remote_id': 'ID1', 'bytes': 10, 'handed_at': stamp(self.handed)}
+        self.t = float(int(time.time()) - 600)  # whole seconds: exact through isoformat and utime
+        os.utime(self.file, (self.t, self.t))
+        self.body = {'destination': str(self.file), 'remote_id': 'ID1', 'bytes': 10, 'sha256': desktop.sha(self.file),
+                     'handed_at': stamp(self.t + 2)}
         ids = patch.object(desktop, 'drive_id', side_effect=lambda p: 'ID1'); self.drive_id = ids.start(); self.addCleanup(ids.stop)
 
-    def test_intact_copy_is_delivered_without_reading_its_bytes(self):
-        with patch.object(desktop, 'sha', side_effect=AssertionError('bytes must not be read')):
-            self.assertTrue(desktop.delivered_copy_present(self.body))
+    def online_only(self):
+        p = patch.object(desktop, '_dataless', return_value=True); p.start(); self.addCleanup(p.stop)
+
+    def readback(self, modified, wrapped=True):
+        meta = {'id': 'ID1', 'modified_time': stamp(modified)}
+        return {'metadata': {'structuredContent': meta}} if wrapped else {'metadata': meta}
+
+    # copies Drive keeps on this Mac: exact bytes
+    def test_local_copy_is_delivered_only_with_its_exact_bytes(self):
+        self.assertTrue(desktop.delivered_copy_present(self.body))
+        self.file.write_bytes(b'y' * 10); os.utime(self.file, (self.t + 1, self.t + 1))  # same size, ID and time window
+        self.assertFalse(desktop.delivered_copy_present(self.body))
 
     def test_deleted_replaced_or_resized_copy_is_not_delivered(self):
         self.drive_id.side_effect = lambda p: 'ID2'
@@ -34,41 +44,53 @@ class DeliveredCopyTests(unittest.TestCase):
         self.file.unlink()
         self.assertFalse(desktop.delivered_copy_present(self.body))  # deleted
 
-    def test_copy_edited_in_drive_after_delivery_is_not_delivered(self):
-        later = self.handed + 3600
-        os.utime(self.file, (later, later))  # same size and ID, newer content time
-        self.assertFalse(desktop.delivered_copy_present(self.body))
-        readback = {'metadata': {'structuredContent': repr({'id': 'ID1', 'modified_time': stamp(self.handed + 10)})}}
-        self.assertFalse(desktop.delivered_copy_present({**self.body, 'cloud_readback': repr(readback)}))
-        os.utime(self.file, (self.handed + 9, self.handed + 9))  # within the observed sync delay of Drive's time
-        self.assertTrue(desktop.delivered_copy_present({**self.body, 'cloud_readback': repr(readback)}))
-
-    def test_wrapped_and_unwrapped_readbacks_both_pin_drive_modified_time(self):
-        os.utime(self.file, (self.handed + 60, self.handed + 60))  # edited a minute after delivery, same size and ID
-        meta = {'id': 'ID1', 'modified_time': stamp(self.handed)}
-        for readback in ({'metadata': {'structuredContent': meta}}, {'metadata': meta},
-                         {'metadata': {'id': 'ID1', 'modifiedTime': stamp(self.handed)}}, repr({'metadata': repr(meta)})):
-            with self.subTest(readback=str(readback)[:60]):
-                self.assertFalse(desktop.delivered_copy_present({**self.body, 'cloud_readback': readback}))
-
-    def test_fresh_upload_without_recorded_id_is_vouched_for_only_by_its_exact_local_bytes(self):
-        unbound = {**self.body, 'remote_id': None, 'sha256': desktop.sha(self.file)}
+    def test_unbound_local_copy_is_vouched_for_by_its_exact_bytes(self):
+        unbound = {**self.body, 'remote_id': None}
         self.assertTrue(desktop.delivered_copy_present(unbound))
-        self.assertFalse(desktop.delivered_copy_present({**unbound, 'sha256': 'f' * 64}))  # same size, other bytes
-        with patch.object(desktop, '_dataless', return_value=True):  # online-only: never downloaded to check
-            with self.assertRaisesRegex(OSError, 'online-only'):
-                desktop.delivered_copy_present(unbound)
+        self.assertFalse(desktop.delivered_copy_present({**unbound, 'sha256': 'f' * 64}))
         self.drive_id.side_effect = OSError('Google Drive file identity unavailable')  # not assigned yet: wait
         with self.assertRaises(OSError):
             desktop.delivered_copy_present(unbound)
 
+    # online-only copies: content-version evidence, never a download
+    def test_online_only_copy_uses_drive_modified_time_without_reading_bytes(self):
+        self.online_only()
+        with patch.object(desktop, 'sha', side_effect=AssertionError('online-only bytes must not be read')):
+            for wrapped in (True, False):
+                body = {**self.body, 'cloud_readback': self.readback(self.t, wrapped)}
+                self.assertTrue(desktop.delivered_copy_present(body))
+                os.utime(self.file, (self.t + 60, self.t + 60))  # edited in Drive a minute later
+                self.assertFalse(desktop.delivered_copy_present(body))
+                os.utime(self.file, (self.t, self.t))
+
+    def test_online_only_copy_timestamp_boundaries(self):
+        self.online_only()
+        body = {**self.body, 'cloud_readback': self.readback(self.t)}
+        for delay, delivered in ((0.7, True), (1.0, True), (1.2, False), (5.0, False)):
+            with self.subTest(delay=delay):
+                os.utime(self.file, (self.t + delay, self.t + delay))
+                self.assertIs(desktop.delivered_copy_present(body), delivered)
+
+    def test_online_only_copy_uses_a_content_verified_marker_exactly(self):
+        self.online_only()
+        marked = {**self.body, 'content_verified': {'mtime': self.t, 'sha256': self.body['sha256']}}
+        self.assertTrue(desktop.delivered_copy_present(marked))
+        os.utime(self.file, (self.t + 1, self.t + 1))  # any later edit moves the time
+        self.assertFalse(desktop.delivered_copy_present(marked))
+        stale = {**marked, 'content_verified': {'mtime': self.t + 1, 'sha256': 'f' * 64}}  # marker for other bytes
+        with self.assertRaisesRegex(OSError, 'no content-version evidence'):
+            desktop.delivered_copy_present(stale)
+
+    def test_online_only_copy_without_evidence_or_id_is_unverifiable(self):
+        self.online_only()
+        with self.assertRaisesRegex(OSError, 'no content-version evidence'):  # the handoff time is not evidence
+            desktop.delivered_copy_present(self.body)
+        with self.assertRaisesRegex(OSError, 'online-only'):
+            desktop.delivered_copy_present({**self.body, 'remote_id': None})
+
     def test_unreachable_drive_folder_raises_instead_of_republishing(self):
         with self.assertRaisesRegex(OSError, 'Drive destination unavailable'):
             desktop.delivered_copy_present({**self.body, 'destination': str(self.folder.parent / 'Gone' / 'hero.png')})
-
-    def test_delivery_without_a_recorded_content_time_is_unverifiable(self):
-        with self.assertRaisesRegex(OSError, 'no recorded content time'):
-            desktop.delivered_copy_present({k: v for k, v in self.body.items() if k != 'handed_at'})
 
 
 if __name__ == '__main__':

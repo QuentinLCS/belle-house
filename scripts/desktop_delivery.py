@@ -1300,22 +1300,21 @@ def log_signature(value):
 
 
 def delivered_copy_present(body):
-    """Proof that a recorded delivery is still the file in Drive, without downloading anything: with a recorded Drive ID
-    it reads metadata only; without one it hashes the exact bytes only while Drive keeps them on this Mac (an
-    online-only placeholder raises instead), so it stays safe for online-only files under launchd. A missing file, another Drive ID, another size or a later edit is not
-    delivered; an unreachable folder, a file Drive has not identified yet or a delivery without a recorded time raises,
-    so a run holds instead of publishing everything again."""
+    """Proof that a recorded delivery is still exactly the file in Drive, without ever downloading it.
+    A copy Drive keeps on this Mac is hashed against the recorded sha256. An online-only copy needs content-version
+    evidence instead: Drive's own modified_time from the cloud readback, or a content_verified marker left by a one-time
+    exact-byte check (Drive moves the modification time on any edit). A missing file or another Drive ID or size is not
+    delivered; an unreachable folder, a copy without an ID or without that evidence raises, so a run holds."""
     path=Path(body.get('destination') or '')
     if not path.parent.is_dir():raise OSError('Drive destination unavailable: '+str(path.parent))
     if path.is_symlink() or not path.is_file():return False
     current=drive_id(path)  # raises while Drive has not assigned an ID to a fresh upload: unverifiable for now
-    if body.get('remote_id'):
-        if current!=body['remote_id']:return False
-    else:  # never bound to an ID: only its exact bytes vouch for it, read only while Drive keeps them on this Mac
-        if _dataless(path):raise OSError('Unbound delivered copy is online-only; not downloaded to verify it: '+str(path))
-        if not body.get('sha256') or sha(path)!=body['sha256']:return False
+    if body.get('remote_id') and current!=body['remote_id']:return False
     st=path.stat()
     if body.get('bytes') is not None and st.st_size!=body['bytes']:return False
+    if not _dataless(path):
+        return bool(body.get('sha256')) and sha(path)==body['sha256']
+    if not body.get('remote_id'):raise OSError('Unbound delivered copy is online-only; not downloaded to verify it: '+str(path))
     return st.st_mtime<=_content_version_limit(body)
 
 
@@ -1325,8 +1324,8 @@ def _dataless(path):
 
 
 def _content_version_limit(body):
-    """Latest modification time of the delivered content: Drive's recorded modified_time (local copies observed at most
-    0.7 s later), else the handoff time (observed at most 20 s later). An edit in Drive moves the time past it."""
+    """Latest modification time of the delivered content for an online-only copy: Drive's recorded modified_time
+    (local copies observed at most 0.7 s later) or a content_verified marker's exact time. Nothing else is evidence."""
     import ast
     parse=lambda v:ast.literal_eval(v) if isinstance(v,str) else v
     try:  # wrapped ({'structuredContent': {...}}) or unwrapped metadata, as verify_cloud accepts and stores them
@@ -1335,9 +1334,11 @@ def _content_version_limit(body):
         modified=meta.get('modified_time') or meta.get('modifiedTime')
     except (ValueError,SyntaxError,AttributeError):
         modified=None
-    if modified:return datetime.fromisoformat(modified.replace('Z','+00:00')).timestamp()+5
-    if body.get('handed_at'):return datetime.fromisoformat(body['handed_at'].replace('Z','+00:00')).timestamp()+120
-    raise OSError('Delivered copy has no recorded content time: '+str(body.get('destination')))
+    if modified:return datetime.fromisoformat(modified.replace('Z','+00:00')).timestamp()+1
+    marker=body.get('content_verified')
+    if isinstance(marker,dict) and isinstance(marker.get('mtime'),(int,float)) and marker.get('sha256')==body.get('sha256'):
+        return marker['mtime']
+    raise OSError('Online-only delivered copy has no content-version evidence: '+str(body.get('destination')))
 
 
 def worker_log():

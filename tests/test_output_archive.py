@@ -139,6 +139,34 @@ class ArchiveTests(unittest.TestCase):
         result = archive.package(self.store, snapshot, self.parent, 'parent')
         self.assertEqual(result['status'], 'awaiting_cloud_verification')
 
+    def test_job_cleanup_records_an_outside_dependency_seen_only_by_the_last_refresh(self):
+        import reusable_inputs
+        from unittest.mock import patch
+        art=self.root/'outputs/library/art.png';art.parent.mkdir(parents=True);art.write_bytes(b'reusable artwork')
+        real=reusable_inputs.refresh
+        def late(root,index,**k):  # a spec in the job's tree gained the declaration after discovery
+            fresh=real(root,index,**k)
+            fresh[str(art)]={'sha256':set(),'declared_by':[{'source':str(self.tree/'notes-spec.json'),'field':'layers[].notes[].png'}]}
+            return fresh
+        with patch.object(reusable_inputs,'refresh',side_effect=late):
+            result=archive.cleanup_delivered_outputs(self.store)
+        self.assertEqual(result['jobs'][0]['status'],'removed');self.assertFalse(self.tree.exists())
+        self.assertIn(str(art),reusable_inputs.discover(self.root))
+
+    def test_rewritten_job_cleanup_record_keeps_the_outside_inputs_it_carried(self):
+        import reusable_inputs
+        art=self.root/'outputs/library/art.png';art.parent.mkdir(parents=True);art.write_bytes(b'reusable artwork')
+        carried={'path':'outputs/library/art.png','sha256':None,'declared_by':[{'source':'gone','field':'layers[].notes[].png'}]}
+        real=archive.retained_inputs
+        def prior_then_real(store,record_job,roots,protected,index):  # the record being replaced carried the art
+            archive.save(store,{'job':record_job,'retained_library_inputs':[carried]})
+            return real(store,record_job,roots,protected,index)
+        from unittest.mock import patch
+        with patch.object(archive,'retained_inputs',side_effect=prior_then_real):
+            result=archive.cleanup_delivered_outputs(self.store)
+        self.assertEqual(result['jobs'][0]['status'],'removed')
+        self.assertIn(str(art),reusable_inputs.discover(self.root))
+
     def test_final_only_cleanup_removes_masters_without_creating_archive(self):
         result = archive.cleanup_delivered_outputs(self.store)
         self.assertFalse(self.tree.exists())
@@ -398,6 +426,36 @@ class ArchiveTests(unittest.TestCase):
         archive.cleanup_delivered_outputs(self.store)
         self.assertFalse((self.root/'outputs/logo-rollout-r77').exists() or (self.root/'outputs/scent-completeness-r79').exists())
         self.assertTrue(art.exists());self.assertIn(str(art),reusable_inputs.discover(self.root))  # still protected afterwards
+
+    def test_outside_dependency_seen_only_by_the_last_refresh_is_recorded(self):
+        import reusable_inputs
+        from unittest.mock import patch
+        art=self.root/'outputs/library/art.png';art.parent.mkdir(parents=True);art.write_bytes(b'reusable artwork')
+        folder=self.root/'outputs/logo-rollout-r77';folder.mkdir()
+        (folder/'batch.json').write_text(json.dumps({'job':self.job}))
+        (folder/'contact-sheet.png').write_bytes(b'obsolete shared sheet')
+        real=reusable_inputs.refresh
+        def late(root,index,**k):  # the batch's spec gained the declaration after discovery
+            fresh=real(root,index,**k)
+            fresh[str(art)]={'sha256':set(),'declared_by':[{'source':str(folder/'notes-spec.json'),'field':'layers[].notes[].png'}]}
+            return fresh
+        with patch.object(reusable_inputs,'refresh',side_effect=late):
+            archive.cleanup_delivered_outputs(self.store)
+        self.assertFalse(folder.exists())
+        self.assertIn(str(art),reusable_inputs.discover(self.root))  # carried by the cleanup record
+
+    def test_rewritten_cleanup_record_keeps_the_outside_inputs_it_carried(self):
+        import reusable_inputs
+        art=self.root/'outputs/library/art.png';art.parent.mkdir(parents=True);art.write_bytes(b'reusable artwork')
+        prior={'job':'cleanup-batch:logo-rollout-r77','retained_library_inputs':[{'path':'outputs/library/art.png','sha256':None,
+               'declared_by':[{'source':'gone','field':'layers[].notes[].png'}]}]}
+        archive.save(self.store,prior)  # its declaring spec was deleted by that earlier cleanup
+        folder=self.root/'outputs/logo-rollout-r77';folder.mkdir()
+        (folder/'batch.json').write_text(json.dumps({'job':self.job}))
+        (folder/'contact-sheet.png').write_bytes(b'obsolete shared sheet')
+        archive.cleanup_delivered_outputs(self.store)
+        self.assertFalse(folder.exists())
+        self.assertIn(str(art),reusable_inputs.discover(self.root))
 
     def test_shared_logo_batch_with_undelivered_owner_is_preserved(self):
         folder=self.root/'outputs/logo-rollout-r77';folder.mkdir()

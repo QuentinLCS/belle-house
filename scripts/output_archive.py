@@ -50,6 +50,22 @@ def save(store, r):
     finally: os.close(fd)
 
 
+def retained_inputs(store, record_job, roots, protected, index):
+    """retained_library_inputs for a cleanup record about to be saved: the declared inputs kept inside its roots,
+    the outside inputs whose only declarers it deletes (from the freshest index), and the outside inputs the record
+    being replaced already carried, which may now be declared only by it."""
+    items=[protected[k] for k in sorted(protected)]
+    items+=[v for _,v in sorted(reusable_inputs.declared_only_within(store.root,roots,index).items())]
+    seen={x['path'] for x in items}
+    try:prior=json.loads(journal(store,record_job).read_text()).get('retained_library_inputs') or []
+    except (OSError,ValueError):prior=[]
+    for item in prior:
+        rel=item.get('path') if isinstance(item,dict) else None
+        if isinstance(rel,str) and rel not in seen and (store.root/rel).is_file():
+            items.append(item);seen.add(rel)
+    return items
+
+
 def fingerprint(store, job):
     queue, cfg = store.inputs()
     raw = next((j for j in queue['jobs'] if j['id'] == job), None)
@@ -545,12 +561,12 @@ def cleanup_shared_batches(store, groups, opened, dry_run=False, current_binding
             for job in owners:
                 assert_cleanup_binding_current(store,job,bindings[job])
                 assert_output_cleanup_scope(store,[rel],bindings[job],scopes[job])
-            if set(reusable_inputs.protected_within(store.root,[rel],reusable_inputs.refresh(store.root,declared,store=store)))!=set(protected):
+            fresh=reusable_inputs.refresh(store.root,declared,store=store)
+            if set(reusable_inputs.protected_within(store.root,[rel],fresh))!=set(protected):
                 raise ValueError('Reusable library input declarations changed before removal')
+            r['retained_library_inputs']=retained_inputs(store,r['job'],[rel],protected,fresh)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             holds.append({'path':rel,'reason':str(exc),'bytes':total});continue
-        outside=reusable_inputs.declared_only_within(store.root,[rel],declared)  # their only declarers are being deleted
-        r['retained_library_inputs']=[protected[k] for k in sorted(protected)]+[outside[k] for k in sorted(outside)]
         save(store,r)
         reusable_inputs.forget_declarers(declared,store.root,[rel],r['retained_library_inputs'],'output-archive:'+r['job'])
         try:reusable_inputs.remove_except(folder,protected,store.root)
@@ -1206,7 +1222,7 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
                 'cleanup_binding':{k:binding[k] for k in ('review_signature','expected_files','expected_files_sha256','required_roles')},
                 'cloud_readback':{'checked_at':dd.stamp(),'basis':'Complete current review signature and exact expected-file cloud_verified receipts; masters and intermediates explicitly discarded'},
                 'final_transfer_ids':[t['id'] for t in transfers],'local_bytes_removed':0,
-                'retained_library_inputs':[protected[k] for k in sorted(protected)]+[v for _,v in sorted(reusable_inputs.declared_only_within(store.root,roots,declared).items())]}
+                'retained_library_inputs':[]}
             if binding.get('technical_availability_complete'):
                 r['technical_completion']={k:binding[k] for k in ('technical_availability_complete',
                     'quality_pass_claimed','known_defects','retained_evidence','completion_plan')}
@@ -1226,8 +1242,10 @@ def _cleanup_delivered_outputs(store, dry_run=False, jobs=None):
                     for rel in inferred[job]:inferred_directory_proof(store,rel,job,latest_rows)
                 no_borrowed_sources(store,job,roots,{*protected,*(a for v in protected.values() for a in v['aliases'])})
                 # Change-aware recheck of the whole indexed domain before any unlink.
-                if set(reusable_inputs.protected_within(store.root,roots,reusable_inputs.refresh(store.root,declared,store=store)))!=set(protected):
+                fresh=reusable_inputs.refresh(store.root,declared,store=store)
+                if set(reusable_inputs.protected_within(store.root,roots,fresh))!=set(protected):
                     raise ValueError('Reusable library input declarations changed before removal')
+                r['retained_library_inputs']=retained_inputs(store,job,roots,protected,fresh)
             except (ValueError, KeyError, TypeError, OSError) as exc:
                 holds.append({'job':job,'reason':str(exc)});continue
             save(store,r)
