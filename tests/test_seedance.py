@@ -211,6 +211,28 @@ class HDSubmission(unittest.TestCase):
    mocked.assert_not_called()
   with connect(self.db) as c:r=c.execute('SELECT status,actual_usd FROM requests').fetchone()
   self.assertEqual((r['status'],r['actual_usd']),('not_submitted',0))
+ def test_live_reassignment_after_reservation_releases_it_and_sends_nothing(self):
+  # AGENTS r128: the exact-Quentin live row is re-read just before the sole POST
+  from unittest.mock import patch
+  def live(cfg,raw):
+   reserved=self.db.exists() and connect(self.db).execute('SELECT 1 FROM requests').fetchone()
+   return {**raw,'raw_assignment':'Simon' if reserved else 'Quentin'}
+  with patch('production_scope._live_row',side_effect=live),patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'nothing was sent'):_seedance.submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  with connect(self.db) as c:r=c.execute('SELECT status,actual_usd FROM requests').fetchone()
+  self.assertEqual((r['status'],r['actual_usd']),('not_submitted',0))
+ def test_unexpected_lookup_error_after_reservation_releases_it(self):
+  from unittest.mock import patch
+  real=_seedance.refuse_joint_video;calls=[]
+  def flaky(*a):
+   calls.append(1)
+   if len(calls)>1:raise KeyError('members')  # a malformed queue entry at the final check
+   return real(*a)
+  with patch('seedance.refuse_joint_video',side_effect=flaky),patch('seedance.api') as mocked:
+   with self.assertRaisesRegex(ValueError,'nothing was sent'):_seedance.submit(self.path,'one',self.root,self.db)
+   mocked.assert_not_called()
+  with connect(self.db) as c:self.assertEqual(c.execute('SELECT status FROM requests').fetchone()['status'],'not_submitted')
  def test_source_mutation_blocks(self):
   from seedance import prepare_payload
   (self.root/'prompt.txt').write_text('Changed after authorization')

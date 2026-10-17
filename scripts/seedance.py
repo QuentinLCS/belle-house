@@ -459,12 +459,14 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
                     raise ValueError('Video inspiration usage changed before submission')
             from video_studio_selection import validate as validate_studio
             validate_studio(p, root)  # exact current master/review/source again before the sole POST
+            from production_scope import require_new_production
+            require_new_production(root,job,purpose='video submission')  # live exact-Quentin row again (AGENTS r128)
             refuse_joint_video(root,job,json.loads((root/f'data/state/reviews/{job}.json').read_text()),p)  # adopted after the reservation: release it, send nothing
             # Re-run every budget rule against fresh config and activation, excluding this reservation.
             with connect(db) as c:
                 c.execute('BEGIN IMMEDIATE')
                 spending_checks(c,request_id,h,activation_evidence(root),fresh,payload['duration'],automatic_day,recheck=True,posting_day=posting_day_of(job))
-    except (ValueError,OSError,KeyError,TypeError):still=False  # nothing was sent yet: release the reservation
+    except (ValueError,OSError,KeyError,TypeError,AttributeError):still=False  # nothing was sent yet: release the reservation
     if fresh.get('paid_generation_enabled') is not True or sha(plan_path)!=plan_hash or not still:
         # Proven non-submission: release the reservation (row kept for audit).
         with connect(db) as c:c.execute("UPDATE requests SET status='not_submitted',actual_usd=0,usage_tokens=0 WHERE id=?",(request_id,))
