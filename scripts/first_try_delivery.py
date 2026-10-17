@@ -82,6 +82,21 @@ def _moved(store,j,cfg,anchor):
     inputs=getattr(store,'inputs',None)
     return source_row_movement.project_job(store.root,inputs()[0] if inputs else {},cfg,j,anchor)
 
+# The keys current_job adds on top of the queue row; review_signature is digest({'raw': row, 'route': route}).
+JOB_DERIVED_KEYS=('evidence','route','review_signature','review_context','editorial_binding_sha256','carousel_binding_sha256')
+
+def moved_since(store,j,cfg,anchor,signature):
+    """A delivery made before an adopted, verified row movement: projecting the current job back to the schedule
+    version recorded at its handoff (source_sha256) reproduces exactly the signature it was delivered under. Without a
+    recorded version, or on any doubt, it is not."""
+    if not anchor or anchor==j.get('source_sha256') or j.get('editorial_binding_sha256') or j.get('carousel_binding_sha256'):
+        return False  # editorial and carousel members never use row movement
+    import source_row_movement
+    raw={k:v for k,v in j.items() if k not in JOB_DERIVED_KEYS}
+    try:projected=source_row_movement.project_job(store.root,store.inputs()[0],cfg,raw,anchor)
+    except (ValueError,OSError,KeyError,TypeError):return False
+    return projected.get('source_sha256')==anchor and dd.digest({'raw':projected,'route':j['route']})==signature
+
 def _binding_view(store,j,binding,cfg):
     if not isinstance(binding,dict):return j
     a,w=binding.get('source_sha256'),binding.get('workbook_sha256')
@@ -378,7 +393,10 @@ def recheck_before_write(store,body,*,check_release=True):
             import cloud_derived_ordinary as ordinary_source
             require(hits[0].get('cloud_derived_ordinary') is not None,'Cloud-derived ordinary provenance changed');derived=ordinary_derived(store.root,body['job'],hits[0]);require(body.get('cloud_derived_ordinary')==derived,'Cloud-derived ordinary provenance changed');ordinary_source.check_target_body(derived,body)
     j,cfg=current_job(store,body['job'])
-    require(j['review_signature']==body['signature'],'Current row/route changed')
+    # A completed receipt delivered before an adopted row movement keeps its exact anchored signature; a new write
+    # always binds the current one.
+    require(j['review_signature']==body['signature'] or (body.get('phase')=='handed'
+            and moved_since(store,j,cfg,body.get('source_sha256'),body['signature'])),'Current row/route changed')
     require(str(desktop.destination(j,cfg))==str(Path(body['destination']).parent) and j['route']['id']==body['parent_id'],'Owned destination changed')
     require(desktop.uploads_enabled(cfg) and desktop.sha(body['source'])==body['sha256'],'Master switch/file changed')
     r=hits[0]

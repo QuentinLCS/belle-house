@@ -56,7 +56,7 @@ def _delivered(store,job,slot,sha,live):
     sig,parent,dest,j,cfg=live[job]
     if not (row['signature']==b.get('signature') and b.get('parent_id')==parent and str(Path(b.get('destination') or '.').parent)==dest):
         return False
-    if sig!=row['signature'] and not _moved_since(store,j,cfg,b.get('source_sha256'),row['signature']):
+    if sig!=row['signature'] and not ftd.moved_since(store,j,cfg,b.get('source_sha256'),row['signature']):
         return False  # any other change of the current row keeps the member pending
     with store.connect() as c:marker=desktop.content_marker(c,row['id'])
     try:present=desktop.delivered_copy_present(b,marker)  # the recorded file must still be the one in Drive
@@ -68,17 +68,6 @@ def _delivered(store,job,slot,sha,live):
         else:  # disproved (missing, replaced, resized or other bytes): never vouch for it again, local or evicted
             desktop.drop_content_marker(c,row['id'])
     return present
-
-def _moved_since(store,j,cfg,anchor,signature):
-    """A delivery made before an adopted, verified row movement: projecting the current job back to the schedule
-    version recorded at its handoff reproduces exactly the signature it was delivered under. Without a recorded version,
-    or on any doubt, it is not."""
-    if not anchor or anchor==j.get('source_sha256'):return False
-    import source_row_movement
-    raw={k:v for k,v in j.items() if k not in ('evidence','route','review_signature','review_context')}
-    try:projected=source_row_movement.project_job(store.root,store.inputs()[0],cfg,raw,anchor)
-    except (ValueError,OSError,KeyError,TypeError):return False
-    return projected.get('source_sha256')==anchor and desktop.dd.digest({'raw':projected,'route':j['route']})==signature
 
 def subsets(store,ident,today,live):
     """Immutable per-date subsets of the pinned manifest. Past dates and exact delivered members are dropped

@@ -1415,7 +1415,7 @@ def verify_delivered_copies(store,desktop_lock,since):
             out['checked']+=1;body=json.loads(row['body'])
             try:path=Path(effective_receipt(c,row['id'],body)['destination'])
             except ValueError:out['unresolved']+=1;continue
-            if not path.is_file():out['missing']+=1;continue
+            if not path.is_file():out['missing']+=1;drop_content_marker(c,row['id']);continue
             try:marked=record_marker(c,row['id'],path,body.get('sha256'),'exact-byte check of the Drive copy (verify-delivered-copies)')
             except OSError:out['changed_while_hashed']+=1;continue  # an online-only copy is downloaded once here
             if marked:out['marked']+=1

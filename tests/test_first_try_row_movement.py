@@ -149,6 +149,29 @@ class DeliveredSlot(Moved):
         record(signature='other');self.assertFalse(delivered())  # a projection that does not reproduce it: still pending
         record(source_sha256=j['source_sha256']);self.assertFalse(delivered())  # recorded at the current version: no move
 
+    def test_completed_receipt_check_accepts_a_delivery_made_before_an_adopted_move(self):
+        old,_=self.current(self.plain,base(),'before')
+        j,cfg=self.current(self.q,[extra(17)]+base(),'after')
+        out=self.tmp/'outputs/hero-square.png';out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(b'first-try hero bytes')
+        dest=self.tmp/'drive/leaf';dest.mkdir(parents=True,exist_ok=True);h=desktop.sha(out)
+        manifest=self.tmp/'manifest.json';manifest.write_text(json.dumps({'exports':[{'job':JOB,'asset_id':'hero-square','slot':'hero:square','sha256':h,'path':'outputs/hero-square.png'}]}))
+        def receipt(**change):
+            return {'job':JOB,'asset_id':'hero-square','slot':'hero:square','sha256':h,'source':str(out),'signature':old['review_signature'],
+                    'destination':str(dest/'01-hero-square.png'),'parent_id':'route','phase':'handed','source_sha256':old['source_sha256'],
+                    'first_try_delivery':{'revision':ftd.REVISION,'manifest':{'path':'manifest.json','sha256':desktop.sha(manifest)},'authorization':{}},**change}
+        store=Store(self.tmp,self.q)
+        def check(body,job=j):
+            with patch.object(ftd,'authority'),patch.object(ftd,'current_job',return_value=(job,cfg)),\
+                 patch.object(ftd.desktop,'destination',return_value=dest),patch.object(ftd.desktop,'uploads_enabled',return_value=True):
+                return ftd.recheck_before_write(store,body,check_release=False)
+        self.assertTrue(check(receipt()))  # cleanup accepts the receipt delivered before the adopted movement
+        for change in ({'source_sha256':None},{'phase':'writing'}):  # no recorded version / a new write: strict
+            with self.subTest(change=change),self.assertRaisesRegex(ValueError,'Current row/route changed'):check(receipt(**change))
+        with self.assertRaisesRegex(ValueError,'Current row/route changed'):  # a changed route is not a row movement
+            check(receipt(),job={**j,'route':{'id':'route-2'}})
+        with self.assertRaisesRegex(ValueError,'Current row/route changed'):  # nor is a changed brief
+            check(receipt(),job={**j,'brief_revision':'another brief'})
+
     def test_exact_existing_destination_is_skipped_despite_new_signature(self):
         old,_=self.current(self.plain,base(),'before')
         j,_=self.current(self.q,[extra(17)]+base(),'after')
