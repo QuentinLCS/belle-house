@@ -146,14 +146,14 @@ class DiscoveryTests(Project):
                 kept = {p for p, v in declared.items() if any(d['field'].startswith(KEPT) for d in v['declared_by'])}
                 self.assertEqual(kept, independent(root, source, folder) - {os.path.normpath(str(root / sheets.POLICY_PATH_R2))})
 
-    def test_changed_r2_manifest_protects_every_bundle_file_and_the_derived_contract(self):
+    def test_changed_r2_manifest_holds_every_cleanup(self):
+        # the originals outside the bundle are only listed in the manifest: once it changes, nothing knows them
         root = self.project()
         source, derived, folder = make_row_bundle(root, 'data/references/run-a/prep')
         manifest = folder / 'manifest.json'
         manifest.write_text(manifest.read_text().replace('"copies"', '"copies" ', 1))
-        declared = reusable_inputs.discover(root)
-        self.assertLessEqual(bundle_files(folder) | {str(derived)}, set(declared))
-        self.assertIn(os.path.normpath(str(root / sheets.POLICY_PATH_R2)), declared)  # policy independent of manifest
+        with self.assertRaisesRegex(ValueError, 'provenance is unverifiable'):
+            reusable_inputs.discover(root)
 
 
 class R1UnchangedTests(Project):

@@ -228,13 +228,18 @@ def run(store, request, desktop_lock=None):
                 'deferred': job.get('delivery_deferred', {}),
                 **({'celebrity_only_scope': scope} if scoped else {}),
                 'cloud_verification': 'Local exact-byte handoff only; remote readback remains required'}
-    # Reported separately: a waiting, held or blocked library mirror never changes the dated handoff.
-    if obligations is not None:
-        result['celebrity_library'] = {'obligations': obligations}
-        if desktop_lock is not None:
-            import celebrity_library
-            try:
-                result['celebrity_library']['boundary'] = celebrity_library.consume_obligations(store, desktop_lock)
-            except (ValueError, OSError, KeyError, TypeError) as exc:
-                result['celebrity_library']['boundary'] = {'status': 'held', 'reason': str(exc)}
+    # Reported separately: a waiting, held or blocked library mirror never changes the dated handoff. Every locked
+    # handoff is a boundary that revalidates the open obligations, not only one that records new ones.
+    library = {'obligations': obligations} if obligations is not None else None
+    if desktop_lock is not None and (library is not None or result.get('status') == 'handed_to_drive'):
+        import celebrity_library
+        library = library or {}
+        try:
+            boundary = celebrity_library.consume_obligations(store, desktop_lock)
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            boundary = {'status': 'held', 'reason': str(exc)}
+        if boundary.get('status') != 'no_obligations' or obligations is not None:  # an ordinary handoff stays silent
+            library['boundary'] = boundary
+    if library:
+        result['celebrity_library'] = library
     return result

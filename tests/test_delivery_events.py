@@ -63,11 +63,11 @@ class EventTests(unittest.TestCase):
             if isinstance(self.result,Exception):raise self.result
             return self.result
         for p in (patch.object(events.Path,'home',return_value=self.home),patch.object(events.subprocess,'run',side_effect=run),
-                  patch.object(events.ftd,'publish',side_effect=publish),patch.object(events.desktop,'probe_access',return_value={'ok':True}),patch.object(events.ftd,'current_job',side_effect=current_job),patch.object(events.desktop,'destination',return_value=Path('/D'))):
+                  patch.object(events.ftd,'publish',side_effect=publish),patch.object(events.desktop,'probe_access',return_value={'ok':True}),patch.object(events.ftd,'current_job',side_effect=current_job),patch.object(events.desktop,'destination',return_value=Path('/D')),patch.object(events.desktop,'delivered_copy_present',return_value=True)):
             p.start();self.addCleanup(p.stop)
-    def enroll(self,days,note=''):
+    def enroll(self,days,note='',sha='s'):
         m={'revision':'first-try-delivery-manifest-r1','authorization':{'path':'auth.json','sha256':'a'},
-           'exports':[{'job':d+'-morning','slot':'hero:square','sha256':'s'+d,'path':f'outputs/{d}.png'} for d in days]}
+           'exports':[{'job':d+'-morning','slot':'hero:square','sha256':sha+d,'path':f'outputs/{d}.png'} for d in days]}
         mp=self.root/f'manifest-{len(days)}{note}.json';mp.write_text(json.dumps(m))
         (self.root/events.ENROLLMENT).write_text(json.dumps({'revision':'first-try-delivery-enrollment-r1','manifest':{'path':mp.name,'sha256':desktop.sha(mp)},'note':note}))
         self.store.jobs+=[{'id':d+'-morning','date':d} for d in days if d+'-morning' not in {j['id'] for j in self.store.jobs}]
@@ -93,6 +93,31 @@ class EventTests(unittest.TestCase):
         self.assertEqual((len(self.published),r['published'],r['status']),(1,[],'held'))
         self.assertIn('held_publish_exception',[x['status'] for x in r['held']])
         self.assertIn('held_after_blocked_publish',[x['status'] for x in r['held']])
+    def test_unverifiable_drive_copy_holds_publishing_but_still_arms_later_dates(self):
+        with patch.object(events.desktop,'delivered_copy_present',side_effect=OSError('Google Drive file identity unavailable')):
+            r=self.finish(at(2026,10,13,0,5))
+        self.assertEqual((r['status'],r['published'],self.published),('held',[],[]))
+        self.assertEqual([x['posting_date'] for x in r['armed']],['2026-10-22'])
+    def rename(self,transfer,status='cloud_verified'):
+        """A same-ID filename migration of a delivered transfer (the original receipt keeps the old name)."""
+        import desktop_name_migration as names
+        op={'remote_id':None,'parent_id':'P','sha256':None,'job':None,'asset_slot':None,'old_name':None,'new_name':'renamed.png'}
+        with self.store.connect() as c:
+            names.init(c);c.execute('INSERT INTO desktop_name_migrations VALUES(?,?,?,?,?,?)',('m-'+transfer,'x',transfer,status,json.dumps({'operation':op}),'now'))
+        return lambda body:body['destination']=='/D/renamed.png'  # only the renamed file exists in Drive
+    def test_renamed_delivery_stays_delivered_and_an_unverified_rename_holds(self):
+        present=self.rename('t')
+        with patch.object(events.desktop,'delivered_copy_present',side_effect=present):
+            r=self.finish(at(2026,10,13,0,5))
+        published=[e['job'] for p in self.published for e in json.loads(Path(p).read_text())['exports']]
+        self.assertNotIn('2026-10-15-morning',published)  # same Drive file under its new name
+        self.assertEqual((r['status'],published),('workflow_finished',['2026-10-20-morning']))  # nothing else held
+        self.published.clear()
+        with self.store.connect() as c:c.execute("UPDATE desktop_name_migrations SET status='handed'")
+        with patch.object(events.desktop,'delivered_copy_present',side_effect=present):
+            r=self.finish(at(2026,10,13,0,5))
+        self.assertEqual((r['published'],self.published),([],[]));self.assertIn('unverified_jobs_hold',{x['status'] for x in r['held']})
+        self.assertEqual([x['posting_date'] for x in r['armed']],['2026-10-22'])  # later dates keep their wake
     def test_wake_unlinks_its_own_plist_never_boots_itself_out_and_consumes_once(self):
         self.arm();r=self.release(at(2026,10,15,9,0))
         self.assertEqual((r['status'],r['self_bootout']),('released',False));self.assertFalse(events.plist_path('2026-10-22').exists())
@@ -117,6 +142,11 @@ class EventTests(unittest.TestCase):
         self.arm();old=self.event()['enrollment_sha256'];self.enroll(['2026-10-20'])
         r=self.finish(at(2026,10,13,12))
         self.assertEqual([(h['posting_date'],h['status']) for h in r['held']],[('2026-10-22','superseded_event_hold')])
+        self.assertEqual(self.event()['enrollment_sha256'],old)
+    def test_replacement_with_other_bytes_for_the_same_slot_holds_the_pending_member(self):
+        self.arm();old=self.event()['enrollment_sha256'];self.enroll(self.DAYS,'-bytes',sha='t')
+        r=self.finish(at(2026,10,13,12))
+        self.assertIn({'posting_date':'2026-10-22','status':'superseded_event_hold','undelivered_slots':[['2026-10-22-morning','hero:square','s2026-10-22']],'event_enrollment_sha256':old},r['held'])
         self.assertEqual(self.event()['enrollment_sha256'],old)
     def test_busy_wake_keeps_the_event_actionable_without_any_retry_loop(self):
         self.arm();r=events.busy('2026-10-22')
@@ -150,9 +180,16 @@ class EventTests(unittest.TestCase):
         self.assertEqual((self.release(at(2026,10,15,9,1))['status'],len(self.published)),('held',1))
     def test_unknown_or_unverifiable_job_holds_the_whole_run(self):
         self.live=ValueError('Live assignment/row/brief differs');r=self.finish(at(2026,10,13,0,5))
-        self.assertEqual((r['status'],[(h.get('job'),h['status']) for h in r['held']]),('held',[('2026-10-15-morning','live_binding_unverified')]))
+        self.assertEqual((r['status'],self.published,r['published']),('held',[],[]))  # no due date publishes
+        self.assertIn(('2026-10-15-morning','live_binding_unverified'),[(h.get('job'),h['status']) for h in r['held']])
+        self.assertTrue(all(h['status'] in ('unverified_jobs_hold','live_binding_unverified') for h in r['held']))
+        self.published.clear()
         self.live={'review_signature':'sig','route':{'id':'P'}};self.store.jobs=[j for j in self.store.jobs if j['id']!='2026-10-20-morning']
         r=self.finish(at(2026,10,13,0,5))
         self.assertEqual((r['status'],r['held'],r['unresolved_jobs']),('held',[],['2026-10-20-morning']))
+        self.published.clear();self.enroll(['2026-10-19','2026-10-20'],note='-due');self.store.jobs=[j for j in self.store.jobs if j['id']!='2026-10-20-morning']
+        r=self.finish(at(2026,10,13,0,5))  # a known due date beside the unknown job publishes nothing
+        self.assertEqual((self.published,r['published'],r['unresolved_jobs']),([],[],['2026-10-20-morning']))
+        self.assertIn({'posting_date':'2026-10-19','status':'unresolved_jobs_hold','unresolved_jobs':['2026-10-20-morning']},r['held'])
 
 if __name__=='__main__':unittest.main()

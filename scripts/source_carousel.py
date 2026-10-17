@@ -321,7 +321,8 @@ def validate_binding(job_raw, entry, live_row=None, root=None):
         for d in decor:
             _quote(source, d, QUOTE_COLUMNS, 'member ' + mid + ' decor')
         _lighting_shape(member)
-    require(sorted(used) == sorted(by_id), 'every declared item is depicted by exactly one member; none dropped')
+    # Sequence, not set: swapping two members (and renumbering them) would otherwise reorder the numbered slides.
+    require(used == [item['id'] for item in items], 'members depict every declared item exactly once, in sheet order')
     require(used_sections == section_ids, 'every declared section has its member')
 
     theme = entry['scene_theme']

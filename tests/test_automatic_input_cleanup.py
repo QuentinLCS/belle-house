@@ -135,16 +135,14 @@ class DiscoveryTests(Project):
                 self.assertTrue(all(any(d['field'].startswith(FIELD + 'unverified') for d in declared[p]['declared_by'])
                                     for p in files))
 
-    def test_changed_manifest_protects_every_bundle_file(self):
+    def test_changed_manifest_holds_every_cleanup(self):
+        # the originals outside the bundle are only listed in the manifest: once it changes, nothing knows them
         root = self.project()
         source, derived, folder = make_bundle(root, 'data/references/run-a/prep', cap=1_600_000)
         manifest = folder / 'manifest.json'
         manifest.write_text(manifest.read_text().replace('"copies"', '"copies" ', 1))
-        declared = reusable_inputs.discover(root)
-        for p in folder.rglob('*'):
-            if p.is_file():
-                self.assertIn(str(p), declared)
-        self.assertIn(str(derived), declared)
+        with self.assertRaisesRegex(ValueError, 'provenance is unverifiable'):
+            reusable_inputs.discover(root)
 
 
 class RefreshTests(Project):
@@ -158,8 +156,8 @@ class RefreshTests(Project):
         index = reusable_inputs.discover(root)
         manifest = folder / 'manifest.json'
         manifest.write_text(manifest.read_text().replace('"sheets"', '"sheets" ', 1))
-        fresh = reusable_inputs.refresh(root, index)
-        self.assertTrue(any(d['field'] == FIELD + 'unverified_manifest' for d in fresh[str(folder / 'sheet-1.png')]['declared_by']))
+        with self.assertRaisesRegex(ValueError, 'provenance is unverifiable'):  # the deletion boundary holds too
+            reusable_inputs.refresh(root, index)
         # a new bundle beside an already indexed one
         root = self.project()
         make_bundle(root, 'data/references/run-a/prep')

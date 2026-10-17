@@ -1299,6 +1299,18 @@ def log_signature(value):
     return dd.digest(strip(value))
 
 
+def delivered_copy_present(body):
+    """Metadata-only proof that a recorded delivery is still the file in Drive. Never reads (downloads) its bytes, so it
+    stays safe for online-only files under launchd. A missing file, a changed Drive ID or a changed size is not delivered;
+    an unreachable Drive folder raises, so a run holds instead of publishing everything again."""
+    path=Path(body.get('destination') or '')
+    if not path.parent.is_dir():raise OSError('Drive destination unavailable: '+str(path.parent))
+    if path.is_symlink() or not path.is_file():return False
+    if not body.get('remote_id'):raise OSError('Delivered copy has no recorded Drive ID yet: '+str(path))
+    if drive_id(path)!=body['remote_id']:return False
+    return body.get('bytes') is None or path.stat().st_size==body['bytes']
+
+
 def worker_log():
     # launchd cannot open a log on an external volume (EX_CONFIG: the job never starts), so worker logs stay on the internal disk.
     path=Path.home()/'Library/Logs/Belle House/desktop-worker.log';path.parent.mkdir(parents=True,exist_ok=True);return path

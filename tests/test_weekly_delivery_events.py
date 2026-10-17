@@ -72,7 +72,7 @@ class WeeklyEventTests(unittest.TestCase):
         for p in (patch.object(events.Path,'home',return_value=self.home),patch.object(events.subprocess,'run',side_effect=run),
                   patch.object(events.ftd,'publish',side_effect=publish),patch.object(events.desktop,'probe_access',return_value={'ok':True}),
                   patch.object(events.ftd,'current_job',return_value=({'review_signature':'sig','route':{'id':'P'}},{})),
-                  patch.object(events.desktop,'destination',return_value=Path('/D')),patch.object(events,'_library_boundary',side_effect=library)):
+                  patch.object(events.desktop,'destination',return_value=Path('/D')),patch.object(events.desktop,'delivered_copy_present',return_value=True),patch.object(events,'_library_boundary',side_effect=library)):
             p.start();self.addCleanup(p.stop)
         self.enroll(self.DAYS)
     def deliver(self,day,sha=None):
@@ -273,6 +273,35 @@ class WeeklyEventTests(unittest.TestCase):
         self.store.policy=DAILY
         with self.assertRaisesRegex(ValueError,'weekly_horizon delivery mode is not active'):self.finish(at(2026,10,15,10))
         self.assertEqual(self.published,[])
+    def test_delivered_member_no_longer_in_drive_is_published_again(self):
+        with patch.object(events.desktop,'delivered_copy_present',return_value=False):
+            r=self.finish(at(2026,10,15,10))
+        self.assertIn('2026-10-15-morning',jobs(self.published))  # recorded as delivered, but its Drive copy is gone
+    def test_unverifiable_drive_copy_holds_publishing_but_still_arms_later_weeks(self):
+        with patch.object(events.desktop,'delivered_copy_present',side_effect=OSError('Google Drive file identity unavailable')):
+            r=self.finish(at(2026,10,15,10))
+        self.assertEqual((r['status'],r['published'],self.published),('held',[],[]))
+        self.assertIn('unverified_jobs_hold',{x['status'] for x in r['held']})
+        self.assertTrue(r['armed'])  # later weeks still get their release wake
+    def rename(self,transfer,status='cloud_verified'):
+        """A same-ID filename migration of a delivered transfer (the original receipt keeps the old name)."""
+        import desktop_name_migration as names
+        op={'remote_id':None,'parent_id':'P','sha256':None,'job':None,'asset_slot':None,'old_name':None,'new_name':'renamed.png'}
+        with self.store.connect() as c:
+            names.init(c);c.execute('INSERT INTO desktop_name_migrations VALUES(?,?,?,?,?,?)',('m-'+transfer,'x',transfer,status,json.dumps({'operation':op}),'now'))
+        return lambda body:body['destination']=='/D/renamed.png'  # only the renamed file exists in Drive
+    def test_renamed_delivery_stays_delivered_and_an_unverified_rename_holds(self):
+        present=self.rename('t2026-10-15')
+        with patch.object(events.desktop,'delivered_copy_present',side_effect=present):
+            r=self.finish(at(2026,10,15,10))
+        self.assertNotIn('2026-10-15-morning',jobs(self.published))  # same Drive file under its new name
+        self.assertEqual(r['status'],'workflow_finished');self.assertIn('2026-10-16-morning',jobs(self.published))  # nothing else held
+        self.published.clear()
+        with self.store.connect() as c:c.execute("UPDATE desktop_name_migrations SET status='handed'")
+        with patch.object(events.desktop,'delivered_copy_present',side_effect=present):
+            r=self.finish(at(2026,10,15,10))
+        self.assertEqual((r['published'],self.published),([],[]));self.assertIn('unverified_jobs_hold',{x['status'] for x in r['held']})
+        self.assertTrue(r['armed'])  # later weeks keep their release wake
     def test_unknown_manifest_job_holds_the_run(self):
         self.store.jobs=[j for j in self.store.jobs if j['id']!='2026-10-23-morning']
         r=self.finish(at(2026,10,15,10))

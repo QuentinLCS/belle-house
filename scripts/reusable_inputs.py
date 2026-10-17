@@ -246,13 +246,9 @@ def _bundle(out, root, directory, retired, index=None):
                 for x in items) for items, _ in groups):
             raise ValueError('unverified manifest')
     except (OSError, ValueError, UnicodeError):
-        # Changed, missing or malformed manifest: originals are unknown, so nothing retires and every file stays.
-        _declare(out, root, receipt_path, receipt_sha, receipt_path, field + 'derivation')
-        _declare(out, root, derived.get('path'), derived.get('sha256'), receipt_path, field + 'derived')
-        _declare(out, root, manifest, pin.get('sha256'), receipt_path, field + 'manifest')
-        for p in _bundle_files(directory):
-            _declare(out, root, p, None, receipt_path, field + 'unverified_manifest')
-        return
+        # Changed, missing or malformed manifest: the originals outside the bundle are unknown, so no cleanup can know
+        # what it must keep. Hold every cleanup rather than protect only the files that are still visible.
+        raise ValueError(f'Automatic bundle provenance is unverifiable; cleanup held: {directory}')
     base = os.path.dirname(manifest)
     for x in groups[0][0]:  # authentic native originals, independent of retirement
         _declare(out, root, x['path'], x['sha256'], receipt_path, KEPT_FIELD + 'originals')

@@ -155,6 +155,9 @@ def workflow_finished(store,*,desktop_lock,now=None):
                 out['held'].append({'week_start':week,'status':'held_after_blocked_publish'});continue
             if unresolved:  # an enrolled job missing from the queue holds every publish, not only the final status
                 out['held'].append({'week_start':week,'status':'unresolved_jobs_hold','unresolved_jobs':sorted(unresolved)});continue
+            unverified=sorted(k for k,v in live.items() if isinstance(v,str))
+            if unverified:  # an unverifiable job or Drive copy holds every publish; later weeks still arm above
+                out['held'].append({'week_start':week,'status':'unverified_jobs_hold','jobs':unverified});continue
             conflict=_day_conflicts(store,week,keys,today,live)
             if conflict:
                 out['held'].append({'week_start':week,'status':'day_event_conflict_hold','day_events':conflict});continue

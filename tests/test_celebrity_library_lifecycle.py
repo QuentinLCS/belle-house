@@ -236,6 +236,13 @@ class DeliverRequiredTests(Lifecycle):
         self.assertEqual(r['celebrity_library'],{'obligations':[{'job':JOB,'slot':SLOT,'sha256':SHA,'status':'pending'}]})
         self.mirror_mock.assert_not_called()
 
+    def test_ordinary_request_is_a_boundary_for_open_obligations(self):
+        library.record_obligations(self.store,JOB,[(SLOT,SHA)])  # left open by an earlier celebrity handoff
+        with patch.object(library,'consume_obligations',wraps=library.consume_obligations) as consumer:
+            r,_=self.run_request('hero')
+        self.assertEqual(consumer.call_count,1);self.assertNotIn('obligations',r['celebrity_library'])
+        self.assertIn('boundary',r['celebrity_library'])
+
     def test_non_celebrity_request_records_nothing(self):
         r,_=self.run_request('hero')
         self.assertNotIn('celebrity_library',r);self.assertEqual(self.obligations(),{})

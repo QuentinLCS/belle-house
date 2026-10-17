@@ -128,6 +128,16 @@ class LogicTests(unittest.TestCase):
         cover = sc.compile_prompt(self.b, self.b['members'][0], [{'kind': 'creative_original'}, {'kind': 'guide'}])
         self.assertIn('Show no perfume, bottle, packaging, product, person or brand', cover)
 
+    def test_swapped_and_renumbered_members_are_refused(self):
+        # membership alone is not enough: the numbered slides must follow the sheet order
+        for name, (raw, entry), kind in (('persona', (self.raw, self.b), 'persona'), ('section', section_binding(), None)):
+            with self.subTest(members=name):
+                e = copy.deepcopy(entry); ms = e['members']
+                a, b = [i for i, m in enumerate(ms) if m['item_ids'] and (kind is None or m.get('kind') == kind)][:2]
+                ms[a], ms[b] = ms[b], ms[a]; ms[a]['index'], ms[b]['index'] = ms[b]['index'], ms[a]['index']
+                with self.assertRaisesRegex(ValueError, 'in sheet order'):
+                    sc.validate_binding(raw, e)
+
     def test_section_shape_and_prompt(self):
         raw, entry = section_binding()
         sc.validate_binding(raw, entry)

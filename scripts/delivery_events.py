@@ -42,15 +42,23 @@ def _probe(store,nonce):
 def _delivered(store,job,slot,sha,live):
     """Exact handed/verified slot still bound to the CURRENT row, route and owned destination (as recheck_before_write).
     ftd.current_job runs once per job per invocation (`live`); a failure is cached, reported and the slot stays pending."""
+    from desktop_name_migration import effective_receipt
     with store.connect() as c:
-        row=c.execute('SELECT t.status,t.sha256,t.signature,t.body FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE s.job=? AND s.slot=?',(job,slot)).fetchone()
-    if not row or row['sha256']!=sha or row['status'] not in ('handed_to_drive','cloud_verified'):return False
+        row=c.execute('SELECT t.id,t.status,t.sha256,t.signature,t.body FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE s.job=? AND s.slot=?',(job,slot)).fetchone()
+        if not row or row['sha256']!=sha or row['status'] not in ('handed_to_drive','cloud_verified'):return False
+        try:b=effective_receipt(c,row['id'],json.loads(row['body'] or '{}'))  # an authenticated same-ID rename names the current file
+        except ValueError as exc:  # unresolved or changed migration: unverifiable, never delivered, holds publishing
+            live[job]='Filename migration unresolved: '+str(exc);return False
     if job not in live:
         try:j,cfg=ftd.current_job(store,job);live[job]=(j['review_signature'],j['route']['id'],str(desktop.destination(j,cfg)))
         except (ValueError,OSError,KeyError) as exc:live[job]=str(exc)
     if isinstance(live[job],str):return False
-    sig,parent,dest=live[job];b=json.loads(row['body'] or '{}')
-    return row['signature']==b.get('signature')==sig and b.get('parent_id')==parent and str(Path(b.get('destination') or '.').parent)==dest
+    sig,parent,dest=live[job]
+    if not (row['signature']==b.get('signature')==sig and b.get('parent_id')==parent and str(Path(b.get('destination') or '.').parent)==dest):
+        return False
+    try:return desktop.delivered_copy_present(b)  # the recorded file must still be the one in Drive
+    except OSError as exc:  # unverifiable is not delivered, and it holds publishing (reported like a live-binding failure)
+        live[job]='Drive copy unverifiable: '+str(exc);return False
 
 def subsets(store,ident,today,live):
     """Immutable per-date subsets of the pinned manifest. Past dates and exact delivered members are dropped
@@ -81,8 +89,9 @@ def verify_subset(store,event):
     require(sub['exports'] and all(r in orig['exports'] and dates.get(r['job'])==event['posting_date'] for r in sub['exports']),'Subset member outside pinned manifest/date')
 
 def _pending_slots(store,subset,live):
+    # Exact members: a re-enrollment with other bytes for the same job and slot must not hide the pending original.
     rows=json.loads(ftd.pin(store.root,subset).read_text())['exports']
-    return {(r['job'],r['slot']) for r in rows if not _delivered(store,r['job'],r['slot'],r['sha256'],live)}
+    return {(r['job'],r['slot'],r['sha256']) for r in rows if not _delivered(store,r['job'],r['slot'],r['sha256'],live)}
 
 def retire(day):
     """Unload and unlink another date's wake. A wake never calls this for itself."""
@@ -129,7 +138,7 @@ def workflow_finished(store,*,desktop_lock,now=None):
             if armed and (event['enrollment_sha256'],event['subset'])!=(ident['sha256'],subset):
                 lost=sorted(_pending_slots(store,event['subset'],live)-(_pending_slots(store,subset,live) if subset else set()))
                 if lost:
-                    out['held'].append({'posting_date':day,'status':'superseded_event_hold','undelivered_slots':lost,'event_enrollment_sha256':event['enrollment_sha256']});continue
+                    out['held'].append({'posting_date':day,'status':'superseded_event_hold','undelivered_slots':[list(x) for x in lost],'event_enrollment_sha256':event['enrollment_sha256']});continue
             if subset is None:
                 if armed:_write(p,{**event,'status':'superseded'});out['retired'].append(retire(day))
                 continue
@@ -137,6 +146,11 @@ def workflow_finished(store,*,desktop_lock,now=None):
                 out['armed'].append(arm(store,day,subset,ident,rt,cfg));continue
             if stopped:  # a blocked/recovered publisher stops this run; the saved event (if any) stays armed
                 out['held'].append({'posting_date':day,'status':'held_after_blocked_publish'});continue
+            if unresolved:  # an enrolled job missing from the queue holds every publish, not only the final status
+                out['held'].append({'posting_date':day,'status':'unresolved_jobs_hold','unresolved_jobs':sorted(unresolved)});continue
+            unverified=sorted(k for k,v in live.items() if isinstance(v,str))
+            if unverified:  # an unverifiable job or Drive copy holds every publish; later dates still arm above
+                out['held'].append({'posting_date':day,'status':'unverified_jobs_hold','jobs':unverified});continue
             if armed:_write(p,{**event,'status':'superseded_by_workflow'});out['retired'].append(retire(day))
             probed=probed or _probe(store,'workflow-finished')
             try:res=ftd.publish(store,subset['path'],desktop_lock=desktop_lock)
