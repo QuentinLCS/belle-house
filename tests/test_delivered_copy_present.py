@@ -72,6 +72,12 @@ class DeliveredCopyTests(unittest.TestCase):
         with self.assertRaisesRegex(OSError, 'no content-version evidence'):  # a marker for other bytes
             desktop.delivered_copy_present(self.body, {'mtime': self.t + 99, 'sha256': 'f' * 64})
 
+    def test_online_only_copy_with_an_older_time_than_its_marker_is_unverifiable(self):
+        self.online_only()
+        os.utime(self.file, (self.t - 30, self.t - 30))  # other bytes carrying a restored, older time
+        with self.assertRaisesRegex(OSError, 'changed time since its last byte check'):
+            desktop.delivered_copy_present(self.body, self.marker)
+
     def test_online_only_copy_without_evidence_or_id_is_unverifiable(self):
         self.online_only()
         with self.assertRaisesRegex(OSError, 'no content-version evidence'):  # the handoff time is not evidence
@@ -93,10 +99,30 @@ class DeliveredCopyTests(unittest.TestCase):
         self.assertEqual(c.execute('SELECT body FROM desktop_transfers').fetchone()[0], raw)  # pinned receipts stay valid
         self.assertFalse(desktop.refresh_content_marker(c, 't', self.body, self.file))  # already current
         self.file.write_bytes(b'y' * 10); os.utime(self.file, (self.t + 30, self.t + 30))
-        self.assertFalse(desktop.refresh_content_marker(c, 't', self.body, self.file))  # other bytes: never marked
-        self.assertEqual(desktop.content_marker(c, 't')['mtime'], self.t + 12)
+        self.assertFalse(desktop.refresh_content_marker(c, 't', self.body, self.file))  # other bytes: never marked,
+        self.assertIsNone(desktop.content_marker(c, 't'))  # and the older marker stops vouching for them
         with patch.object(desktop, '_dataless', return_value=True):  # online-only: never read to refresh
             self.assertFalse(desktop.refresh_content_marker(c, 't', self.body, self.file))
+
+    def test_bytes_that_no_longer_match_drop_the_old_marker(self):
+        c = self.db()
+        self.assertTrue(desktop.record_marker(c, 't', self.file, self.body['sha256'], 'test'))
+        self.file.write_bytes(b'y' * 10)
+        self.assertFalse(desktop.record_marker(c, 't', self.file, self.body['sha256'], 'test'))
+        self.assertIsNone(desktop.content_marker(c, 't'))
+
+    def test_an_online_only_copy_is_downloaded_before_its_stable_check(self):
+        hydrated = []
+        def hydrate(path):  # the download changes the placeholder's ctime, never its mtime
+            hydrated.append(True); os.chmod(path, 0o600)
+        real = os.fstat
+        def fstat(fd):
+            self.assertTrue(hydrated, 'the stable snapshot must start after the download')
+            return real(fd)
+        flags = iter([True])  # online-only at first, local once downloaded
+        with patch.object(desktop, '_dataless', side_effect=lambda p: next(flags, False)), \
+                patch.object(desktop, '_hydrate', side_effect=hydrate), patch.object(desktop.os, 'fstat', side_effect=fstat):
+            self.assertEqual(desktop.stable_digest(self.file), (self.body['sha256'], self.t))
 
     def test_an_edit_while_hashing_never_produces_a_marker(self):
         c = self.db(); real = os.fstat; calls = []

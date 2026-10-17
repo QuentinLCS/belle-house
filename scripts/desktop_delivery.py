@@ -1307,7 +1307,7 @@ def log_signature(value):
 def delivered_copy_present(body,marker=None):
     """Proof that a recorded delivery is still exactly the file in Drive, without ever downloading it.
     A copy Drive keeps on this Mac is hashed against the recorded sha256. An online-only copy needs the content marker of
-    its last exact-byte check (desktop_content_markers), and a modification time no newer than it (Drive moves it on any edit). A missing
+    its last exact-byte check (desktop_content_markers), and exactly that checked modification time (Drive moves it on any edit). A missing
     file or another Drive ID or size is not delivered; an unreachable folder, a copy without an ID or evidence, or an
     online-only copy changed since its last byte check raises, so a run holds instead of guessing."""
     path=Path(body.get('destination') or '')
@@ -1320,8 +1320,9 @@ def delivered_copy_present(body,marker=None):
     if not _dataless(path):
         return bool(body.get('sha256')) and sha(path)==body['sha256']
     if not body.get('remote_id'):raise OSError('Unbound delivered copy is online-only; not downloaded to verify it: '+str(path))
-    if st.st_mtime<=_content_version_limit(body,marker):return True
-    # Newer than the last byte check: an edit, or Drive's own time update after the upload settled. Never "delivered",
+    if st.st_mtime==_content_version_limit(body,marker):return True
+    # Not the checked version's time (an edit, a restored older time, or Drive's own time update after the upload
+    # settled): never "delivered",
     # never blindly re-sent: unverifiable until verify-delivered-copies re-proves the bytes.
     raise OSError('Online-only delivered copy changed time since its last byte check: '+str(path))
 
@@ -1333,7 +1334,9 @@ def _dataless(path):
 
 def stable_digest(path):
     """(sha256, mtime) of one unchanged instance of path: hashed through an open descriptor, with its identity, size,
-    modification and change times equal before and after and the path still naming it. Raises when it changed."""
+    modification and change times equal before and after and the path still naming it. Raises when it changed. An
+    online-only placeholder is downloaded first (that changes its ctime), then proven on the downloaded instance."""
+    if _dataless(path):_hydrate(path)
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
     try:
         before=os.fstat(fd);h=hashlib.sha256()
@@ -1347,13 +1350,20 @@ def stable_digest(path):
     return h.hexdigest(),after.st_mtime
 
 
+def _hydrate(path):
+    """Make Drive download an online-only placeholder (reading it does; its ctime changes, its mtime does not)."""
+    with open(path,'rb') as f:
+        while f.read(1024*1024):pass
+
+
 def record_marker(c,transfer_id,path,expected,basis):
     """Store content-version evidence for a delivered copy, outside its (identity-pinned) transfer receipt: the time of
     an unchanged instance proven to hold the expected bytes. Returns whether it was recorded."""
     if not expected:return False
     c.execute('CREATE TABLE IF NOT EXISTS desktop_content_markers(transfer_id TEXT PRIMARY KEY,sha256 TEXT,mtime REAL,verified_at TEXT,basis TEXT)')
     digest,mtime=stable_digest(path)
-    if digest!=expected:return False
+    if digest!=expected:  # these bytes are not the delivery: no older marker may keep vouching for it
+        c.execute('DELETE FROM desktop_content_markers WHERE transfer_id=?',(transfer_id,));return False
     c.execute('INSERT OR REPLACE INTO desktop_content_markers VALUES(?,?,?,?,?)',(transfer_id,digest,mtime,dd.stamp(),basis))
     return True
 
@@ -1365,8 +1375,8 @@ def content_marker(c,transfer_id):
 
 
 def _content_version_limit(body,marker):
-    """Latest modification time of the delivered content for an online-only copy: the marker of the last exact-byte
-    check of these bytes. Drive's readback (ID, name, parent, size) never vouches for content."""
+    """Modification time of the delivered content for an online-only copy: the marker of the last exact-byte check of
+    these bytes. Drive's readback (ID, name, parent, size) never vouches for content."""
     if body.get('sha256') and isinstance(marker,dict) and isinstance(marker.get('mtime'),(int,float)) and marker.get('sha256')==body['sha256']:
         return marker['mtime']
     raise OSError('Online-only delivered copy has no content-version evidence: '+str(body.get('destination')))
@@ -1403,6 +1413,7 @@ def verify_delivered_copies(store,desktop_lock,since):
             except OSError:out['changed_while_hashed']+=1;continue  # an online-only copy is downloaded once here
             if marked:out['marked']+=1
             else:out['differ'].append(str(path))
+            c.commit()  # keep every marker already proven if a later copy fails
     return out
 
 

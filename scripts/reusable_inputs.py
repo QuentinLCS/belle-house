@@ -274,7 +274,9 @@ def _bundle(out, root, directory, retired, index=None):
     # cleanup journal records deleting its receipt: that cleanup persisted every declaration it orphaned before
     # deleting, so what it left behind (an empty folder, copies it did not list) is disposable. Anything less holds.
     receipt_gone = not os.path.isfile(receipt_path)
-    released = any(r[0] == os.path.normpath(receipt_path) and (receipt_gone or r[1] == _sha(receipt_path)) for r in retired)
+    here = os.path.normpath(receipt_path)
+    released = any(here in [os.path.normpath(h) for h in _here(root, r[0])] and (receipt_gone or r[1] == _sha(receipt_path))
+                   for r in retired)
     if receipt_gone or not any(True for _ in _bundle_files(directory)):
         if released and _dependencies_persisted(root, receipt_path):
             if index is not None:
@@ -427,8 +429,11 @@ def _reviews(out, root):
                 _declare(out, root, item.get('path'), item.get('sha256'), p,
                          'scent_assessment.current_card_illustration_bindings[].path')
         for item in _list(sa.get('planned_notes_specs')):
-            spec = _current(root, item.get('path')) if isinstance(item, dict) else None
-            # A missing or changed planned spec declares nothing new.
+            p0 = _path(root, item.get('path')) if isinstance(item, dict) else None
+            # The candidate (recorded or re-rooted location) holding the pinned bytes; a missing or changed planned spec
+            # declares nothing new.
+            spec = next((h for h in _here(root, p0) if os.path.isfile(h) and not os.path.islink(h)
+                         and _sha(h) == item.get('sha256')), None) if p0 else None
             if not spec or os.path.islink(spec) or not os.path.isfile(spec) or _sha(spec) != item.get('sha256'):
                 continue
             _declare(out, root, spec, item['sha256'], p, 'scent_assessment.planned_notes_specs[]')

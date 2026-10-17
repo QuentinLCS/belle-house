@@ -71,10 +71,25 @@ def deny_archived_target(root, target):
                 raise ValueError('Archived obsolete schedule destination cannot be recreated')
 
 
+def _readback(body):
+    """Cloud readback metadata as verify_cloud accepts and stores it: wrapped ({'structuredContent': ...}) or not, as a
+    dict or its repr, with title/name and parent_ids/parents aliases normalized."""
+    import ast
+    parse = lambda v: ast.literal_eval(v) if isinstance(v, str) else v
+    try:
+        metadata = parse(parse(body.get('cloud_readback') or {}).get('metadata') or {})
+        m = parse(metadata.get('structuredContent', metadata)) or {}
+    except (ValueError, SyntaxError, AttributeError):
+        return {}
+    if not isinstance(m, dict):
+        return {}
+    return {**m, 'title': m.get('title', m.get('name')), 'parent_ids': m.get('parent_ids', m.get('parents'))}
+
+
 def strict_old_receipt(row, body, entry, f):
     """r2 history: an exact cloud_verified transfer of this old job/slot/bytes/ID into this folder,
     with its saved cloud readback. The old job is never required to be current."""
-    meta = ((body.get('cloud_readback') or {}).get('metadata') or {}).get('structuredContent') or {}
+    meta = _readback(body)
     return (row['status'] == 'cloud_verified' and row['job'] == entry['job'] and row['slot'] == f['slot']
             and body.get('job') == entry['job'] and body.get('slot') == f['slot']
             and row['sha256'] == f['sha256'] and body.get('sha256') == f['sha256'] and body.get('remote_id') == f['id']
@@ -377,7 +392,7 @@ def verify_successor(store, base, s, jobs, routes, config, desktop):
             if not row or row['status'] != 'cloud_verified' or row['job'] != s['job'] or row['slot'] != x['slot'] or row['sha256'] != x['sha256'] or row['signature'] != x['transfer_signature']:
                 raise ValueError('Successor transfer is not the exact cloud_verified member: '+x['slot'])
             body = json.loads(row['body'])
-            meta = ((body.get('cloud_readback') or {}).get('metadata') or {}).get('structuredContent') or {}
+            meta = _readback(body)
             if (body.get('remote_id') != x['remote_id'] or body.get('sha256') != x['sha256'] or body.get('bytes') != x['bytes']
                     or body.get('parent_id') != s['leaf']['id'] or body.get('destination') != str(leaf/x['destination_name'])
                     or meta.get('id') != x['remote_id'] or meta.get('title') != x['destination_name']
