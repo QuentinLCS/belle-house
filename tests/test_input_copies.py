@@ -207,8 +207,17 @@ class InputCopyTests(unittest.TestCase):
                     else:  # 1x5000: ideal 0.0512 rounds to 0, so the documented minimum-one-pixel clamp applies
                         self.assertEqual(min(got), 1)
 
+    def test_profiled_greyscale_original_is_refused_before_staging(self):
+        spec = [[(None, (300, 200), 'RGB'), (A, (280, 300), 'L')], [(None, (400, 300), 'RGB'), (None, (120, 90), 'RGB')]]
+        root = self.project()
+        path, d = grouped(root, spec, fmt='PNG')
+        with self.assertRaisesRegex(ValueError, 'GRAY profile cannot keep it on an RGBA sheet'):
+            sheets.stage_copies(path, root, authorize(root, d), EDGE, root / 'out')
+        self.assertFalse((root / 'out').exists())
+
     def test_alpha_modes_profiles_and_unresampled_small_original(self):
-        spec = [[(None, (300, 200), 'RGBA'), (A, (280, 300), 'LA')], [(B, (400, 300), 'L'), (A, (120, 90), 'RGB')]]
+        # greyscale originals carry no profile here: an embedded one cannot stay on the RGBA sheet (tested below)
+        spec = [[(None, (300, 200), 'RGBA'), (None, (280, 300), 'LA')], [(None, (400, 300), 'L'), (A, (120, 90), 'RGB')]]
         root = self.project()
         path, d = grouped(root, spec, fmt='PNG')
         d['input_sheets'] = sheets.stage_copies(path, root, authorize(root, d), EDGE, root / 'out')

@@ -611,6 +611,23 @@ class DispatchTests(Env):
                     self.prepare('ghost')
                 status = {m['id']: sc.member_status(self.root, self.binding, m)[0] for m in self.binding['members']}
                 self.assertEqual((status['ghost'], status['witch'], status['vampire']), ('held', 'runnable', 'runnable'))
+        # packaging or label alone never vouches for the bottle the prompt preserves
+        for objects in (['packaging'], ['label', 'packaging']):
+            with self.subTest(objects=objects):
+                views = [{**v, 'object': objects[k % len(objects)]} for k, v in enumerate(data['bottle_references']['views'])]
+                review.write_text(json.dumps({**data, 'bottle_references': {'views': views}}))
+                b = copy.deepcopy(self.binding)
+                b['items'][2]['identity']['review']['sha256'] = sc.sha_file(review)
+                self.rebind(b)
+                with self.assertRaisesRegex(ValueError, 'reference_presentation_mismatch: gamma has no selected original showing the bottle'):
+                    self.prepare('ghost')
+        views = [{**v, 'object': 'packaging'} for v in data['bottle_references']['views']]
+        views[0]['object'] = 'bottle_and_packaging'  # one bottle-bearing original is enough
+        review.write_text(json.dumps({**data, 'bottle_references': {'views': views}}))
+        b = copy.deepcopy(self.binding)
+        b['items'][2]['identity']['review']['sha256'] = sc.sha_file(review)
+        self.rebind(b)
+        self.assertEqual(sc.member_status(self.root, self.binding, next(m for m in self.binding['members'] if m['id'] == 'ghost'))[0], 'runnable')
         # unstated, unverified or descriptive evidence is unchanged
         views = [dict(v) for v in data['bottle_references']['views']]
         views[0].update({'size': 'unverified', 'exact_product_match': 'Matches the official presentation', 'object': 'bottle'})

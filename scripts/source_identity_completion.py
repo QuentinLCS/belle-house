@@ -119,3 +119,7 @@ def require_fresh(d, root):
                 and b.get('source_row') == job.get('source_row') and b.get('brief_revision') == job.get('brief_revision'),
                 'source binding differs from the current row')
         require(b.get('source_file_id') == file_id, 'source binding source_file_id missing or differs')
+        if job.get('parent_job_id') is not None:  # a product-selection child also binds its parent row
+            require(b.get('parent_job') == job['parent_job_id'] and isinstance(b.get('parent_source_revision'), str)
+                    and b['parent_source_revision'] == job.get('parent_source_revision'),
+                    'source binding parent_job or parent_source_revision missing or differs')

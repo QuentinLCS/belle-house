@@ -429,6 +429,7 @@ def _expected_copies(d, root, contract_path, max_edge, authorization):
         smalls.append((small, icc))
         profiles.append(icc)
         del image  # one native decode at a time
+    require_rgba_sheet_profile([o['mode'] for o in originals], profiles)  # copies keep it; their sheets are RGBA
     chunks = _partition(profiles)
     if len(chunks) + extra > MAX_INPUTS:
         raise ValueError('Sheets plus creative and guide inputs would still exceed the image tool limit')
@@ -1363,6 +1364,27 @@ def _one_per_role(d, root, derived_rel):
         if r3 and (record.get('job'), record.get('role')) == (d['job'], d['role']) and pinned != derived_rel:
             raise ValueError(f'{AUTO_ADDITIONAL_REVISION} already prepared {path} for {d["job"]} {d["role"]}; '
                              'it is one-off and never prepares another source for the same role')
+    for path in _staged_receipts(root):  # a bundle staged before an interruption, with no request yet
+        try:
+            receipt = json.loads(path.read_text())
+        except ValueError as error:
+            raise ValueError(f'Unreadable derivation receipt {path}; reconcile before automatic preparation') from error
+        derived = receipt.get('derived') if isinstance(receipt, dict) else None
+        staged = derived.get('path') if isinstance(derived, dict) else None
+        if (isinstance(receipt, dict) and receipt.get('revision') == AUTO_ADDITIONAL_REVISION
+                and (receipt.get('job'), receipt.get('role')) == (d['job'], d['role'])
+                and not (isinstance(staged, str) and os.path.normpath(staged) == derived_rel)):
+            raise ValueError(f'{AUTO_ADDITIONAL_REVISION} already staged {path.parent} for {d["job"]} {d["role"]}; '
+                             'it is one-off and never prepares another source for the same role')
+
+
+def _staged_receipts(root):
+    """Every published automatic derivation receipt (input-auto/<bundle>/derivation.json) under root."""
+    excluded = {'node_modules', '.venv', 'venv', '.git', '__pycache__', '.cache', 'validation-snapshots'}
+    for base, dirs, filenames in os.walk(root):
+        dirs[:] = [name for name in dirs if name not in excluded]
+        if DERIVATION_FILE in filenames and Path(base).parent.name == 'input-auto':
+            yield Path(base) / DERIVATION_FILE
 
 
 def auto_preview(contract_path, root):

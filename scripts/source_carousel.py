@@ -496,6 +496,11 @@ def verify_identity(root, item):
                 'authentic original is not an inspected reference of the factual review: ' + original['path'])
         _presentation_consistent(listed[(original['path'], original['sha256'])], ident, item['id'])
         pin(root, original, 'authentic original ' + item['id'])
+    # The prompt preserves the exact bottle: at least one selected original must show it (a stated object naming a
+    # bottle, or none stated); packaging-only or label-only selections hold the member.
+    require(any(not isinstance(listed[(o['path'], o['sha256'])].get('object'), str)
+                or 'bottle' in listed[(o['path'], o['sha256'])]['object'] for o in ident['originals']),
+            'reference_presentation_mismatch: ' + item['id'] + ' has no selected original showing the bottle')
     return {'review': dict(ident['review']), 'originals': [dict(o) for o in ident['originals']],
             'brand_basis': brand_basis, 'subtitle': subtitle}
 

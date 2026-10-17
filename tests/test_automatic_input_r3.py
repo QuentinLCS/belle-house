@@ -193,6 +193,15 @@ class R3Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'one-off and never prepares another source'):
             sheets.preview(other, root)
 
+    def test_a_bundle_staged_before_an_interruption_still_holds_another_source(self):
+        root, path, rid, _ = self.ready()
+        self.prepare(root, path).unlink()  # interrupted: the bundle is staged, no request or usage receipt remains
+        self.assertEqual(list((root / 'data/state/reference-usage').rglob('*.json')), [])
+        self.assertEqual(len(list(sheets._staged_receipts(root))), 1)
+        other, _ = additional(root, name='second.json')
+        with self.assertRaisesRegex(ValueError, 'one-off and never prepares another source'):
+            sheets.preview(other, root)
+
     def test_exact_five_role_scope_and_every_other_route_unchanged(self):
         self.assertEqual(len(sheets.AUTO_ADDITIONAL_ROLES), 5)
         for job, role in sheets.AUTO_ADDITIONAL_ROLES:

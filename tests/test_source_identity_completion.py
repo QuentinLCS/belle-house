@@ -146,9 +146,9 @@ class FreshPreparation(unittest.TestCase):
     ROW = {'id': JOB, 'source_row': c.SOURCE_ROW, 'brief_revision': c.BRIEFS[JOB], 'source_sha256': c.SOURCE_SHA256,
            'source_file_id': c.SOURCE_FILE_ID}
 
-    def check(self, contract, bucket='ordinary'):
+    def check(self, contract, bucket='ordinary', row=None):
         with patch('production_scope.load_effective', return_value=({}, CFG)), \
-                patch('production_scope.classify', return_value=(bucket, self.ROW)):
+                patch('production_scope.classify', return_value=(bucket, row or self.ROW)):
             return c.require_fresh({'job': JOB, **contract}, Path('.'))
 
     def test_fresh_ordinary_needs_a_complete_current_binding(self):
@@ -163,6 +163,17 @@ class FreshPreparation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'differs from the current row'):
             self.check({'source_binding': {**COMPLETED, 'source_row': 104}})
         self.assertIsNone(self.check({}, bucket='held'))
+
+    def test_a_product_selection_child_also_binds_its_parent_row(self):
+        child = {**self.ROW, 'parent_job_id': 'parent-row', 'parent_source_revision': 'parent-rev'}
+        bound = {**COMPLETED, 'parent_job': 'parent-row', 'parent_source_revision': 'parent-rev'}
+        for key in ('source_binding', 'source_schedule_binding'):
+            self.assertIsNone(self.check({key: bound}, row=child))
+        for name, binding in (('omitted', {k: v for k, v in COMPLETED.items() if k not in ('parent_job', 'parent_source_revision')}), ('wrong parent', {**bound, 'parent_job': 'wrong'}),
+                              ('wrong revision', {**bound, 'parent_source_revision': 'wrong'}),
+                              ('null revision', {**bound, 'parent_source_revision': None})):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, 'parent_job or parent_source_revision'):
+                self.check({'source_binding': binding}, row=child)
 
     def test_gate_runs_only_in_fresh_prepare_and_unbound_preflight(self):
         import image_request
