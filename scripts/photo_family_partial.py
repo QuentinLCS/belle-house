@@ -112,6 +112,8 @@ def _partial(store,j,cfg,context,sig,required,finals,assets,route,pending,blocke
         g=a.get('image_provenance_gate') or {}
         require(g.get('ok') is True and g.get('sha256')==key(a)[1] and g.get('context')==context,'Source provenance differs')
         chain=image_request.verify_chain(a['generation_binding'],root=store.root,expected_master_sha256=a['master_sha256'])
+        import identity_gate  # AGENTS r140: a print-marked master is released only through the gated first-try route
+        identity_gate.refuse_ungated_route(chain.get('contract') or {},'photo-family partial release')
         require(a.get('product_type',j.get('product_type','perfume'))==j.get('product_type','perfume') and chain['contract'].get('product_type','perfume')==j.get('product_type','perfume'),'Product category differs')
         require(chain['job']==j['id'] and chain['role']==source_role and chain['contract'].get('revision')=='scene-contract-r5'
             and all(chain['contract'].get(k)==v for k,v in MARKERS.items()),'Wrong enrolled generation')

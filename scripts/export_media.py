@@ -426,6 +426,8 @@ def build_plan(spec_path):
             from image_request import verify_chain
             chain = verify_chain((base/item['generation_binding']).resolve(), root=ROOT,
                                  master_path=source, expected_master_sha256=source_hash)
+            import identity_gate  # AGENTS r140: the generic renderer carries no identity gate
+            identity_gate.refuse_ungated_route(chain['contract'], 'the generic export_media renderer')
             category = product_type(chain['contract'])
             if item.get('product_type') is not None and declared_category != category:
                 raise ValueError('Export category differs from authenticated generation contract')

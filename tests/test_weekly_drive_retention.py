@@ -58,11 +58,31 @@ class RetentionTests(unittest.TestCase):
   w.validate_metadata(self.cfg,entry,records,NOW)
   records[2]['parents']=['wrong']
   with self.assertRaises(ValueError):w.validate_metadata(self.cfg,entry,records,NOW)
- def test_preflight_requires_recent_same_week_receipt(self):
-  with self.assertRaises(ValueError):w.require_preflight(self.base,self.cfg,NOW)
+ def test_preflight_requires_same_week_receipt_covering_every_due_week(self):
+  # AGENTS r139: this week's completed session, at any age, while it still covers every due weekly folder.
+  from datetime import date
+  ids=self.ids.__getitem__
+  with self.assertRaises(ValueError):w.require_preflight(self.base,self.cfg,NOW,ids)
   w.save(self.base/w.STATE,{'status':'completed','week_cutoff':'2026-10-05','completed_at':NOW.isoformat()})
-  w.require_preflight(self.base,self.cfg,NOW)
-  with self.assertRaises(ValueError):w.require_preflight(self.base,self.cfg,datetime(2026,10,8,1,tzinfo=timezone.utc))
+  w.require_preflight(self.base,self.cfg,NOW,ids)
+  w.require_preflight(self.base,self.cfg,datetime(2026,10,11,16,tzinfo=timezone.utc),ids)  # hours later, same week
+  with self.assertRaisesRegex(ValueError,'for this week'):
+   w.require_preflight(self.base,self.cfg,datetime(2026,10,11,17,tzinfo=timezone.utc),ids)  # next Monday cutoff
+  with self.assertRaisesRegex(ValueError,'for this week'):  # a receipt completed after the check time proves nothing
+   w.require_preflight(self.base,self.cfg,datetime(2026,10,7,tzinfo=timezone.utc),ids)
+  self.week(date(2026,9,28),'old')
+  with self.assertRaisesRegex(ValueError,'now due for retention'):w.require_preflight(self.base,self.cfg,NOW,ids)
+  entry=w.scan(self.cfg,ids,NOW)['candidates'][0]
+  for status in w.RESOLVED:
+   w.save(self.base/w.STATE,{'status':'completed','week_cutoff':'2026-10-05','completed_at':NOW.isoformat(),'entries':{'old':{'status':status,'entry':entry}}})
+   w.require_preflight(self.base,self.cfg,NOW,ids)
+  w.save(self.base/w.STATE,{'status':'completed','week_cutoff':'2026-10-05','completed_at':NOW.isoformat(),'entries':{'old':{'status':'delete_planned','entry':entry}}})
+  with self.assertRaisesRegex(ValueError,'now due for retention'):w.require_preflight(self.base,self.cfg,NOW,ids)
+  w.save(self.base/w.STATE,{'status':'completed','week_cutoff':'2026-10-05','completed_at':NOW.isoformat(),'entries':{'old':{'status':'excluded_not_owned_or_inactive','entry':{**entry,'month_id':'other'}}}})
+  with self.assertRaisesRegex(ValueError,'now due for retention'):w.require_preflight(self.base,self.cfg,NOW,ids)
+  w.save(self.base/w.STATE,{'status':'completed','week_cutoff':'2026-10-05','completed_at':NOW.isoformat(),'entries':{'old':{'status':'excluded_not_owned_or_inactive','entry':entry}}})
+  w.save(self.base/'data/state/weekly-drive-retention'/'x.json',{'entries':{'old':{'status':'delete_planned','entry':entry}}})
+  with self.assertRaisesRegex(ValueError,'interrupted'):w.require_preflight(self.base,self.cfg,NOW,ids)
  def test_pending_journals_require_exact_404_and_absence(self):
   entry={'id':'old','month_id':'month'}
   path=self.base/'data/state/weekly-drive-retention/old.json'

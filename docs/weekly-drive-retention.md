@@ -1,6 +1,8 @@
 # Completed-week Drive retention
 
-On every scheduled or interactive Belle House workflow run, before reference_run begin, run:
+AGENTS r139: the session below needs the personal account's Codex Desktop Google Drive connector (Advanced Protection blocks other API clients), so run it from Codex Desktop. `reference_run begin` no longer requires it within 30 minutes: it accepts this week's completed session while no deletion is interrupted and a fresh mount scan finds no weekly folder the session has not deleted or excluded. When a new week falls due, run the session once in Codex Desktop, then continue from T3 Code.
+
+Once each week, when a new week falls due, run from Codex Desktop before the next reference_run begin:
 
 ```sh
 .venv/bin/python scripts/weekly_drive_retention.py session
@@ -18,7 +20,7 @@ Send JSON lines to the live session:
 - Only on `status: authorized`, call the emitted google_drive_delete_file arguments exactly. This permanently deletes the folder and user-owned descendants. Retain the raw response.
 - Re-list its month through google_drive_list_folder with top_k=1000 (increase if capped), then send `{ "action": "record", "id": "WEEK_ID", "delete_response": RAW_DELETE_RESPONSE, "parent_id": "MONTH_ID", "top_k": 1000, "parent_listing": RAW_LIST_RESPONSE }`. Do not claim quota reclaimed from parent absence alone; Google updates usage asynchronously.
 - If the complete owner/active search excludes the candidate, send `{ "action": "exclude", "id": "WEEK_ID", "eligibility": {"request": EXACT_SEARCH_ARGUMENTS, "response": RAW_SEARCH_RESPONSE} }`. Report this exclusion; never delete someone else's week or treat absent ownership evidence as approval.
-- Finally send `{ "action": "finish" }`; retain its receipt. Even a no-candidate session needs finish. reference_run begin requires a completed receipt from the same week within 30 minutes, so cleanup cannot silently be skipped at workflow start.
+- Finally send `{ "action": "finish" }`; retain its receipt. Even a no-candidate session needs finish. reference_run begin requires this week's completed receipt still covering every due weekly folder (r139), so cleanup cannot silently be skipped at workflow start.
 
 Interrupted delete_planned records are returned on the next session and block resending DELETE. Reconcile using exact-ID metadata. An explicit 404 plus complete parent absence marks `absent_after_interruption`, which does not assert who deleted it. When live metadata instead confirms the same recorded id, name, folder MIME type, explicit `trashed: false`, same parent and confirmed ownership, the interrupted hold clears and the candidate re-enters the normal authorization queue for fresh mount, ancestry and ownership rechecking; no automatic DELETE retry. Ownership is confirmed by `ownedByMe: true` or the existing exact owner/active/parent search eligibility protocol. Inadequate, inaccessible or ambiguous metadata keeps the record held. Send action=reconcile with id, receipt (the returned prior receipt path), metadata_file_id, metadata_response, parent_id, top_k, parent_listing; still-present reconciliations may include eligibility evidence (request and response). If tools are unavailable, report cleanup pending without inventing remote success.
 

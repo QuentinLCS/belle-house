@@ -83,6 +83,8 @@ def photo_provenance(base, source, role, contract=None, binding=None, policy=Non
     contract=(base/contract).resolve() if contract else None
     if binding:
         chain=image_request.verify_chain((base/binding).resolve(),root=ROOT,master_path=source,expected_master_sha256=actual)
+        import identity_gate  # AGENTS r140: compose_image_set carries no identity gate
+        identity_gate.refuse_ungated_route(chain.get('contract') or {},'compose_image_set')
         if contract and contract!=(ROOT/chain['contract_path']).resolve():raise ValueError(f'{role}: scene contract differs from the bound request')
         if expected and chain['role']!=expected:raise ValueError(f'{role}: bound request is for the {chain["role"]} photograph')
         if policy.get('enforce') and not job:raise ValueError(f'{role}: name the spec "job" so bound masters can be checked against it')

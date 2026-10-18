@@ -177,18 +177,33 @@ def save(path, body):
     finally:os.close(fd)
 
 
-def require_preflight(root, cfg, at=None):
+RESOLVED = ('delete_acknowledged_and_absent', 'excluded_not_owned_or_inactive')
+
+
+def require_preflight(root, cfg, at=None, id_reader=None):
+    """AGENTS r139: this week's completed session still covers every due weekly folder. Only the personal
+    account's Codex Desktop connector can prove ownership or delete, so a run need not repeat the session
+    itself; any newly due week, or an interrupted deletion, sends it back to that session."""
     if not policy(cfg):
         return
     path = root / STATE
     report = json.loads(path.read_text()) if path.exists() else {}
     now = at or datetime.now(timezone.utc)
     try:
-        age = (now - datetime.fromisoformat(report['completed_at'])).total_seconds()
+        completed = datetime.fromisoformat(report['completed_at'])
     except (KeyError, ValueError, TypeError):
-        age = -1
-    if report.get('status') != 'completed' or report.get('week_cutoff') != monday(cfg, at).isoformat() or not 0 <= age <= 1800:
-        raise ValueError('Run weekly_drive_retention.py session before beginning this workflow (fresh cleanup receipt required)')
+        completed = None
+    if (report.get('status') != 'completed' or report.get('week_cutoff') != monday(cfg, at).isoformat()
+            or completed is None or completed > now):
+        raise ValueError('Run the weekly retention session (Codex Desktop connector) for this week before beginning this workflow')
+    if pending_receipts(root):
+        raise ValueError('Reconcile interrupted weekly deletions in the Codex Desktop retention session first')
+    entries = report.get('entries') or {}
+    fresh = scan(cfg, id_reader=id_reader, at=at)
+    uncovered = [c['name'] for c in fresh['candidates']
+                 if entries.get(c['id'], {}).get('status') not in RESOLVED or entries[c['id']].get('entry') != c]
+    if uncovered:
+        raise ValueError('Weekly folders now due for retention: ' + ', '.join(uncovered) + '; run the Codex Desktop retention session')
 
 
 def pending_receipts(root):

@@ -316,6 +316,7 @@ def asset(root,j,r,decode=True,source_cache=None,store=None,cfg=None):
         require(records['plan'].get('job_id')==j['id'] and records['submission'].get('task_id')==b['task_id'] and records['provider_receipt'].get('id')==b['task_id'],'Video plan/provider task differs')
         for reference in records['plan'].get('references',[]):
             if reference.get('path') and reference.get('sha256'):pin(root,reference)
+        _video_source_gate(root,r)
     else:
         import image_request
         binding=pin(root,r['generation_binding']);cache_key=(str(binding),r['source']['sha256'])
@@ -326,6 +327,9 @@ def asset(root,j,r,decode=True,source_cache=None,store=None,cfg=None):
         require(chain['job']==j['id'],'Generation belongs to another item')
         expected='studio' if r['role']=='detail' else (r.get('source_photo_role') or r['role'])
         require(chain['role']==expected,'Generation role differs')
+        # AGENTS r140: a print-marked master's outputs deliver only with its passing identity gate, whatever renderer made them.
+        import identity_gate
+        identity_gate.require_for_export(root,chain.get('contract') or {},chain,r.get('identity_gate'))
         if store is not None and cfg is not None:
             advisory=_check_source_binding(store,j,chain,cfg)
             require(advisory is None or advisory in r['known_defects'],'Retained-source advisory omitted from known defects')
@@ -383,6 +387,15 @@ def authorize_plan(store,j,a,marker):
     if hits[0].get('cloud_derived_ordinary') is not None:require(ordinary_derived(store.root,j['id'],hits[0])==a.get('cloud_derived_ordinary'),'Cloud-derived ordinary source/target changed before plan')
     return hits[0]
 
+def _video_source_gate(root,r):
+    """AGENTS r140: a video animated from a print-marked studio needs that studio's passing gate, read from the
+    video's pinned submitted composition; checked at manifest validation and again before every write."""
+    binding=r.get('source_binding') or r.get('binding')
+    require(binding is not None,'Video source binding required')
+    b=json.loads(pin(root,binding).read_text())
+    import video_studio_selection
+    return video_studio_selection.require_delivered_gate(root,json.loads(pin(root,b['submitted_composition']).read_text()))
+
 def recheck_before_write(store,body,*,check_release=True):
     marker=body['first_try_delivery'];require(marker.get('revision')==REVISION,'Unsupported first-try transfer');authority(store.root,marker['authorization']);p=pin(store.root,marker['manifest']);m=json.loads(p.read_text());hits=[r for r in m['exports'] if r['job']==body['job'] and r['asset_id']==body['asset_id'] and r['slot']==body['slot']]
     require(len(hits)==1 and hits[0]['sha256']==body['sha256'] and (store.root/hits[0]['path']).resolve()==Path(body['source']).resolve(),'Transfer differs from exact authorized member')
@@ -414,8 +427,12 @@ def recheck_before_write(store,body,*,check_release=True):
     if r.get('generation_binding') and not r.get('cloud_derived_half_card') and not r.get('cloud_derived_ordinary') and r.get('role')!='video' and not editorial and not carousel:
         import image_request
         chain=image_request.verify_chain(pin(store.root,r['generation_binding']),root=store.root,expected_master_sha256=r['source']['sha256'])
+        import identity_gate  # AGENTS r140: re-checked before every write
+        identity_gate.require_for_export(store.root,chain.get('contract') or {},chain,r.get('identity_gate'))
         advisory=_check_source_binding(store,j,chain,cfg)
         require(advisory is None or advisory in (r.get('known_defects') or []),'Retained-source advisory omitted from known defects')
+    if r.get('role')=='video' and not r.get('cloud_derived_half_card') and not r.get('cloud_derived_ordinary') and not editorial and not carousel:
+        _video_source_gate(store.root,r)  # AGENTS r140: re-checked before every write
     if check_release:
         _check_eligibility(store,j,cfg)
     return True

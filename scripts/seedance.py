@@ -414,6 +414,8 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
         or p.get('motion_revision')!=ev.get('motion_brief',{}).get('revision')):
         raise ValueError('Creative context changed; prepare a new plan')
     h=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
+    from video_studio_selection import validate as validate_studio, submitted_source
+    studio_source=submitted_source(validate_studio(p,root)[0])  # AGENTS r140: the animated studio and its gate pin travel with the video
     if payload['duration']==12 and ev.get('motion_brief',{}).get('format')!='feature':
         raise ValueError('Current motion brief must select feature')
     from inspiration_selection import preparation_lock, write_usage
@@ -439,7 +441,7 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
         'request_hash':h,'prompt':payload['content'][0]['text'],
         'guide_sha256':guide_hash,'guide_revision':guide_record['revision'],
         'crop_boxes':guide_record['crop_boxes'],'product_safe_box':guide_record['product_safe_box'],
-        'product_references':p.get('references',[]),'studio_selection':p['studio_selection'],
+        'product_references':p.get('references',[]),'studio_selection':p['studio_selection'],'studio_source':studio_source,
         **({'video_prompt_revision':p['video_prompt_revision']} if p.get('video_prompt_revision') else {}),
         **({'authentic_input_encoding': authentic_encoding} if authentic_encoding else {}),
         **({'creative_input': creative_input} if creative_input else {})},indent=2)+'\n')

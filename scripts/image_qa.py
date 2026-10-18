@@ -331,6 +331,13 @@ def _evaluate(root, job, asset, context, policy, set_masters, ledger, legacy, le
     except (ValueError, OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
         gate['issues'].append('generation evidence: ' + str(exc))
         return gate
+    import identity_gate  # AGENTS r140: this route carries no identity gate
+    try:
+        identity_gate.refuse_ungated_route(chain.get('contract') or {}, 'normal, required or prepared delivery')
+    except ValueError as exc:
+        gate['issues'].append(str(exc))
+        gate['ok'] = False
+        return gate
     from photo_set import accepts_contract
     from product_types import product_type
     try:

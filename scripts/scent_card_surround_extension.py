@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 from PIL import Image
-from scent_card_extension import sha, _write, _verified, _pixels, _preparation_review, _validate_preparation_request, PRIMARY_PREPARATION_REVISION, preflight as card_preflight
+from scent_card_extension import sha, _write, _verified, _original_binding, _pixels, _preparation_review, _validate_preparation_request, PRIMARY_PREPARATION_REVISION, preflight as card_preflight
 ROOT = Path(__file__).resolve().parents[1]
 
 REVISION = 'scent-card-surround-extension-r1'
@@ -68,7 +68,7 @@ def _prepare(spec_path, review=None):
     _geometry(request, original)
     if request['original_binding']:
         request['original_binding'] = {**request['original_binding'], 'path': str(
-            _verified(request['original_binding'], spec_path.parent))}
+            _original_binding(request['original_binding'], spec_path.parent))}
     side = request['canvas_size'][0]
     x, y = request['placement']
     prompt = spec.get('prompt') or (
@@ -124,7 +124,7 @@ def _request(path):
     if sha(supplied) != sha(source):
         raise ValueError('Model input is not exact original source bytes')
     if request['original_binding']:
-        _verified(request['original_binding'], path.parent)
+        _original_binding(request['original_binding'], path.parent)
     return request, source, original
 
 

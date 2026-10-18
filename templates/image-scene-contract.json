@@ -215,7 +215,8 @@
   "lighting_choice_revision": "lighting-choice-r1",
   "creative_restraint_revision": "creative-restraint-r1",
   "physical_direction_revision": "physical-direction-r1",
-  "physical_direction": "REQUIRED with physical_direction_revision: one plain authored phrase of at most 15 words naming this photo's own setting and physical action, e.g. 'bottle lies on its side on pale plaster relief, cap toward frame right'; it reaches the prompt with typed composition pose and viewpoint, so it must agree with scene, composition and palette. Needs creative_adaptation_revision; omit both fields only to reproduce historical unmarked contracts",
+  "physical_direction": "REQUIRED with physical_direction_revision: one plain authored phrase of at most 15 words naming this photo's own setting and physical action, e.g. 'pale plaster relief, cap toward frame right'; never restate the typed pose, which the prompt already states (AGENTS r138); it reaches the prompt with typed composition pose and viewpoint, so it must agree with scene, composition and palette. Needs creative_adaptation_revision; omit both fields only to reproduce historical unmarked contracts",
+  "print_orientation_revision": "print-orientation-r1",
   "boxed_group_centering_revision": "REQUIRED for perfume studio roles with packaging_visible true: boxed-group-centering-r1 with the matching --boxed-group guide (AGENTS r121); omit for hero, box-free roles, bags and jewellery",
   "first_try_workflow_revision": "first-try-workflow-r1"
 }

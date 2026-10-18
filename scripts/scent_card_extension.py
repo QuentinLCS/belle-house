@@ -51,6 +51,13 @@ def _verified(record, base):
         raise ValueError('Missing or changed evidence: ' + str(path))
     return path
 
+def _original_binding(record, base):
+    """The pinned original binding; AGENTS r140: a print-marked master is carded only by the gated first-try exporter."""
+    path = _verified(record, base)
+    import identity_gate
+    identity_gate.refuse_marked_binding(path, 'the scent-card extension builders', __import__('compose_image_set').ROOT)
+    return path
+
 def _card_geometry(data, side):
     """Optional native-pixel card placement; historical receipts use renderer defaults."""
     if 'card_geometry' not in data:
@@ -250,7 +257,7 @@ def _prepare(spec_path, review=None):
     if 'card_geometry' in spec:
         request['card_geometry'] = spec['card_geometry']
     if request['original_binding']:
-        binding = _verified(request['original_binding'], spec_path.parent)
+        binding = _original_binding(request['original_binding'], spec_path.parent)
         request['original_binding']['path'] = str(binding)
     _write(root/'request.json', request)
     return root/'request.json'
@@ -270,7 +277,7 @@ def _request(path):
             raise ValueError('Model input order changed')
         _verified(item, path.parent)
     if request.get('original_binding'):
-        _verified(request['original_binding'], path.parent)
+        _original_binding(request['original_binding'], path.parent)
     with _open_image(source) as im:
         strip = im.convert('RGB').crop(request['source']['crop'])
     if _pixels(strip) != request['source_crop_sha256']:
@@ -361,7 +368,7 @@ def _source_only_spec(spec, base, *, creating=False):
             raise ValueError('Complete source-only bottle/support must fit crop: ' + key)
     _card_geometry(spec, crop[2]-crop[0])
     if spec.get('original_binding'):
-        _verified(spec['original_binding'], base)
+        _original_binding(spec['original_binding'], base)
     for evidence in spec.get('source_evidence', []):
         _verified(evidence, base)
     return source, image.crop(crop)
