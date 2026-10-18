@@ -9,14 +9,22 @@ master unexported; root may regenerate it under identity-gate-regeneration-r1 (s
 
   check <binding>                          print the deterministic check for a reviewer (read-only)
   record <binding> --visual V --out OUT    write the gate record (refuses to overwrite)
+  mark-existing                            one-time: marker for every print-marked binding made before markers
+
+Routes that cannot carry a gate record refuse print-marked masters. A route given only a path and hash cannot read
+the marker from a contract, so image_request.bind leaves a marker named after the master's bytes
+(data/state/print-marked-masters/<sha256>.json) before it writes the binding, and those routes refuse any marked bytes.
 """
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REVISION = 'identity-gate-r1'
+MARKERS = 'data/state/print-marked-masters'
+MARKER_REVISION = 'print-marked-master-r1'
 VISUAL_KEYS = {'reviewer', 'model', 'reasoning_effort', 'reviewed_at', 'master_sha256', 'verdict', 'print_direction', 'findings'}
 PRINT_VERDICTS = ('follows_product', 're_levelled', 'not_applicable', 'uncertain')
 
@@ -119,6 +127,58 @@ def refuse_marked_binding(binding_path, route, root=ROOT):
         refuse_ungated_route({'print_orientation_revision': True}, route)
 
 
+def _marker(root, master_sha256):
+    value = str(master_sha256 or '')
+    return Path(root) / MARKERS / f'{value}.json' if re.fullmatch(r'[0-9a-f]{64}', value) else None
+
+
+def mark_master(root, binding):
+    """Leave the marker of a print-marked request's master; image_request.bind calls it before writing the binding,
+    so no master is bound print-marked without one. Idempotent: a marker is never rewritten."""
+    path = _marker(root, binding['master']['sha256'])
+    if path is None:
+        raise ValueError('A master sha256 is required to mark it')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {'revision': MARKER_REVISION, 'master_sha256': binding['master']['sha256'],
+              'request_id': binding['request_id'], 'request': binding['request']}
+    try:
+        with path.open('x') as f:
+            f.write(json.dumps(record, ensure_ascii=False, indent=2) + '\n')
+    except FileExistsError:
+        pass
+    return path
+
+
+def master_marked(master_sha256, root=ROOT):
+    """Whether these exact bytes were bound to a print-marked request."""
+    path = _marker(root, master_sha256)
+    return path is not None and path.is_file()
+
+
+def refuse_marked_master(master_sha256, route, root=ROOT):
+    """Routes given a master by path and hash, with or without an optional binding, refuse print-marked bytes."""
+    if master_marked(master_sha256, root):
+        refuse_ungated_route({'print_orientation_revision': True}, route)
+
+
+def mark_existing(root=ROOT):
+    """One-time backfill for bindings made before markers existed. A binding whose pinned request is unavailable or
+    changed is reported, never guessed: print marking began on 18 October and such bindings predate it."""
+    root = Path(root)
+    marked, unknown = [], []
+    for top in ('outputs', 'data', 'assets'):
+        for path in sorted((root / top).rglob('binding.json')):
+            try:
+                binding = json.loads(path.read_text())
+                if not isinstance(binding, dict) or not isinstance(binding.get('master'), dict):
+                    continue
+                if bound_request_marked(path, root):
+                    marked.append(str(mark_master(root, binding).relative_to(root)))
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                unknown.append({'binding': str(path.relative_to(root)), 'reason': str(error)})
+    return {'marked': marked, 'unknown': unknown}
+
+
 def require_for_export(root, contract, chain, descriptor):
     """Exports of a print-marked master need its passing gate; unmarked history is unchanged."""
     if not required(contract):
@@ -144,7 +204,11 @@ def main():
     r.add_argument('binding')
     r.add_argument('--visual', required=True)
     r.add_argument('--out', required=True)
+    sub.add_parser('mark-existing')
     a = ap.parse_args()
+    if a.cmd == 'mark-existing':
+        print(json.dumps(mark_existing(ROOT), ensure_ascii=False, indent=2))
+        return
     if a.cmd == 'check':
         from image_request import verify_chain
         import print_direction

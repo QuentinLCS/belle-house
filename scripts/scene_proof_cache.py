@@ -127,7 +127,11 @@ def _dependencies(receipt_path, source_path):
             for original in request.get('model_inputs',[]):descriptor(original,policy_root)
         descriptor(data['source'],path.parent)
         if data.get('original_binding'):
-            descriptor(data['original_binding'],path.parent)
+            binding=json.loads(descriptor(data['original_binding'],path.parent).read_text())
+            if isinstance(binding,dict) and binding.get('request') is not None:
+                # identity_gate.bound_request_marked reads this request (AGENTS r140): a vanished or changed request
+                # must reach the validator, never a cached success.
+                descriptor(binding['request'],Path(__file__).resolve().parents[1])
         for item in data.get('source_evidence',[]):
             descriptor(item,path.parent)
         if kind == 'surround_extension':

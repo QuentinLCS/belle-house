@@ -547,5 +547,260 @@ class VideoDeliveryGateTests(GateRecordTests):
                 ftd.recheck_before_write(store, body, check_release=False)
 
 
+class MarkerFixture(GateRecordTests):
+    """Marked and unmarked master fixtures (no tests of its own)."""
+
+    def master(self, name='m.png', marked=True):
+        from PIL import Image
+        path = self.root.resolve() / name
+        Image.new('RGB', (400, 300), tuple(hashlib.sha256(name.encode()).digest()[:3])).save(path)  # unique bytes per name
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if marked:
+            gate.mark_master(self.root, {'master': {'sha256': digest}, 'request_id': 'img-j-studio-1',
+                                         'request': {'path': 'r.json', 'sha256': '0' * 64}})
+        return path, digest
+
+    def spec_file(self, body, name='spec.json'):
+        path = self.root.resolve() / name
+        path.write_text(json.dumps(body))
+        return path
+
+
+class MarkedMasterTests(MarkerFixture):
+    """GPT r140 branch review: routes given a master by path and hash refuse marked bytes even without a binding."""
+
+    def test_bind_marks_a_print_marked_master_before_writing_its_binding(self):
+        import image_request
+        for marked in (True, False):
+            folder = self.root / f'req-{marked}'
+            folder.mkdir()
+            request = folder / 'request.json'
+            body = {'request_id': f'img-{marked}', 'job': 'j', **({'print_orientation_revision': 'print-orientation-r1'} if marked else {})}
+            request.write_text(json.dumps(body))
+            master, digest = self.master(f'bind-{marked}.png', marked=False)
+            original = gate.mark_master
+
+            def first(root, binding):
+                self.assertFalse((folder / 'binding.json').exists())  # the marker always comes first
+                return original(root, binding)
+            with self.subTest(marked=marked), patch.object(image_request, 'verify_request', return_value=(body, {})), \
+                    patch.object(gate, 'mark_master', side_effect=first) as mark:
+                image_request.bind(request, master, 'imagegen', 'Sent exactly the request model inputs.', root=self.root)
+                self.assertEqual(mark.called, marked)
+                self.assertEqual(gate.master_marked(digest, self.root), marked)
+        self.assertFalse(gate.master_marked('not-a-sha', self.root))
+
+    def test_mark_existing_backfills_marked_bindings_and_reports_unreadable_requests(self):
+        def bound(folder, body, remove=False):
+            folder = self.root / folder
+            folder.mkdir(parents=True)
+            request = folder / 'request.json'
+            request.write_text(json.dumps(body))
+            digest = hashlib.sha256(folder.name.encode()).hexdigest()
+            (folder / 'binding.json').write_text(json.dumps({'request_id': 'x', 'master': {'sha256': digest},
+                'request': {'path': str(request.relative_to(self.root)), 'sha256': hashlib.sha256(request.read_bytes()).hexdigest()}}))
+            if remove:
+                request.unlink()
+            return digest
+        marked = bound('outputs/a', {'print_orientation_revision': 'print-orientation-r1'})
+        plain = bound('assets/b', {})
+        gone = bound('data/c', {'print_orientation_revision': 'print-orientation-r1'}, remove=True)
+        result = gate.mark_existing(self.root)
+        self.assertEqual(result['marked'], [f'{gate.MARKERS}/{marked}.json'])
+        self.assertEqual([u['binding'] for u in result['unknown']], ['data/c/binding.json'])
+        self.assertEqual([gate.master_marked(d, self.root) for d in (marked, plain, gone)], [True, False, False])
+        self.assertEqual(gate.mark_existing(self.root)['marked'], [f'{gate.MARKERS}/{marked}.json'])  # idempotent
+
+    def test_generic_export_refuses_marked_bytes_without_a_binding_at_plan_and_render(self):
+        import export_media
+        source, digest = self.master()
+        spec = self.spec_file({'output_dir': 'out', 'assets': [{'id': 'a', 'source': source.name, 'product_type': 'perfume'}]})
+        with patch.object(export_media, 'ROOT', self.root):
+            with self.assertRaisesRegex(ValueError, 'never through the generic export_media renderer'):
+                export_media.build_plan(spec)
+            with self.assertRaisesRegex(ValueError, 'never through the generic export_media renderer'):
+                export_media.render({'source': str(source), 'source_sha256': digest, 'geometry': {}}, self.root / 'x.png')
+            plain, _ = self.master('plain.png', marked=False)
+            spec = self.spec_file({'output_dir': 'out', 'assets': [{'id': 'a', 'source': plain.name, 'product_type': 'perfume'}]}, 'plain.json')
+            try:
+                export_media.build_plan(spec)
+            except (ValueError, KeyError, TypeError) as error:
+                self.assertNotIn('AGENTS r140', str(error))  # unmarked history is never refused by this guard
+
+    def test_compose_image_set_refuses_marked_bytes_without_a_binding(self):
+        import compose_image_set as cis
+        source, _ = self.master()
+        with patch.object(cis, 'ROOT', self.root), self.assertRaisesRegex(ValueError, 'never through compose_image_set'):
+            cis.photo_provenance(self.root, source, 'studio', policy={}, job='j')
+
+    def test_surround_builder_refuses_marked_bytes_in_both_render_branches_and_prepare(self):
+        import scent_card_surround as surround
+        source, digest = self.master()
+        legacy = self.spec_file({'source': {'path': str(source), 'sha256': digest}, 'output_dir': str(self.root / 'legacy')})
+        dynamic = self.spec_file({'source': {'path': str(source), 'sha256': digest}, 'source_receipt': 'r.json',
+                                  'output_dir': str(self.root / 'dynamic')}, 'dynamic.json')
+        prepare = {'job': 'j', 'variant': 'v', 'source_asset_id': 'a', 'source_role': 'studio',
+                   'source': {'path': str(source), 'sha256': digest, 'subject_box': [150, 100, 250, 250],
+                              'protected_box': [140, 90, 260, 260], 'crop': [50, 0, 350, 300]}}
+        with patch('compose_image_set.ROOT', self.root.resolve()):
+            for spec in (legacy, dynamic):
+                with self.subTest(spec=spec.name), self.assertRaisesRegex(ValueError, 'never through the surround scent-card builder'):
+                    surround.render(spec)
+            with self.assertRaisesRegex(ValueError, 'never through the surround scent-card builder'):
+                surround.prepare_source(prepare, self.root / 'prepared')
+        self.assertFalse(any((self.root / name).exists() for name in ('legacy', 'dynamic', 'prepared')))
+
+    def test_extension_builders_refuse_marked_bytes_or_binding_before_writing(self):
+        import scent_card_extension as ext
+        import scent_card_surround_extension as surround_ext
+        source, digest = self.master()
+        base = {'job': 'j', 'variant': 'v', 'source_asset_id': 'a', 'source_role': 'studio',
+                'source': {'path': str(source), 'sha256': digest, 'crop': [0, 0, 200, 300],
+                           'subject_box': [50, 100, 150, 250], 'protected_box': [40, 90, 160, 260]}}
+        with patch('compose_image_set.ROOT', self.root.resolve()):
+            for name, call in (('extension', ext._prepare), ('surround-extension', surround_ext._prepare)):
+                spec = self.spec_file({**base, 'output_dir': str(self.root / name)}, f'{name}.json')
+                with self.subTest(name), self.assertRaisesRegex(ValueError, 'never through the scent-card extension builders'):
+                    call(spec)
+                self.assertFalse((self.root / name).exists())
+            only = self.spec_file({**base, 'source': {**base['source'], 'crop': [50, 0, 350, 300],
+                                   'subject_box': [150, 100, 250, 250], 'protected_box': [140, 90, 260, 260]},
+                                   'output_dir': str(self.root / 'source-only')}, 'source-only.json')
+            with self.assertRaisesRegex(ValueError, 'never through the scent-card extension builders'):
+                ext.source_only(only)
+            self.assertFalse((self.root / 'source-only').exists())
+            # An unmarked master with a marked binding is refused before the strip or prompt is written.
+            plain, plain_sha = self.master('plain.png', marked=False)
+            request = self.root / 'marked-request.json'
+            request.write_text(json.dumps({'print_orientation_revision': 'print-orientation-r1'}))
+            binding = self.root / 'marked-binding.json'
+            binding.write_text(json.dumps({'request': {'path': str(request), 'sha256': hashlib.sha256(request.read_bytes()).hexdigest()}}))
+            spec = self.spec_file({**base, 'source': {**base['source'], 'path': str(plain), 'sha256': plain_sha},
+                                   'original_binding': {'path': str(binding), 'sha256': hashlib.sha256(binding.read_bytes()).hexdigest()},
+                                   'output_dir': str(self.root / 'bound')}, 'bound.json')
+            with self.assertRaisesRegex(ValueError, 'never through the scent-card extension builders'):
+                ext._prepare(spec)
+            self.assertFalse((self.root / 'bound').exists())
+
+    def test_normal_delivery_refuses_marked_bytes_on_the_legacy_branch(self):
+        import image_qa
+        _, digest = self.master()
+        job = {'id': 'j', 'date': '2026-10-20', 'product_type': 'perfume'}
+        asset = {'asset_id': 'a', 'role': 'studio', 'file': {'sha256': 's' * 64}, 'master_sha256': digest, 'export_profile': 'square'}
+        gate_ = image_qa.provenance_ready(self.root, job, asset, 'ctx', {'revision': 'x'}, {})
+        self.assertFalse(gate_['ok'])
+        self.assertTrue(any('never through normal, required or prepared delivery' in i for i in gate_['issues']))
+
+    def test_video_delivery_reads_the_marker_when_the_source_has_no_binding(self):
+        import video_studio_selection as vss
+        _, digest = self.master()
+        with self.assertRaisesRegex(ValueError, 'without its passing identity gate'):
+            vss.require_delivered_gate(self.root, {'studio_source': {'sha256': digest, 'role': 'studio', 'path': 'm.png'}})
+        self.assertIsNone(vss.require_delivered_gate(self.root, {'studio_source': {'sha256': 'f' * 64, 'role': 'studio'}}))
+
+    def test_card_proof_cache_depends_on_the_bound_request(self):
+        import scene_proof_cache as cache
+        root = self.root.resolve()
+
+        def pinned(name, data):
+            path = root / name
+            path.write_bytes(data)
+            return {'path': str(path), 'sha256': hashlib.sha256(data).hexdigest()}
+        request = pinned('request.json', json.dumps({'request_id': 'x'}).encode())
+        binding = pinned('binding.json', json.dumps({'request': request}).encode())
+        source = pinned('source.png', b'master')
+        receipt = root / 'receipt.json'
+        receipt.write_text(json.dumps({'revision': 'scent-surround-source-r1', 'kind': 'original-square-crop', 'source': source,
+                                       'scene': pinned('scene.png', b'scene'), 'original_binding': binding}))
+        self.assertIn(request['path'], cache._dependencies(receipt, root / 'source.png'))
+        Path(request['path']).unlink()  # a vanished request makes the proof uncacheable, so the validator runs
+        with self.assertRaises(ValueError):
+            cache._dependencies(receipt, root / 'source.png')
+
+
+class SavedCardEvidenceTests(MarkerFixture):
+    """GPT r140 fix review: evidence saved before a master was marked never builds new output afterwards."""
+
+    def mark(self, path):
+        gate.mark_master(self.root, {'master': {'sha256': hashlib.sha256(path.read_bytes()).hexdigest()},
+                                     'request_id': 'img-j-studio-1', 'request': {'path': 'r.json', 'sha256': '0' * 64}})
+
+    def base(self, source, **source_fields):
+        return {'job': 'j', 'variant': 'v', 'source_asset_id': 'a', 'source_role': 'studio',
+                'source': {'path': str(source), 'sha256': hashlib.sha256(source.read_bytes()).hexdigest(), **source_fields}}
+
+    def test_extension_bind_and_reframe_refuse_once_the_master_is_marked(self):
+        import scent_card_extension as ext
+        import scent_card_surround_extension as surround_ext
+        with patch('compose_image_set.ROOT', self.root.resolve()):
+            source, _ = self.master('ext.png', marked=False)
+            spec = self.spec_file({**self.base(source, crop=[0, 0, 200, 300], subject_box=[50, 100, 150, 250],
+                                   protected_box=[40, 90, 160, 260]), 'output_dir': str(self.root / 'ext')}, 'ext.json')
+            request = ext._prepare(spec)
+            surround_source, _ = self.master('surround.png', marked=False)
+            surround_spec = self.spec_file({**self.base(surround_source, subject_box=[150, 100, 250, 250],
+                                            protected_box=[140, 90, 260, 260]), 'canvas_size': [400, 400], 'placement': [0, 50],
+                                            'output_dir': str(self.root / 'surround')}, 'surround.json')
+            surround_request = surround_ext._prepare(surround_spec)
+            only_source, _ = self.master('only.png', marked=False)
+            only = self.spec_file({**self.base(only_source, crop=[50, 0, 350, 300], subject_box=[150, 100, 250, 250],
+                                   protected_box=[140, 90, 260, 260]), 'output_dir': str(self.root / 'only')}, 'only.json')
+            parent = ext.source_only(only)
+            for path in (source, surround_source, only_source):
+                self.mark(path)  # as the one-time backfill does for evidence prepared before markers
+            raw = self.root / 'raw.png'
+            __import__('PIL.Image').Image.new('RGB', (300, 300), 'white').save(raw)
+            attestation = 'Sent exactly the request model inputs.'
+            with self.assertRaisesRegex(ValueError, 'never through the scent-card extension builders'):
+                ext.bind(request, raw, 'imagegen', attestation)
+            self.assertFalse((request.parent / 'card-scene.png').exists())
+            with self.assertRaisesRegex(ValueError, 'never through the scent-card extension builders'):
+                surround_ext.bind(surround_request, raw, 'imagegen', attestation)
+            self.assertFalse((surround_request.parent / 'card-scene.png').exists())
+            with self.assertRaisesRegex(ValueError, 'never through the scent-card extension builders'):
+                ext.reframe(parent, only_source, 10, None, self.root / 'reframed')
+            self.assertFalse((self.root / 'reframed').exists())
+
+    def test_direct_scent_card_render_refuses_marked_bytes_only_when_writing(self):
+        import compose_image_set as cis
+        source, _ = self.master()
+        out = self.root / 'card.png'
+        with patch.object(cis, 'ROOT', self.root):
+            with self.assertRaisesRegex(ValueError, 'never through compose_image_set'):
+                cis.scent_card(source, None, [], (1440, 1440), out, 't', 's', layout_version='square-blur-r1')
+            with self.assertRaisesRegex(ValueError, 'authenticated card-stage extension'):  # replay: past the guard
+                cis.scent_card(source, None, [], (1440, 1440), None, 't', 's', layout_version='square-blur-r1')
+        self.assertFalse(out.exists())
+
+    def test_a_warmed_proof_cache_rechecks_a_vanished_bound_request(self):
+        import scene_proof_cache as cache
+        root = self.root.resolve()
+
+        def pinned(name, data):
+            path = root / name
+            path.write_bytes(data)
+            return {'path': str(path), 'sha256': hashlib.sha256(data).hexdigest()}
+        request = pinned('request.json', json.dumps({'request_id': 'x'}).encode())
+        binding = pinned('binding.json', json.dumps({'request': request}).encode())
+        source = pinned('source.png', b'master')
+        receipt = root / 'receipt.json'
+        receipt.write_text(json.dumps({'revision': 'scent-surround-source-r1', 'kind': 'original-square-crop', 'source': source,
+                                       'scene': pinned('scene.png', b'scene'), 'original_binding': binding}))
+        calls = []
+
+        def loader(receipt_path, source_path):
+            calls.append(1)
+            cache.recorded_bytes(source_path)  # a recorded read, so a success may be cached
+            gate.refuse_marked_binding(binding['path'], 'the surround scent-card builder', root)  # reads the request
+            return __import__('PIL.Image').Image.new('RGB', (1, 1)), {'ok': True}
+        with cache.proof_session('test'):
+            self.assertEqual(cache.verified_evidence(receipt, Path(source['path']), {}, loader), {'ok': True})
+            self.assertEqual(cache.verified_evidence(receipt, Path(source['path']), {}, loader), {'ok': True})
+            self.assertEqual(len(calls), 1)  # warmed: the second validation came from the cache
+            Path(request['path']).unlink()
+            with self.assertRaisesRegex(ValueError, 'unavailable'):
+                cache.verified_evidence(receipt, Path(source['path']), {}, loader)
+
+
 if __name__ == '__main__':
     unittest.main()

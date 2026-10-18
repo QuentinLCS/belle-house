@@ -1253,6 +1253,9 @@ def bind(request_path, master_path, tool, attestation, root=ROOT):
             'tool': tool, 'attestation': {'kind': 'operator_attested_tool_input', 'statement': attestation.strip()},
             'proof_level': 'attested_not_cryptographic', 'bound_at': datetime.now(timezone.utc).isoformat(),
         }
+        if 'print_orientation_revision' in r:  # AGENTS r140: the marker first, so a bound marked master always has one
+            import identity_gate
+            identity_gate.mark_master(root, binding)
         out.write_text(json.dumps(binding, ensure_ascii=False, indent=2) + '\n')
     return out
 

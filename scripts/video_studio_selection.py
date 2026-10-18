@@ -136,7 +136,8 @@ def require_delivered_gate(root, composition):
     root = Path(root)
     binding = source.get('generation_binding')
     binding = binding.get('path') if isinstance(binding, dict) else binding
-    marked = bool(binding) and identity_gate.bound_request_marked(root/binding, root)
+    marked = (identity_gate.master_marked(source.get('sha256'), root)
+              or bool(binding) and identity_gate.bound_request_marked(root/binding, root))
     if not marked and source.get('identity_gate') is None:
         return None
     if source.get('identity_gate') is None:

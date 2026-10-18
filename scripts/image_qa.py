@@ -281,6 +281,12 @@ def _evaluate(root, job, asset, context, policy, set_masters, ledger, legacy, le
     if jewelry_job and (not asset.get('generation_binding') or not job.get('jewelry_identity')):
         gate['issues'].append('Jewelry requires current source identity and authenticated generation binding')
         return gate
+    import identity_gate  # AGENTS r140: marked bytes never pass this route, whatever evidence the asset declares
+    try:
+        identity_gate.refuse_marked_master(asset.get('master_sha256'), 'normal, required or prepared delivery', root)
+    except ValueError as exc:
+        gate['issues'].append(str(exc))
+        return gate
     if legacy_error:
         gate['issues'].append(legacy_error)
     from story_byte_reuse import claimed
