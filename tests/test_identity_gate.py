@@ -116,7 +116,7 @@ class RegenerationTests(GateRecordTests):
 
     def regenerate(self, descriptor, previous_contract=CONTRACT):
         with patch('image_request.verify_chain', return_value={**self.chain, 'contract': previous_contract}):
-            return ftg.additional_authority(self.root, descriptor, {'job': 'j', 'role': 'studio'})
+            return ftg.additional_authority(self.root, descriptor, {'job': 'j', 'role': 'studio', 'print_orientation_revision': 'print-orientation-r1'})
 
     def test_failed_gate_earns_one_more_attempt_up_to_three(self):
         d, _ = self.authority()
@@ -129,6 +129,19 @@ class RegenerationTests(GateRecordTests):
         fourth, _ = self.authority(4, previous=prev3, name='a4.json')
         with self.assertRaisesRegex(ValueError, 'at most 3 attempts'):
             self.regenerate(fourth, {**CONTRACT, 'additional_generation_authorization': prev3})
+
+    def test_regeneration_stays_print_marked_and_follows_only_a_marked_attempt(self):
+        # GPT r140 branch review: an unmarked retry would skip its own gate.
+        d, _ = self.authority()
+        with patch('image_request.verify_chain', return_value={**self.chain, 'contract': CONTRACT}):
+            for retry in ({'job': 'j', 'role': 'studio'}, {'job': 'j', 'role': 'studio', 'print_orientation_revision': 'other'}):
+                with self.subTest(retry=retry), self.assertRaisesRegex(ValueError, 'stays print-marked'):
+                    ftg.additional_authority(self.root, d, retry)
+            r2 = {'job': 'j', 'role': 'studio', 'print_orientation_revision': 'print-orientation-r2'}
+            self.assertEqual(ftg.additional_authority(self.root, d, r2)['attempt'], 2)
+        unmarked = {k: v for k, v in CONTRACT.items() if k != 'print_orientation_revision'}
+        with self.assertRaisesRegex(ValueError, 'Only a print-marked attempt'):
+            self.regenerate(d, unmarked)
 
     def test_regeneration_needs_a_failed_gate_and_the_exact_chain(self):
         passed = self.pin(self.build('pass', visual()), 'passed.json')
@@ -147,7 +160,7 @@ class RegenerationTests(GateRecordTests):
 
     def test_registry_must_record_the_failed_attempt_completed(self):
         d, a = self.authority()
-        contract = {'job': 'j', 'role': 'studio', 'first_try_workflow_revision': ftg.REVISION,
+        contract = {'job': 'j', 'role': 'studio', 'print_orientation_revision': 'print-orientation-r1', 'first_try_workflow_revision': ftg.REVISION,
                     ftg.IDENTITY_FIELD: ftg.IDENTITY_REVISION, 'additional_generation_authorization': d}
         state = self.root / 'data/state'
         state.mkdir(parents=True)
@@ -163,7 +176,7 @@ class RegenerationTests(GateRecordTests):
 
     def test_one_open_attempt_or_one_successor_blocks_another_regeneration(self):
         d, a = self.authority()
-        contract = {'job': 'j', 'role': 'studio', 'first_try_workflow_revision': ftg.REVISION,
+        contract = {'job': 'j', 'role': 'studio', 'print_orientation_revision': 'print-orientation-r1', 'first_try_workflow_revision': ftg.REVISION,
                     ftg.IDENTITY_FIELD: ftg.IDENTITY_REVISION, 'additional_generation_authorization': d}
         state = self.root / 'data/state'
         state.mkdir(parents=True, exist_ok=True)
@@ -192,7 +205,7 @@ class RegenerationTests(GateRecordTests):
     def test_every_unreconciled_sibling_blocks_regeneration(self):
         # crosscheck review: an uncertain, unreconciled-failed or unknown sibling must block it, not only authorized/attempted.
         d, a = self.authority()
-        contract = {'job': 'j', 'role': 'studio', 'first_try_workflow_revision': ftg.REVISION,
+        contract = {'job': 'j', 'role': 'studio', 'print_orientation_revision': 'print-orientation-r1', 'first_try_workflow_revision': ftg.REVISION,
                     ftg.IDENTITY_FIELD: ftg.IDENTITY_REVISION, 'additional_generation_authorization': d}
         failed = {'job': 'j', 'role': 'studio', 'request_id': self.chain['request_id'], 'status': 'completed'}
         other = {'job': 'j', 'role': 'studio', 'request_id': 'img-j-studio-other'}
@@ -211,7 +224,7 @@ class RegenerationTests(GateRecordTests):
     def test_preparation_accepts_its_own_registered_row_in_either_order(self):
         # crosscheck review: the early preparation check (no request id yet) must not read the registered row as consumed.
         d, a = self.authority()
-        contract = {'job': 'j', 'role': 'studio', 'first_try_workflow_revision': ftg.REVISION,
+        contract = {'job': 'j', 'role': 'studio', 'print_orientation_revision': 'print-orientation-r1', 'first_try_workflow_revision': ftg.REVISION,
                     ftg.IDENTITY_FIELD: ftg.IDENTITY_REVISION, 'additional_generation_authorization': d}
         failed = {'job': 'j', 'role': 'studio', 'request_id': self.chain['request_id'], 'status': 'completed'}
         own = {'job': 'j', 'role': 'studio', 'request_id': a['request_id'], 'authority': d}
@@ -697,6 +710,17 @@ class MarkedMasterTests(MarkerFixture):
         with self.assertRaisesRegex(ValueError, 'without its passing identity gate'):
             vss.require_delivered_gate(self.root, {'studio_source': {'sha256': digest, 'role': 'studio', 'path': 'm.png'}})
         self.assertIsNone(vss.require_delivered_gate(self.root, {'studio_source': {'sha256': 'f' * 64, 'role': 'studio'}}))
+
+    def test_video_delivery_checks_the_recorded_selection_too(self):
+        # GPT r140 branch review: a composition without studio_source still records the selected studio's hash.
+        import video_studio_selection as vss
+        _, digest = self.master()
+        with self.assertRaisesRegex(ValueError, 'without its passing identity gate'):
+            vss.require_delivered_gate(self.root, {'studio_selection': {'selected_sha256': digest}})
+        self.assertIsNone(vss.require_delivered_gate(self.root, {'studio_selection': {'selected_sha256': 'f' * 64}}))
+        with self.assertRaisesRegex(ValueError, 'differs from the selected studio'):
+            vss.require_delivered_gate(self.root, {'studio_selection': {'selected_sha256': 'f' * 64},
+                                                   'studio_source': {'sha256': digest, 'role': 'studio'}})
 
     def test_card_proof_cache_depends_on_the_bound_request(self):
         import scene_proof_cache as cache

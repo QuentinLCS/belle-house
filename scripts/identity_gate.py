@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REVISION = 'identity-gate-r1'
+PRINT_REVISIONS = ('print-orientation-r1', 'print-orientation-r2')
 MARKERS = 'data/state/print-marked-masters'
 MARKER_REVISION = 'print-marked-master-r1'
 VISUAL_KEYS = {'reviewer', 'model', 'reasoning_effort', 'reviewed_at', 'master_sha256', 'verdict', 'print_direction', 'findings'}

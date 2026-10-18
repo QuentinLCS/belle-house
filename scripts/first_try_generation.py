@@ -22,12 +22,16 @@ def gate_regeneration(root,a,d):
         raise ValueError('identity-gate-regeneration-r1 needs exactly: '+', '.join(sorted(GATE_KEYS)))
     import identity_gate
     from image_request import verify_chain
+    if d.get('print_orientation_revision') not in identity_gate.PRINT_REVISIONS:
+        raise ValueError('A gate regeneration stays print-marked (print-orientation-r1 or r2), so its own result is gated too')
     gate=identity_gate.load(a['failed_gate'],root)
     if gate['status']!='fail' or (gate['job'],gate['role'])!=(d['job'],d['role']):
         raise ValueError('Regeneration needs a failed identity gate of this photograph')
     previous=verify_chain(Path(root)/gate['binding']['path'],root=root)
     if previous['request_id']!=gate['request_id'] or previous['master_sha256']!=gate['master_sha256']:
         raise ValueError('The failed gate does not belong to its verified attempt')
+    if not identity_gate.required(previous['contract']):
+        raise ValueError('Only a print-marked attempt earns an automatic gate regeneration')
     pinned=previous['contract'].get('additional_generation_authorization')
     if a['previous_authorization']!=pinned:
         raise ValueError("Pin the failed attempt's own authority exactly (null when it was a first try)")

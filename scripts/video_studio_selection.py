@@ -130,10 +130,15 @@ def require_delivered_gate(root, composition):
     identity gate, re-checked from the pinned submitted composition. Videos submitted before r140 recorded no studio
     source; none of them animated a print-marked master."""
     import identity_gate
-    source = composition.get('studio_source')
-    if source is None:
-        return None
     root = Path(root)
+    source = composition.get('studio_source')
+    selected = (composition.get('studio_selection') or {}).get('selected_sha256')
+    if source is None:
+        if selected and identity_gate.master_marked(selected, root):
+            raise ValueError('AGENTS r140: this video animated a print-marked studio without its passing identity gate')
+        return None
+    if selected is not None and source.get('sha256') != selected:
+        raise ValueError('The animated studio source differs from the selected studio')
     binding = source.get('generation_binding')
     binding = binding.get('path') if isinstance(binding, dict) else binding
     marked = (identity_gate.master_marked(source.get('sha256'), root)
