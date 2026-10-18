@@ -221,6 +221,13 @@ class R3Tests(unittest.TestCase):
                 self.prepare(root, path)
         self.assertFalse((root / 'input-auto').exists())
         self.assertFalse([p for p in root.rglob('*') if f'.{sheets.AUTO_ADDITIONAL_REVISION}-' in p.name])
+        # A tampered or missing authority pin stops here rather than falling through to packing.
+        (root / 'gate-auth.json').write_text(json.dumps({'revision': 'explicit-additional-generation-r1'}))
+        with self.assertRaisesRegex(ValueError, 'Missing/changed pinned input'):
+            sheets.preview(path, root)
+        (root / 'gate-auth.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing/changed pinned input'):
+            sheets.auto_contract(path, root)
 
     def test_exact_five_role_scope_and_every_other_route_unchanged(self):
         self.assertEqual(len(sheets.AUTO_ADDITIONAL_ROLES), 5)
