@@ -46,6 +46,8 @@ def validate(primary, group, profiles, root):
     binding = pinned(root, receipt['generation_binding'])
     chain = verify_chain(binding, root=root, master_path=source,
                          expected_master_sha256=receipt['source']['sha256'])
+    import identity_gate  # AGENTS r140: a print-marked master is released only through the gated first-try route
+    identity_gate.refuse_ungated_route(chain.get('contract') or {}, 'partial ordinary-photo delivery')
     if chain['job'] != receipt['job'] or chain['role'] != source_role:
         raise ValueError('Partial receipt generation scope differs')
     if primary.get('job', receipt['job']) != receipt['job']:

@@ -1314,6 +1314,8 @@ def _auto_eligible(contract_path, root):
     data = contract_path.read_bytes()
     d = json.loads(data)
     revision = _auto_revision(d)
+    if revision == AUTO_ADDITIONAL_REVISION and _gate_regeneration(d, root):
+        return None  # AGENTS r140: never packed; over five inputs the count fails and root holds the slot
     if revision == AUTO_ROW_REVISION:
         covered = row_product_group.validate(d) is not None  # AGENTS r136: every role of a joint row
     else:
@@ -1338,6 +1340,15 @@ def _auto_eligible(contract_path, root):
     if revision == AUTO_ADDITIONAL_REVISION:
         _one_per_role(d, root, str(derived.relative_to(root)))
     return d, data, plan, derived, folder, source_rel
+
+
+def _gate_regeneration(d, root):
+    """Whether the contract's pinned authority is an identity-gate regeneration (AGENTS r140), which r3 never packs."""
+    descriptor = d.get(ADDITIONAL_AUTHORITY)
+    if not descriptor:
+        return False
+    from first_try_delivery import pin
+    return json.loads(pin(root, descriptor).read_text()).get('revision') == 'identity-gate-regeneration-r1'
 
 
 def _one_per_role(d, root, derived_rel):

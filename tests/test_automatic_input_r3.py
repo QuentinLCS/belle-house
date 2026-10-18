@@ -202,6 +202,33 @@ class R3Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'one-off and never prepares another source'):
             sheets.preview(other, root)
 
+    def test_gate_regenerations_are_never_packed_and_fail_the_count_honestly(self):
+        # AGENTS r140: an oversized gate regeneration is held, even on a role r3 lists (GPT r140 branch review).
+        root = self.project()
+        path, _ = additional(root)
+        r1_policy(root)
+        r3_policy(root)
+        d = json.loads(path.read_text())
+        (root / 'gate-auth.json').write_text(json.dumps({'revision': 'identity-gate-regeneration-r1'}))
+        d['additional_generation_authorization'] = {'path': 'gate-auth.json', 'sha256': sha(root / 'gate-auth.json')}
+        path.write_text(json.dumps(d))
+        before = tree(root)
+        self.assertIsNone(sheets.preview(path, root))
+        self.assertEqual(sheets.auto_contract(path, root), (path, []))
+        self.assertEqual(tree(root), before)  # nothing staged or derived
+        with patch('first_try_generation.require_new'):
+            with self.assertRaisesRegex(ValueError, 'exceed the image tool limit of 5'):
+                self.prepare(root, path)
+        self.assertFalse((root / 'input-auto').exists())
+        self.assertFalse([p for p in root.rglob('*') if f'.{sheets.AUTO_ADDITIONAL_REVISION}-' in p.name])
+        # A tampered or missing authority pin stops here rather than falling through to packing.
+        (root / 'gate-auth.json').write_text(json.dumps({'revision': 'explicit-additional-generation-r1'}))
+        with self.assertRaisesRegex(ValueError, 'Missing/changed pinned input'):
+            sheets.preview(path, root)
+        (root / 'gate-auth.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing/changed pinned input'):
+            sheets.auto_contract(path, root)
+
     def test_exact_five_role_scope_and_every_other_route_unchanged(self):
         self.assertEqual(len(sheets.AUTO_ADDITIONAL_ROLES), 5)
         for job, role in sheets.AUTO_ADDITIONAL_ROLES:

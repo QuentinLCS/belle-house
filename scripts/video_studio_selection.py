@@ -25,7 +25,9 @@ def candidate_pool(review):
         key = asset['master_sha256']
         record = {'sha256':key, 'role':role, 'path':asset['master_path'],
                   'generation_binding':asset.get('generation_binding'),
-                  'assessment_revision':asset.get('assessment_revision')}
+                  'assessment_revision':asset.get('assessment_revision'),
+                  # AGENTS r140: only when present, so earlier pools and pinned video contexts hash as before.
+                  **({'identity_gate':asset['identity_gate']} if asset.get('identity_gate') else {})}
         if key in pool and pool[key] != record:
             raise ValueError('Conflicting studio master identity across derivative assets')
         pool[key] = record
@@ -104,6 +106,8 @@ def validate(plan, root, verify_chain=None, *, include_contract=False):
     if chain['job'] != job or ROLES.get(chain['role']) != selected['role']:
         raise ValueError('Studio provenance names another job or non-studio role')
     contract = chain['contract']
+    import identity_gate  # AGENTS r140: a print-marked studio animates only after its passing identity gate
+    identity_gate.require_for_export(root, contract, chain, selected.get('identity_gate'))
     original_hashes = {r.get('sha256') for r in plan.get('references', [])}
     inputs = {r.get('sha256') for r in contract.get('product_inputs', []) if r.get('model_input')}
     if not original_hashes.intersection(inputs):
@@ -114,6 +118,39 @@ def validate(plan, root, verify_chain=None, *, include_contract=False):
     if not isinstance(selection.get('motion_adaptation'), str) or len(selection['motion_adaptation'].strip()) < 30:
         raise ValueError('Describe motion adapted to the selected actual studio photograph')
     return (selected, path, contract) if include_contract else (selected, path)
+
+
+def submitted_source(selected):
+    """The animated studio as recorded in the submitted composition, with its identity gate pin when it has one."""
+    return {k: selected[k] for k in ('sha256', 'role', 'path', 'generation_binding', 'identity_gate') if k in selected}
+
+
+def require_delivered_gate(root, composition):
+    """Video delivery (AGENTS r140): a video animated from a print-marked studio leaves only with that studio's passing
+    identity gate, re-checked from the pinned submitted composition. Videos submitted before r140 recorded no studio
+    source; none of them animated a print-marked master."""
+    import identity_gate
+    root = Path(root)
+    source = composition.get('studio_source')
+    selected = (composition.get('studio_selection') or {}).get('selected_sha256')
+    if source is None:
+        if selected and identity_gate.master_marked(selected, root):
+            raise ValueError('AGENTS r140: this video animated a print-marked studio without its passing identity gate')
+        return None
+    if selected is not None and source.get('sha256') != selected:
+        raise ValueError('The animated studio source differs from the selected studio')
+    binding = source.get('generation_binding')
+    binding = binding.get('path') if isinstance(binding, dict) else binding
+    marked = (identity_gate.master_marked(source.get('sha256'), root)
+              or bool(binding) and identity_gate.bound_request_marked(root/binding, root))
+    if not marked and source.get('identity_gate') is None:
+        return None
+    if source.get('identity_gate') is None:
+        raise ValueError('AGENTS r140: this video animated a print-marked studio without its passing identity gate')
+    record = identity_gate.load(source['identity_gate'], root)
+    if record['master_sha256'] != source.get('sha256') or record['status'] != 'pass':
+        raise ValueError('AGENTS r140: the animated studio failed its identity gate or the gate names another master')
+    return record
 
 
 def prompt(selection, index):

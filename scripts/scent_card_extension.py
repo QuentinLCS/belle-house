@@ -51,6 +51,13 @@ def _verified(record, base):
         raise ValueError('Missing or changed evidence: ' + str(path))
     return path
 
+def _original_binding(record, base):
+    """The pinned original binding; AGENTS r140: a print-marked master is carded only by the gated first-try exporter."""
+    path = _verified(record, base)
+    import identity_gate
+    identity_gate.refuse_marked_binding(path, 'the scent-card extension builders', __import__('compose_image_set').ROOT)
+    return path
+
 def _card_geometry(data, side):
     """Optional native-pixel card placement; historical receipts use renderer defaults."""
     if 'card_geometry' not in data:
@@ -201,6 +208,9 @@ def _prepare(spec_path, review=None):
     source = _path(spec['source']['path'], spec_path.parent)
     if sha(source) != spec['source']['sha256']:
         raise ValueError('Source photograph changed')
+    import identity_gate  # AGENTS r140: refused before anything is written, with or without a binding
+    identity_gate.refuse_marked_master(spec['source']['sha256'], 'the scent-card extension builders', __import__('compose_image_set').ROOT)
+    binding = _original_binding(spec['original_binding'], spec_path.parent) if spec.get('original_binding') else None
     with _open_image(source) as opened:
         image = opened.convert('RGB')
     crop = spec['source']['crop']
@@ -250,7 +260,6 @@ def _prepare(spec_path, review=None):
     if 'card_geometry' in spec:
         request['card_geometry'] = spec['card_geometry']
     if request['original_binding']:
-        binding = _verified(request['original_binding'], spec_path.parent)
         request['original_binding']['path'] = str(binding)
     _write(root/'request.json', request)
     return root/'request.json'
@@ -270,7 +279,7 @@ def _request(path):
             raise ValueError('Model input order changed')
         _verified(item, path.parent)
     if request.get('original_binding'):
-        _verified(request['original_binding'], path.parent)
+        _original_binding(request['original_binding'], path.parent)
     with _open_image(source) as im:
         strip = im.convert('RGB').crop(request['source']['crop'])
     if _pixels(strip) != request['source_crop_sha256']:
@@ -286,6 +295,8 @@ def _request(path):
 def bind(request_path, raw_path, tool, attestation):
     request_path = Path(request_path).resolve()
     request, source, strip = _request(request_path)
+    import identity_gate  # AGENTS r140: saved requests are refused too, before anything is written
+    identity_gate.refuse_marked_master(sha(source), 'the scent-card extension builders', __import__('compose_image_set').ROOT)
     raw_path = Path(raw_path).resolve()
     if not tool or len(attestation.strip()) < 20:
         raise ValueError('Explicit tool and exact-input attestation required')
@@ -361,7 +372,7 @@ def _source_only_spec(spec, base, *, creating=False):
             raise ValueError('Complete source-only bottle/support must fit crop: ' + key)
     _card_geometry(spec, crop[2]-crop[0])
     if spec.get('original_binding'):
-        _verified(spec['original_binding'], base)
+        _original_binding(spec['original_binding'], base)
     for evidence in spec.get('source_evidence', []):
         _verified(evidence, base)
     return source, image.crop(crop)
@@ -378,6 +389,8 @@ def _source_only(spec_path, *, creating=False):
     if creating:
         spec['source_containment_revision'] = 'full-product-framing-r1'
     source, scene = _source_only_spec(spec, spec_path.parent, creating=creating)
+    import identity_gate  # AGENTS r140: creation only; replays of existing cards are checked at delivery
+    identity_gate.refuse_marked_master(spec['source']['sha256'], 'the scent-card extension builders', __import__('compose_image_set').ROOT)
     spec['source']['path'] = str(source)
     for record in [spec.get('original_binding'), *spec.get('source_evidence', [])]:
         if record:
@@ -460,6 +473,8 @@ def _reframed_pixels(parent, evidence, source_path, shift):
 def reframe(parent_path, source_path, right_shift_px, card_geometry, output_dir):
     """Move the card photograph right using existing original left scenery only."""
     parent_path=Path(parent_path).resolve();source_path=Path(source_path).resolve()
+    import identity_gate  # AGENTS r140: a new scene of a print-marked master is never built here
+    identity_gate.refuse_marked_master(sha(source_path),'the scent-card extension builders',__import__('compose_image_set').ROOT)
     parent_record=json.loads(_read_text(parent_path))
     if parent_record.get('revision') not in (REVISION,SOURCE_ONLY_REVISION):
         raise ValueError('Reframe requires a direct authenticated source receipt')

@@ -156,12 +156,9 @@ def validate_generation_selection(d, contract_path, inventory, *, preparing=Fals
         raise ValueError('New selection requires an explicit known product_type and matching category folders')
     # Parent membership is derived from original raw folder listings, never a
     # caller-supplied filtered candidate list.
-    children = {}
-    for page in inventory['folder_listings']:
-        raw = json.loads((Path(contract_path).parent / d['drive_reference_review']['inventory_path']).resolve().parent.joinpath(page['path']).read_text())
-        payload = raw.get('structuredContent', raw)
-        payload = json.loads(payload['content']) if isinstance(payload.get('content'), str) else payload
-        children[page['folder_id']] = payload['files']
+    from drive_reference_review import listing_children  # either raw route, normalized (AGENTS r139)
+    snapshot = (Path(contract_path).parent / d['drive_reference_review']['inventory_path']).resolve()
+    children = {page['folder_id']: listing_children(page, snapshot) for page in inventory['folder_listings']}
     visited, candidates = set(), set()
     def visit(folder):
         if folder in visited:

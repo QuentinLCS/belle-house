@@ -176,6 +176,8 @@ def _prepare_source(spec,output_dir,*,creating=False):
     advisory=authorized(spec)
     source=Path(spec['source']['path']).resolve()
     if sha(source)!=spec['source']['sha256']:raise ValueError('Source photograph changed')
+    import identity_gate  # AGENTS r140: a print-marked master is carded only by the gated first-try exporter
+    identity_gate.refuse_marked_master(spec['source']['sha256'],'the surround scent-card builder',c.ROOT)
     image=Image.open(source).convert('RGB')
     if spec.get('primary_object_framing'):
         from primary_object_framing import validate_card_source
@@ -202,6 +204,8 @@ def _prepare_source(spec,output_dir,*,creating=False):
     if binding:
         binding_path=(c.ROOT/binding['path']).resolve()
         if sha(binding_path)!=binding['sha256']:raise ValueError('Original photo binding changed')
+        import identity_gate  # AGENTS r140: a print-marked master is carded only by the gated first-try exporter
+        identity_gate.refuse_marked_binding(binding_path,'the surround scent-card builder',c.ROOT)
         binding={**binding,'path':str(binding_path)}
     directory=Path(output_dir).resolve();directory.mkdir(parents=True,exist_ok=False)
     scene=directory/'card-scene.png';native=image.crop(crop);native.save(scene)
@@ -276,6 +280,9 @@ def verify_source(root,receipt_path,source_path):
         raise ValueError('Surround scene is not the exact source crop')
     binding=receipt.get('original_binding')
     if binding and sha((receipt_path.parent/binding['path']).resolve())!=binding['sha256']:raise ValueError('Original photo binding changed')
+    if binding:
+        import identity_gate
+        identity_gate.refuse_marked_binding((receipt_path.parent/binding['path']).resolve(),'the surround scent-card builder',root)
     return scene,{**receipt,'master_sha256':receipt['source']['sha256'],'card_scene_sha256':receipt['scene']['sha256'],
                   'source_receipt_path':str(receipt_path),'source_receipt_sha256':sha(receipt_path)}
 
@@ -721,6 +728,9 @@ def render(spec_path,preflight=False):
     from scent_card_variants import read_ink_json, validate_ink_spec
     spec=read_ink_json(spec_path)
     validate_ink_spec(spec,Path(spec_path).resolve())
+    if not preflight:  # building, either branch; preflight replays of existing cards are checked at delivery
+        import identity_gate  # AGENTS r140: a print-marked master is carded only by the gated first-try exporter
+        identity_gate.refuse_marked_master((spec.get('source') or {}).get('sha256'),'the surround scent-card builder',c.ROOT)
     if 'source_receipt' in spec:return _render_dynamic(spec_path,preflight)
     if preflight:raise ValueError('Production preflight requires a bound source receipt')
     return _legacy_render(spec_path)

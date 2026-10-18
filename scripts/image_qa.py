@@ -281,6 +281,12 @@ def _evaluate(root, job, asset, context, policy, set_masters, ledger, legacy, le
     if jewelry_job and (not asset.get('generation_binding') or not job.get('jewelry_identity')):
         gate['issues'].append('Jewelry requires current source identity and authenticated generation binding')
         return gate
+    import identity_gate  # AGENTS r140: marked bytes never pass this route, whatever evidence the asset declares
+    try:
+        identity_gate.refuse_marked_master(asset.get('master_sha256'), 'normal, required or prepared delivery', root)
+    except ValueError as exc:
+        gate['issues'].append(str(exc))
+        return gate
     if legacy_error:
         gate['issues'].append(legacy_error)
     from story_byte_reuse import claimed
@@ -330,6 +336,13 @@ def _evaluate(root, job, asset, context, policy, set_masters, ledger, legacy, le
                                            expected_master_sha256=asset['master_sha256'])
     except (ValueError, OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
         gate['issues'].append('generation evidence: ' + str(exc))
+        return gate
+    import identity_gate  # AGENTS r140: this route carries no identity gate
+    try:
+        identity_gate.refuse_ungated_route(chain.get('contract') or {}, 'normal, required or prepared delivery')
+    except ValueError as exc:
+        gate['issues'].append(str(exc))
+        gate['ok'] = False
         return gate
     from photo_set import accepts_contract
     from product_types import product_type

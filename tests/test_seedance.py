@@ -264,6 +264,16 @@ class HDSubmission(unittest.TestCase):
    result=submit(self.path,'one',self.root,self.db);self.assertEqual(result['status'],'submitted')
    with self.assertRaises(ValueError):submit(self.path,'one',self.root,self.db)
    self.assertEqual(mocked.call_count,1)
+ def test_submitted_composition_records_the_animated_studio_and_its_gate(self):
+  # AGENTS r140: video delivery re-checks the animated studio's identity gate from this pinned record.
+  from unittest.mock import patch
+  from seedance import submit
+  selected={'sha256':'s'*64,'role':'studio','path':'source.jpg','generation_binding':{'path':'b.json','sha256':'b'*64},
+            'assessment_revision':'15','identity_gate':{'path':'gate.json','sha256':'g'*64}}
+  with patch('video_studio_selection.validate',return_value=(selected,self.root/'source.jpg')),patch('seedance.api',return_value={'id':'task-test'}):
+   self.assertEqual(submit(self.path,'one',self.root,self.db)['status'],'submitted')
+  composition=json.loads((self.path.parent/'submitted-composition.json').read_text())
+  self.assertEqual(composition['studio_source'],{k:v for k,v in selected.items() if k!='assessment_revision'})
  def test_timeout_retains_reservation_without_retry(self):
   from unittest.mock import patch
   from seedance import submit,connect

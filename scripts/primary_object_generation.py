@@ -101,6 +101,58 @@ def physical(d):
     typed=pose.replace('_',' ')+('' if pose=='upright' else ', never upright')+', '+view.replace('_',' ')+' view'
     return text.rstrip('.'),typed
 
+# AGENTS r138 opt-in: a product posed off upright keeps its printed logo/text fixed to its own body, turning with it;
+# generators otherwise re-level the print for the viewer. Absent marker or upright pose keeps prompt bytes.
+PRINT='print-orientation-r1'
+PRINT_NOUN={'perfume':'bottle','handbag':'bag','jewelry':'piece'}
+PRINT_CLAUSE='; logo/text rotate with {}, never straightened'
+def print_orientation(d):
+    """True only for marked contracts; absent marker keeps prompts, request bodies and ids byte-identical."""
+    if 'print_orientation_revision' not in d:
+        require('print_orientation_reference' not in d,'print_orientation_reference requires print-orientation-r2');return False
+    require(d['print_orientation_revision'] in (PRINT,PRINT_R2),'unsupported print_orientation_revision')
+    require(physical(d) is not None,'print orientation requires physical direction')
+    if d['print_orientation_revision']==PRINT_R2:
+        require((d.get('composition') or {}).get('pose') in TURNED_POSES,'a turned reference is for a product turned in the frame (lying_on_side or rotated_in_plane)')
+        require(not any(k in d for k in ('variant_group','row_product_group','input_sheets')),'a turned reference is for single-identity contracts')
+        require(isinstance(d.get('print_orientation_reference'),dict),'print-orientation-r2 needs print_orientation_reference')
+    else:
+        require('print_orientation_reference' not in d,'print_orientation_reference requires print-orientation-r2')
+    return True
+
+# AGENTS r140 opt-in: the generator copies print direction from what it sees. print-orientation-r2 adds an exact
+# 90-degree rotation of one authentic original, turned to the requested pose, as an identity input right after the
+# originals; the pose line then points to it. The copy is re-derived pixel-for-pixel on every build and replay.
+PRINT_R2='print-orientation-r2'
+TURN_DERIVATION='exact-rotation-r1'
+TURNED_POSES=('lying_on_side','rotated_in_plane')
+PRINT_CLAUSE_R2='; logo/text exactly as original {}'
+def print_reference(d,contract_path,root):
+    """The verified turned-original model input of a print-orientation-r2 contract, else None."""
+    if not print_orientation(d) or d['print_orientation_revision']!=PRINT_R2:return None
+    from PIL import Image
+    import hashlib
+    rotations={'clockwise_90':Image.Transpose.ROTATE_270,'counterclockwise_90':Image.Transpose.ROTATE_90}
+    ref=d['print_orientation_reference']
+    require(set(ref)=={'path','sha256','source_sha256','rotation'} and ref['rotation'] in rotations,'print_orientation_reference: path, sha256, source_sha256 and rotation clockwise_90|counterclockwise_90')
+    sources=[x for x in d['product_inputs'] if x.get('model_input') and x.get('sha256')==ref['source_sha256']]
+    require(len(sources)==1,'the turned reference must rotate exactly one authentic model-input original')
+    base,root=Path(contract_path).resolve().parent,Path(root).resolve()
+    digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+    src,out=(base/sources[0]['path']).resolve(),(base/ref['path']).resolve()
+    require(out.is_file() and out.is_relative_to(root) and digest(out)==ref['sha256'] and digest(src)==ref['source_sha256'],'turned reference or its original changed')
+    with Image.open(src) as a,Image.open(out) as b:
+        require(a.mode in ('RGB','RGBA','L','LA','P'),'unsupported colour mode for an exact turned reference')
+        require((a.getexif().get(0x0112) or 1)==1 and (b.getexif().get(0x0112) or 1)==1,'an EXIF orientation on the original or the turned copy would display other pixels than the stored ones')
+        turned=a.transpose(rotations[ref['rotation']])
+        # Pixels alone are palette indices for P images: palette, transparency and colour profile must match too.
+        require(turned.mode==b.mode and turned.size==b.size and turned.tobytes()==b.tobytes() and turned.getpalette()==b.getpalette()
+                and a.info.get('transparency')==b.info.get('transparency') and a.info.get('icc_profile')==b.info.get('icc_profile'),
+                'turned reference must be the exact pixel rotation of its original, with the same palette, transparency and colour profile')
+    return {'path':str(out.relative_to(root)),'sha256':ref['sha256'],'use':'identity_material_only','derived':TURN_DERIVATION,
+            'rotated_from_sha256':ref['source_sha256'],'rotation':ref['rotation']}
+
+
 # jewelry-components-hidden-clasp-r1: only when a shown identity's fastening is truthfully unknown;
 # otherwise prompt bytes and request ids are unchanged.
 HIDDEN_FASTENING_LINE='- Where originals never show a fastening, keep it out of view; never invent or copy one from another variant.'
@@ -138,7 +190,7 @@ def validate_contract(d):
         if cfg['kind'] in ('necklace','pendant'):
             require(d['prompt_profile']==PROFILES[0] and all(cfg['components'][k]['included'] for k in ('chain','clasp','pendant')),'necklace retains sourced chain/clasp/pendant identity')
     adaptation(d);boxed_group(d);lighting(d);closure(d);physical(d);bracelet_primary(d)
-    restraint(d)
+    restraint(d);print_orientation(d)
     from variant_group import validate as variant_group
     variant_group(d)
     import row_product_group  # AGENTS r136: absent key keeps every byte; present key validates every member
@@ -251,7 +303,11 @@ def prompt(d,name,inputs,framing):
     phys=physical(d)
     if phys:
         role=[x for x in lines if x in ROLE_LINES];require(len(role)==1,'physical direction needs one role line')
-        lines.remove(role[0]);lines.insert(3,PHYSICAL_ROLE[role[0]]+phys[0]+'; '+phys[1]+'.')
+        # r138: off-upright poses lock the print to the product; several shown items each keep their own.
+        turned=[x['index'] for x in inputs if x.get('derived')==TURN_DERIVATION]
+        require(len(turned)==(1 if print_orientation(d) and d['print_orientation_revision']==PRINT_R2 else 0),'print-orientation-r2 sends exactly one turned original')
+        turn=(PRINT_CLAUSE_R2.format(turned[0]) if turned else PRINT_CLAUSE.format(('each ' if group else '')+PRINT_NOUN[kind])) if print_orientation(d) and d['composition']['pose']!='upright' else ''
+        lines.remove(role[0]);lines.insert(3,PHYSICAL_ROLE[role[0]]+phys[0]+'; '+phys[1]+turn+'.')
     from image_request import append_source_constraints
     append_source_constraints(lines,d)
     result='\n'.join(lines)+'\n';require(len(result.split())<=150,'prompt exceeds150words; shorten metadata, never truncate')

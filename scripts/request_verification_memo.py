@@ -66,7 +66,11 @@ def dependencies(request_path,root,compiler_path,guard_paths=None):
     review=d.get('drive_reference_review')
     if review:
         inventory_path=file(resolve(review['inventory_path'],contract.parent));inventory=read(inventory_path)
-        for page in inventory['folder_listings']:file(resolve(page['path'],inventory_path.parent))
+        for page in inventory['folder_listings']:
+            file(resolve(page['path'],inventory_path.parent))
+            for part in page.get('continuations') or []:file(resolve(part['path'],inventory_path.parent))
+        for evidence in (inventory.get('drive_api_account') or {}).values():
+            if isinstance(evidence,dict):file(resolve(evidence['path'],inventory_path.parent))
         for entry in inventory['visual_reviews']:
             file(resolve(entry['path'],inventory_path.parent))
             file(resolve(entry['download_receipt']['path'],inventory_path.parent))

@@ -4,6 +4,8 @@ import json
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+import drive_api
+
 FOLDER_ID = '1J2zefJCtaf_O1jr1JAgKJb4HliewVQEf'
 
 
@@ -12,6 +14,24 @@ def _date(value):
     if d.tzinfo is None:
         raise ValueError('Drive review timestamps need a timezone')
     return d
+
+
+def _pinned(snapshot, desc, message, raw=False):
+    path = (snapshot.parent / str(desc.get('path', ''))).resolve()
+    if not desc.get('path') or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != desc.get('sha256'):
+        raise ValueError(message)
+    return path.read_bytes() if raw else json.loads(path.read_text())
+
+
+def listing_children(page, snapshot):
+    """Children of one raw folder listing, normalized for either route (connector list_folder/fetch or
+    Drive API files.list); the full evidence checks stay in validate_inventory."""
+    if page.get('method') == drive_api.LIST_METHOD:
+        return drive_api.page_children(page, lambda desc: _pinned(snapshot, desc, 'Raw Drive listing changed'))
+    raw = json.loads((snapshot.parent / page['path']).resolve().read_text())
+    payload = raw.get('structuredContent', raw)
+    payload = json.loads(payload['content']) if isinstance(payload.get('content'), str) else payload
+    return payload['files']
 
 
 def validate_inventory(inventory, snapshot, *, preparing=False, now=None, run_id=None, root=None, review_run=None):
@@ -44,10 +64,27 @@ def validate_inventory(inventory, snapshot, *, preparing=False, now=None, run_id
     derived = {}
     listed = set()
     discovered = {FOLDER_ID}
+    # AGENTS r139: one evidence route per inventory, so an API inventory can never fall back to weaker receipts.
+    api = any(page.get('method') == drive_api.LIST_METHOD for page in pages)
+    if api and any(page.get('method') != drive_api.LIST_METHOD for page in pages):
+        raise ValueError('An inventory uses one Drive evidence route; mixed connector and Drive API listings are refused')
     for page in pages:
         folder = page['folder_id']
         if folder in listed or folder not in discovered:
             raise ValueError('Duplicate or disconnected folder listing')
+        if page.get('method') == drive_api.LIST_METHOD:
+            # AGENTS r139: raw Drive API pages read through gws, bound to the read account below.
+            children = drive_api.page_children(page, lambda desc: _pinned(snapshot, desc, 'Raw Drive listing changed'))
+            if not _date(inventory['drive_connected_at']) <= _date(page['fetched_at']) <= checked:
+                raise ValueError('Folder listing must be fetched during this run')
+            listed.add(folder)
+            for child in children:
+                if child['id'] in derived:
+                    raise ValueError('Duplicate Drive file identity in recursive listing')
+                derived[child['id']] = child
+                if child.get('mime_type') == 'application/vnd.google-apps.folder':
+                    discovered.add(child['id'])
+            continue
         raw_path = (snapshot.parent / page['path']).resolve()
         if hashlib.sha256(raw_path.read_bytes()).hexdigest() != page.get('sha256'):
             raise ValueError('Raw Drive listing changed')
@@ -86,6 +123,12 @@ def validate_inventory(inventory, snapshot, *, preparing=False, now=None, run_id
                 discovered.add(child['id'])
     if listed != discovered:
         raise ValueError('Every discovered Drive folder must have a complete current listing')
+    if api:
+        account = inventory.get('drive_api_account') or {}
+        drive_api.check_account(_pinned(snapshot, account.get('about') or {}, 'Drive API account evidence changed', raw=True))
+        drive_api.check_scopes(_pinned(snapshot, account.get('auth_status') or {}, 'Drive API scope evidence changed', raw=True))
+        if not _date(inventory['drive_connected_at']) <= _date(account['fetched_at']) <= checked:
+            raise ValueError('Drive API account proof must be fetched during this run')
     files = {f['id']: f for f in inventory['files']}
     if len(files) != len(inventory['files']) or set(files) != set(derived):
         raise ValueError('Inventory must include exactly all files from the raw recursive listing')
@@ -105,14 +148,20 @@ def validate_inventory(inventory, snapshot, *, preparing=False, now=None, run_id
         if not isinstance(item.get('observation'), str) or len(item['observation'].strip()) < 25:
             raise ValueError('Every reference needs its own observed visual features')
         receipt = item['download_receipt']
-        receipt_path = (snapshot.parent / receipt['path']).resolve()
-        if hashlib.sha256(receipt_path.read_bytes()).hexdigest() != receipt.get('sha256'):
-            raise ValueError('Raw download receipt changed')
-        fetched = json.loads(receipt_path.read_text())
-        fetched = fetched.get('structuredContent', fetched)
-        if (fetched.get('id') != item['file_id'] or fetched.get('modified_time') != source.get('modified_time') or
-                str(fetched.get('file_size_bytes')) != str(source.get('size'))):
-            raise ValueError('Download receipt does not match current Drive identity/revision')
+        if api != (receipt.get('method') == drive_api.GET_METHOD) or receipt.get('method') not in (None, drive_api.GET_METHOD):
+            raise ValueError('Download receipt route differs from the inventory route; Drive API inventories need files.get receipts')
+        if api:
+            drive_api.check_receipt(receipt, _pinned(snapshot, receipt, 'Raw download receipt changed'), item['file_id'],
+                                    source, item.get('sha256'))
+        else:
+            receipt_path = (snapshot.parent / receipt['path']).resolve()
+            if hashlib.sha256(receipt_path.read_bytes()).hexdigest() != receipt.get('sha256'):
+                raise ValueError('Raw download receipt changed')
+            fetched = json.loads(receipt_path.read_text())
+            fetched = fetched.get('structuredContent', fetched)
+            if (fetched.get('id') != item['file_id'] or fetched.get('modified_time') != source.get('modified_time') or
+                    str(fetched.get('file_size_bytes')) != str(source.get('size'))):
+                raise ValueError('Download receipt does not match current Drive identity/revision')
         original = (snapshot.parent / item['path']).resolve()
         if (hashlib.sha256(original.read_bytes()).hexdigest() != item.get('sha256') or
                 str(original.stat().st_size) != str(source.get('size')) or

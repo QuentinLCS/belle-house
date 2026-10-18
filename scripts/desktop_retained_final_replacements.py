@@ -597,6 +597,8 @@ def new_assets(store, group, job):
         require(dd.source_cleared(store,a), 'New source-use clearance missing')
         chain = image_request.verify_chain(a['generation_binding'],root=store.root,
                                            expected_master_sha256=a['master_sha256'])
+        import identity_gate  # AGENTS r140: retained replacements carry no identity gate
+        identity_gate.refuse_ungated_route(chain.get('contract') or {}, 'retained replacement delivery')
         require(chain['job'] == job['id'] and chain['contract'].get('source_binding',chain['contract'].get('source_schedule_binding'))
                 == group['source_binding'], 'New generation source belongs to another current product row')
         if is_selected(group) and selected_category(group)=='perfume' and chain['role']=='studio_alt':

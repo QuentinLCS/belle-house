@@ -8,6 +8,8 @@ Current r117 (10 October 2026): for each still, return the current- and previous
 
 # Role: reference scout
 
+Current r139 (18 October 2026): from T3 Code, build the inventory with `scripts/drive_reference_inventory.py collect --out <dir>` (Drive API read-only as quentin@behavy.org), open every original yourself (the contact sheets it writes are fine), write one specific observation and the actual `reviewed_at` per file to a reviews JSON, then `seal`. Never copy an earlier observation without seeing the current pixels. From Codex Desktop the connector route is unchanged.
+
 ## Handbag production — 3 October 2026 (feedback r71)
 
 Include handbag photography and motion research when the orchestrator assigns a handbag row. Inspect official product/campaign sources and original creator work for physical support, material handling, light and useful viewpoints. Keep creative inspiration separate from exact model/color/material/hardware identity evidence and separate image lessons from motion lessons. Save creator, original URL, permitted use and local hash; an accessible image or Drive upload is not reuse permission. Product references for the front and every planned additional view must establish the same configuration. Existing read-only source, no-comment and orchestrator-owned state controls continue.

@@ -390,6 +390,8 @@ def build_plan(spec_path):
         source_hash = sha(source)
         if item.get('expected_sha256') and item['expected_sha256'] != source_hash:
             raise ValueError('Source changed: ' + asset_id)
+        import identity_gate  # AGENTS r140: the generic renderer carries no identity gate, bound or not
+        identity_gate.refuse_marked_master(source_hash, 'the generic export_media renderer', ROOT)
         from product_types import product_type
         declared_category = product_type(item)
         chain = None
@@ -426,6 +428,8 @@ def build_plan(spec_path):
             from image_request import verify_chain
             chain = verify_chain((base/item['generation_binding']).resolve(), root=ROOT,
                                  master_path=source, expected_master_sha256=source_hash)
+            import identity_gate  # AGENTS r140: the generic renderer carries no identity gate
+            identity_gate.refuse_ungated_route(chain['contract'], 'the generic export_media renderer')
             category = product_type(chain['contract'])
             if item.get('product_type') is not None and declared_category != category:
                 raise ValueError('Export category differs from authenticated generation contract')
@@ -563,6 +567,8 @@ def render(entry, dest):
     source = Path(entry['source'])
     if sha(source) != entry['source_sha256']:
         raise ValueError('Source changed during export')
+    import identity_gate  # saved plans are re-checked at render time (AGENTS r140)
+    identity_gate.refuse_marked_master(entry['source_sha256'], 'the generic export_media renderer', ROOT)
     g = entry['geometry']
     if g.get('subject_crop_advisory') and entry.get('campaign_image_role') not in {'hero','detail','extra','studio_alt','studio_fifth','story'}:
         raise ValueError('Advisory crop is restricted to campaign photographs')

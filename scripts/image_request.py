@@ -858,6 +858,8 @@ def build_request(contract_path, root=ROOT, product_name=None, check_week=True, 
         raise ValueError('bracelet_primary_revision compiles only through primary-object generation')
     if 'creative_restraint_revision' in d and 'framing_policy_revision' not in d:
         raise ValueError('creative_restraint_revision compiles only through primary-object generation')
+    if ('print_orientation_revision' in d or 'print_orientation_reference' in d) and 'framing_policy_revision' not in d:
+        raise ValueError('print_orientation_revision compiles only through primary-object generation')
     from variant_group import check_sources as check_variant_group
     check_variant_group(d, contract_path, root)
     from row_product_group import check_sources as check_row_group
@@ -870,6 +872,11 @@ def build_request(contract_path, root=ROOT, product_name=None, check_week=True, 
     sheets = sheet_inputs(d, contract_path, root) if overlay is None else overlay['inputs']
     if sheets is not None:
         inputs = [{'index': i + 1, **x} for i, x in enumerate(sheets)]
+    # AGENTS r140: an exact turned copy of one authentic original follows the originals; absent marker keeps bytes and ids.
+    from primary_object_generation import print_reference
+    turned = print_reference(d, contract_path, root)
+    if turned is not None:
+        inputs.append({'index': len(inputs) + 1, **turned})
     name = product_name or d.get('product') or d['job']
     # Compile PRODUCT against authentic inputs only. Never number the generated
     # scene as another identity/material source.
@@ -1006,7 +1013,7 @@ def build_request(contract_path, root=ROOT, product_name=None, check_week=True, 
     if 'framing_repair_revision' in d:
         body['compiler_revision']=(FRAMING_EDIT_COMPILER_V6 if d.get('prompt_profile')==DIRECT_PROFILE_V6
                                    else FRAMING_EDIT_COMPILER)
-    for marker in ('role_palette_revision','scene_reference_revision','studio_set_revision','studio_ingredients','studio_set_kind','studio_ingredient_roles','studio_ingredient_style','creative_adaptation_revision','framing_repair_revision','scene_exclusions','variant_group','row_product_group','input_sheets','boxed_group_centering_revision','primary_closure_revision','physical_direction_revision','physical_direction','creative_restraint_revision'):
+    for marker in ('role_palette_revision','scene_reference_revision','studio_set_revision','studio_ingredients','studio_set_kind','studio_ingredient_roles','studio_ingredient_style','creative_adaptation_revision','framing_repair_revision','scene_exclusions','variant_group','row_product_group','input_sheets','boxed_group_centering_revision','primary_closure_revision','physical_direction_revision','physical_direction','creative_restraint_revision','print_orientation_revision','print_orientation_reference'):
         if marker in d:
             body[marker]=d[marker]
     if 'framing_policy_revision' in d:
@@ -1246,6 +1253,9 @@ def bind(request_path, master_path, tool, attestation, root=ROOT):
             'tool': tool, 'attestation': {'kind': 'operator_attested_tool_input', 'statement': attestation.strip()},
             'proof_level': 'attested_not_cryptographic', 'bound_at': datetime.now(timezone.utc).isoformat(),
         }
+        if 'print_orientation_revision' in r:  # AGENTS r140: the marker first, so a bound marked master always has one
+            import identity_gate
+            identity_gate.mark_master(root, binding)
         out.write_text(json.dumps(binding, ensure_ascii=False, indent=2) + '\n')
     return out
 

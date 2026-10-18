@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 from PIL import Image
-from scent_card_extension import sha, _write, _verified, _pixels, _preparation_review, _validate_preparation_request, PRIMARY_PREPARATION_REVISION, preflight as card_preflight
+from scent_card_extension import sha, _write, _verified, _original_binding, _pixels, _preparation_review, _validate_preparation_request, PRIMARY_PREPARATION_REVISION, preflight as card_preflight
 ROOT = Path(__file__).resolve().parents[1]
 
 REVISION = 'scent-card-surround-extension-r1'
@@ -56,6 +56,8 @@ def _prepare(spec_path, review=None):
     spec_path = Path(spec_path).resolve()
     spec = json.loads(spec_path.read_text())
     source = _verified(spec['source'], spec_path.parent)
+    import identity_gate  # AGENTS r140: a print-marked master is carded only by the gated first-try exporter
+    identity_gate.refuse_marked_master(spec['source']['sha256'], 'the scent-card extension builders', __import__('compose_image_set').ROOT)
     with Image.open(source) as im:
         original = im.convert('RGB')
     request = {key: spec[key] for key in ('job', 'variant', 'source_asset_id', 'source_role')}
@@ -68,7 +70,7 @@ def _prepare(spec_path, review=None):
     _geometry(request, original)
     if request['original_binding']:
         request['original_binding'] = {**request['original_binding'], 'path': str(
-            _verified(request['original_binding'], spec_path.parent))}
+            _original_binding(request['original_binding'], spec_path.parent))}
     side = request['canvas_size'][0]
     x, y = request['placement']
     prompt = spec.get('prompt') or (
@@ -124,7 +126,7 @@ def _request(path):
     if sha(supplied) != sha(source):
         raise ValueError('Model input is not exact original source bytes')
     if request['original_binding']:
-        _verified(request['original_binding'], path.parent)
+        _original_binding(request['original_binding'], path.parent)
     return request, source, original
 
 
@@ -140,6 +142,8 @@ def _composite(raw, request, original):
 def bind(request_path, raw_path, tool, attestation):
     request_path, raw_path = Path(request_path).resolve(), Path(raw_path).resolve()
     request, source, original = _request(request_path)
+    import identity_gate  # AGENTS r140: saved requests are refused too, before anything is written
+    identity_gate.refuse_marked_master(sha(source), 'the scent-card extension builders', __import__('compose_image_set').ROOT)
     if not tool or len(attestation.strip()) < 20:
         raise ValueError('Explicit tool and exact-input operator attestation required')
     root = request_path.parent

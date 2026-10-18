@@ -123,6 +123,8 @@ def validate_card_source(spec,size,source_hash,root,design):
     binding=spec.get('original_binding') or {};root=Path(root).resolve();p=(root/binding.get('path','')).resolve()
     require(p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest()==binding.get('sha256'),'exact original generation binding required')
     chain=verify_chain(p,root=root,expected_master_sha256=source_hash)
+    import identity_gate  # AGENTS r140: cards of a print-marked master come only from the gated first-try exporter
+    identity_gate.refuse_ungated_route(chain.get('contract') or {},'the standalone primary-object card builders')
     q=load(spec['primary_object_framing'],chain,size,root);source=spec['source']
     require(spec.get('job')==chain['job'] and spec.get('source_role')==chain['role'],'card scope differs')
     require(source.get('subject_box')==q['primary_box'] and source.get('protected_box')==q['primary_contact_box'] and source.get('complete_group_box')==q['complete_group_box'] and source.get('complete_group_contact_box')==q['complete_group_contact_box'],'typed card primary and original-group measurements differ')

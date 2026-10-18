@@ -80,9 +80,13 @@ def photo_provenance(base, source, role, contract=None, binding=None, policy=Non
     import image_request
     policy=image_policy() if policy is None else policy
     source=Path(source).resolve();actual=sha(source);expected=ASSET_CONTRACT_ROLE.get(role)
+    import identity_gate  # AGENTS r140: compose_image_set and its card builders carry no identity gate, bound or not
+    identity_gate.refuse_marked_master(actual,'compose_image_set',ROOT)
     contract=(base/contract).resolve() if contract else None
     if binding:
         chain=image_request.verify_chain((base/binding).resolve(),root=ROOT,master_path=source,expected_master_sha256=actual)
+        import identity_gate  # AGENTS r140: compose_image_set carries no identity gate
+        identity_gate.refuse_ungated_route(chain.get('contract') or {},'compose_image_set')
         if contract and contract!=(ROOT/chain['contract_path']).resolve():raise ValueError(f'{role}: scene contract differs from the bound request')
         if expected and chain['role']!=expected:raise ValueError(f'{role}: bound request is for the {chain["role"]} photograph')
         if policy.get('enforce') and not job:raise ValueError(f'{role}: name the spec "job" so bound masters can be checked against it')
@@ -233,6 +237,9 @@ def scent_identity(card, title, label, x, y, width, ink, muted, title_size, unit
 
 
 def scent_card(scene_path, logo_path, layers, size, output, title, subtitle, palette=None, subject_box=None, descriptions=None, layout_version=None, extension_path=None, edge_padding_ratio=None, ink_overrides=None, ink_binding=None, layout_template=None, logo_placement_revision=None, allow_advisory_card_geometry=False):
+    if output is not None:  # building; read-only replays (output None) are checked at delivery
+        import identity_gate  # AGENTS r140: a print-marked master is carded only by the gated first-try exporter
+        identity_gate.refuse_marked_master(sha(Path(scene_path).resolve()), 'compose_image_set', ROOT)
     if (ink_overrides is not None or ink_binding is not None) and layout_version != "square-blur-r1":
         raise ValueError("Ink overrides are unsupported on older scent-card render paths")
     if layout_version not in (None, "legacy", "responsive-r1", "square-blur-r1"):
