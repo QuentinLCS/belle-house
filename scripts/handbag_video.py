@@ -188,7 +188,7 @@ def gate(root,job,asset,context):
         import handbag_video_inputs as selected_inputs
         if selected_inputs.KEY in plan:  # opt-in: the submitted composition must replay the same selected originals
             composition,composition_sha=selected_inputs.load_submitted((root/descriptor['path']).resolve())
-            selected_inputs.require_submitted(plan,composition)
+            selected_inputs.require_submitted(plan,composition,root)
         manifest_path=pin(asset['video_export_manifest']);manifest=json.loads(manifest_path.read_text())
         matches=[r for r in manifest['exports'] if r.get('profile')==asset.get('export_profile') and r.get('output_sha256')==result['sha256']]
         if len(matches)!=1:raise ValueError('Video export must match one exact manifest member')

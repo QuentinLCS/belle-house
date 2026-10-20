@@ -435,6 +435,19 @@ class ExactViewTests(CompanionEnv):
         with self.assertRaisesRegex(ValueError, 'canonical original .* missing or changed'):
             sc.verify_identity(self.root, item)
 
+    def test_malformed_canonical_references_refuse(self):
+        item = self.binding['items'][0]
+        path = self.root / item['identity']['review']['path']
+        original = path.read_text()
+        for name, change in (('string', lambda refs: refs.append('r9.jpg')),
+                             ('no sha256', lambda refs: refs.append({'id': 'r9', 'path': refs[0]['path']}))):
+            review = json.loads(original)
+            change(review['handbag_identity']['references'])
+            path.write_text(json.dumps(review))
+            with self.subTest(name), self.assertRaises(ValueError):
+                sc.verify_identity(self.root, {**item, 'identity': {**item['identity'], 'review': {'path': item['identity']['review']['path'], 'sha256': sc.sha_file(path)}}})
+        path.write_text(original)
+
     def test_identity_without_its_own_product_name_is_named_by_the_review(self):
         item = self.binding['items'][0]
         self.assertEqual(sc.verify_identity(self.root, item)['review'], self.review_pin)

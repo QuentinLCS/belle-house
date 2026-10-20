@@ -106,18 +106,34 @@ class SelectedHandbagInputs(unittest.TestCase):
     def test_replay_requires_the_plans_selected_studio(self):
         p = self.bag_plan()
         composition = self.composition(p)
-        selected_inputs.require_submitted(p, composition)
+        selected_inputs.require_submitted(p, composition, self.root)
         p['studio_selection']['selected_sha256'] = '0' * 64   # another plan's studio, same selected originals
         with self.assertRaisesRegex(ValueError, 'studio differs from the pinned plan'):
-            selected_inputs.require_submitted(p, composition)
+            selected_inputs.require_submitted(p, composition, self.root)
 
     def test_replay_requires_exactly_the_plans_declared_creative_input(self):
         p = self.bag_plan()
         composition = self.composition(p)
-        selected_inputs.require_submitted(p, composition)   # no creative declared, none sent
-        declared = {**p, 'inspiration_input_revision': 'direct-drive-original-r1'}
-        with self.assertRaisesRegex(ValueError, 'creative input differs from the pinned plan'):
-            selected_inputs.require_submitted(declared, composition)   # declared, but dropped from the composition
+        selected_inputs.require_submitted(p, composition, self.root)   # no creative declared, none sent
+        creative = sha(self.root/'inside.jpg')
+        manifest = self.root/'insp/selection.json'; manifest.parent.mkdir()
+        manifest.write_text(json.dumps({'selected': {'file_id': 'f1', 'original_sha256': creative}}))
+        contract = self.root/'insp/contract.json'
+        contract.write_text(json.dumps({'inspiration_selection': {'manifest_path': 'selection.json', 'manifest_sha256': sha(manifest)}}))
+        declared = {**p, 'inspiration_input_revision': 'direct-drive-original-r1',
+                    'inspiration_review_contract': {'path': 'insp/contract.json', 'sha256': sha(contract)}}
+        full = {**composition, 'creative_input': {'sha256': creative}}
+        full[selected_inputs.IMAGES] = composition[selected_inputs.IMAGES][:-1] + [creative, composition[selected_inputs.IMAGES][-1]]
+        selected_inputs.require_submitted(declared, full, self.root)
+        for name, creative_input in (('missing', None), ('empty', {}), ('hashless', {'path': 'x'}), ('other', {'sha256': '0' * 64})):
+            bad = {k: v for k, v in full.items() if k != 'creative_input'}
+            if creative_input is not None:
+                bad['creative_input'] = creative_input
+            with self.subTest(name), self.assertRaisesRegex(ValueError, 'creative input differs from the pinned plan'):
+                selected_inputs.require_submitted(declared, bad, self.root)
+        contract.write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'inspiration contract or selection changed'):
+            selected_inputs.require_submitted(declared, full, self.root)
 
     def test_open_interior_needs_an_interior_original(self):
         p = self.bag_plan(chosen=('front', 'inside'), views=('front', 'interior'), state='open')

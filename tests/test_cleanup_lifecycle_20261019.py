@@ -653,6 +653,24 @@ class Builders(Base):
                                             queue={job: {'source_row': 7, 'brief_revision': 'b1'}})
         self.assertNotIn(str(master), [m['path'] for m in result['members']])
 
+    def test_document_relative_sources_in_active_directories_and_listed_plans_are_kept(self):
+        job, export, master, code, other, decl = self.job_setup()
+        q = {job: {'source_row': 7, 'brief_revision': 'b1'}}
+        self.file('outputs/active/export-spec.json', json.dumps({'source': f'../run/{job}/masters/hero.png'}).encode())
+        result = completed_job_cohort.build(self.root, decl, ['outputs/active'], self.root / 'data/state/x', queue=q)
+        self.assertNotIn(str(master), [m['path'] for m in result['members']])
+        forced = {**result, 'excluded_directories': [str(self.root / 'outputs/active')], 'count': 1,
+                  'members': [self.member(master, owner_jobs=[job], reusable_original=False, artifact_basis='x', sha256=None)]}
+        pin = make_pin(self.root / 'data/state/pins', 'rel.json', forced)
+        with self.assertRaisesRegex(ValueError, 'still used by an active job'):
+            cleanup.apply(self.store, manifest=pin, authorization=self.auth, registered_roots=[str(self.root / 'outputs/run')],
+                          journal=str(self.root / 'data/state/cleanup-retained-receipts/rel.jsonl'), desktop_lock=None)
+        self.assertTrue(master.exists())
+        self.file('outputs/pending/plan.json', json.dumps({'source': f'../run/{job}/exports/hero-square.png'}).encode())
+        result = completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/y', queue=q,
+                                            active_plans=['outputs/pending/plan.json'])
+        self.assertNotIn(str(export), [m['path'] for m in result['members']])
+
     def test_reopened_job_with_an_old_removal_record_still_protects_what_it_borrows(self):
         job, export, master, code, other, decl = self.job_setup()
         reopened = '2026-11-02-morning'

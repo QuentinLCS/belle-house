@@ -26,10 +26,6 @@ BUILDER = 'cloud-copy-cohort-builder-r1'
 CLEANUP_LISTS = cleanup.COHORTS | cleanup.OBSOLETE | {cleanup.JOB_COHORT}
 
 
-def _paths(root, payload, out):
-    cleanup._add_paths(root, payload, out)
-
-
 def active_references(root, directories):
     refs = set()
     for d in directories:
@@ -43,7 +39,7 @@ def active_references(root, directories):
                     # A staged deletion cohort lists what may go; it is not a use of those files.
                     if isinstance(payload, dict) and payload.get('revision') in CLEANUP_LISTS:
                         continue
-                    _paths(root, payload, refs)
+                    cleanup.add_document_paths(root, Path(parent) / name, payload, refs)
     return refs
 
 

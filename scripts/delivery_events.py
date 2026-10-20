@@ -43,14 +43,16 @@ def _delivered(store,job,slot,sha,live):
     """Exact handed/verified slot still bound to the CURRENT row, route and owned destination (as recheck_before_write).
     ftd.current_job runs once per job per invocation (`live`); a failure is cached, reported and the slot stays pending."""
     from desktop_name_migration import effective_receipt
+    carousel=str(slot).startswith('carousel-')  # r144 proposal: a companion's carousel slots have their own route
+    try:key=ftd.delivery_key(store,job,carousel)
+    except (ValueError,OSError,KeyError,TypeError) as exc:  # unreadable scope: this job holds, the run continues
+        live[job]='Delivery route unresolved: '+str(exc);return False
     with store.connect() as c:
         row=c.execute('SELECT t.id,t.status,t.sha256,t.signature,t.body FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE s.job=? AND s.slot=?',(job,slot)).fetchone()
         if not row or row['sha256']!=sha or row['status'] not in ('handed_to_drive','cloud_verified'):return False
         try:b=effective_receipt(c,row['id'],json.loads(row['body'] or '{}'))  # an authenticated same-ID rename names the current file
         except ValueError as exc:  # unresolved or changed migration: unverifiable, never delivered, holds publishing
-            live[job]='Filename migration unresolved: '+str(exc);return False
-    carousel=str(slot).startswith('carousel-')  # r144 proposal: a companion's carousel slots have their own route
-    key=ftd.delivery_key(store,job,carousel)
+            live[key]='Filename migration unresolved: '+str(exc);return False
     if key not in live:
         try:j,cfg=ftd.current_job(store,job,**({'carousel_member':True} if carousel else {}));live[key]=(j['review_signature'],j['route']['id'],str(desktop.destination(j,cfg)),j,cfg)
         except (ValueError,OSError,KeyError) as exc:live[key]=str(exc)

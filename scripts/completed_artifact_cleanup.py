@@ -128,6 +128,13 @@ def _add_paths(root, payload, out):
             out.add(os.path.normpath(os.path.realpath(p)))
 
 
+def add_document_paths(root, document, payload, out):
+    """Paths a work document names, read both from the project root and from the document's own folder: renderers
+    such as export_media resolve spec-relative paths, so either reading keeps the file."""
+    _add_paths(root, payload, out)
+    _add_paths(Path(document).parent, payload, out)
+
+
 def _live_files(root):
     root = Path(root)
     return [root / 'data/state/first-try-delivery-pending.json', root / 'data/state/theme-library.json',
@@ -316,16 +323,15 @@ def active_consumer_paths(root, cleaning=(), active_plans=()):
             owner = value.get('job', value.get('job_id')) if isinstance(value, dict) else None
             # A plan without a job owner (e.g. a generic export spec) is unknown ownership: it keeps what it names.
             if not isinstance(owner, str) or owner not in cleaning or os.path.normpath(str(plan)) in listed:
-                _add_paths(root, value, paths)
-                _add_paths(plan.parent, value, paths)   # renderers such as export_media resolve spec-relative paths
+                add_document_paths(root, plan, value, paths)
     for rel in sorted(active_plans):  # root-listed active plans, wherever they live: the plan and all it names stay
         plan = listed_plan_path(root, rel)
         try:
             value = json.loads(Path(plan).read_text())
         except (ValueError, UnicodeError, OSError) as exc:
             raise ValueError('Listed active plan is unreadable: ' + str(rel)) from exc
-        _add_paths(root, [plan, value], paths)
-        _add_paths(Path(plan).parent, value, paths)
+        _add_paths(root, [plan], paths)
+        add_document_paths(root, plan, value, paths)
     ids = set()
     for p in paths:
         try:
@@ -378,7 +384,7 @@ def active_refs(root, data):
                     continue
                 if isinstance(value, dict) and value.get('revision') in lists:
                     continue
-                _add_paths(root, value, paths)
+                add_document_paths(root, Path(parent) / name, value, paths)
     ids = set()
     for p in paths:
         try:

@@ -11,6 +11,9 @@ import base64
 import hashlib
 import json
 import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
 
 KEY = 'handbag_video_inputs'
 REVISION = 'handbag-selected-authentic-inputs-r1'
@@ -144,7 +147,7 @@ def recheck(plan, root, current_identity, content, studio_sha256, creative_sha25
     product = validate_handbag_identity(current_identity or {}, root, required_views=plan['handbag_views'])
     validate(plan, product, plan['handbag_views'], plan['shot_contract']['shots'])
     verify_payload(plan, content, studio_sha256, creative_sha256, guide_sha256)
-    require_submitted(plan, composition_record)
+    require_submitted(plan, composition_record, root)
     if composition_record[IMAGES] != payload_images(content):
         raise ValueError('Submitted composition does not record the actual payload inputs')
 
@@ -154,7 +157,31 @@ def composition(plan, content):
     return {KEY: plan[KEY], KEY + '_sha256': record_sha256(plan[KEY]), IMAGES: payload_images(content)}
 
 
-def require_submitted(plan, composition_record):
+def declared_creative_sha256(plan, root):
+    """The creative original a direct-input plan (inspiration_input_revision) sent, from its own pinned inspiration
+    contract and selection manifest, never from the composition being checked; None when the plan sends none."""
+    if not plan.get('inspiration_input_revision'):
+        return None
+    root = Path(root).resolve()
+
+    def pinned(path, digest):
+        path = path.resolve()
+        if (not path.is_relative_to(root) or path.is_symlink() or not path.is_file()
+                or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
+            raise ValueError('Pinned video inspiration contract or selection changed or missing')
+        return json.loads(path.read_text())
+    descriptor = plan.get('inspiration_review_contract') or {}
+    contract_path = root / str(descriptor.get('path', ''))
+    contract = pinned(contract_path, descriptor.get('sha256'))
+    selection = contract.get('inspiration_selection') or {}
+    manifest = pinned(contract_path.parent / str(selection.get('manifest_path', '')), selection.get('manifest_sha256'))
+    digest = (manifest.get('selected') or {}).get('original_sha256')
+    if not (isinstance(digest, str) and len(digest) == 64):
+        raise ValueError('Pinned video inspiration selection names no creative original')
+    return digest
+
+
+def require_submitted(plan, composition_record, root=ROOT):
     """Export and final gate: the submitted composition must carry the same record, the same model inputs and the
     whole recorded image sequence (selected originals, its studio, its optional creative original, its guide)."""
     if not isinstance(composition_record, dict):
@@ -164,8 +191,9 @@ def require_submitted(plan, composition_record):
     selected_studio = (plan.get('studio_selection') or {}).get('selected_sha256')
     if not isinstance(studio, dict) or studio.get('sha256') != selected_studio:
         raise ValueError('Submitted composition studio differs from the pinned plan studio selection')
-    # The plan, not the composition, says whether a direct creative original was sent (seedance DIRECT_CREATIVE_REVISION).
-    if bool(plan.get('inspiration_input_revision')) != isinstance(creative, dict):
+    # The plan's own pinned selection, not the composition, says which creative original (if any) was sent.
+    declared = declared_creative_sha256(plan, root)
+    if (creative is not None if declared is None else (not isinstance(creative, dict) or creative.get('sha256') != declared)):
         raise ValueError('Submitted composition creative input differs from the pinned plan')
     expected = expected_images(plan, studio.get('sha256') if isinstance(studio, dict) else None,
                                creative.get('sha256') if isinstance(creative, dict) else None,
@@ -188,10 +216,10 @@ def load_submitted(plan_path):
     return json.loads(data), hashlib.sha256(data).hexdigest()
 
 
-def export_replay(plan_path, plan):
+def export_replay(plan_path, plan, root=ROOT):
     """Export (build and render): an opted-in plan renders only against its replayed submitted composition."""
     if KEY not in plan:
         return {}
     composition_record, digest = load_submitted(plan_path)
-    require_submitted(plan, composition_record)
+    require_submitted(plan, composition_record, root)
     return {'submitted_composition_sha256': digest}
