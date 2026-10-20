@@ -408,6 +408,21 @@ def inside_file(root, relative):
     return path
 
 
+def delivered_file(root, relative, expected_sha256=None):
+    """(recorded path, content path) of a delivered output. The recorded path is what receipts compare; the content
+    path is the local file or, once cleanup removed it, its verified exact Drive copy (delivered_bytes)."""
+    if not isinstance(relative, str) or not relative:
+        raise ValueError('Evidence path is required')
+    root = Path(root).resolve()
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError('Evidence must exist inside the project')
+    if path.is_file():
+        return path, path
+    import delivered_bytes
+    return path, delivered_bytes.physical(root, path, expected_sha256)
+
+
 def verify_card_asset(root, asset, job_id=None):
     if asset.get('logo_relocation_receipt'):
         from scent_card_logo_relocation import verify

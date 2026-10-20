@@ -45,6 +45,15 @@ class Base(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.counter = 0
+        # A simulated Google Drive delivery root: each transfer's exact bytes sit at its destination with a Drive ID.
+        self.drive_root = self.root / 'drive'
+        self.drive_root.mkdir()
+        (self.root / 'config').mkdir(exist_ok=True)
+        (self.root / 'config/workflow.json').write_text(json.dumps({'desktop_delivery': {'delivery_root': str(self.drive_root)}}))
+        self.drive_ids = {}
+        drive = patch('desktop_delivery.drive_id', side_effect=lambda path: self.drive_ids.get(os.path.realpath(str(path)), 'unknown'))
+        drive.start()
+        self.addCleanup(drive.stop)
         git = ['git', '-C', str(self.root), '-c', 'user.email=t@t', '-c', 'user.name=t']
         subprocess.run(git[:3] + ['init', '-q'], check=True)
         (self.root / 'scripts').mkdir()
@@ -62,8 +71,12 @@ class Base(unittest.TestCase):
     def transfer(self, path, job='2026-10-30-midday', slot='hero:square', tid=None, status='cloud_verified', current=True):
         tid = tid or hashlib.sha256(f'{job}{slot}{path}'.encode()).hexdigest()
         digest, size = file_sha256(path), path.stat().st_size
+        dest = self.drive_root / tid[:12] / path.name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(path.read_bytes())
+        self.drive_ids[os.path.realpath(str(dest))] = 'r-' + tid[:6]
         body = {'job': job, 'slot': slot, 'sha256': digest, 'remote_id': 'r-' + tid[:6], 'parent_id': 'p1',
-                'destination_name': path.name, 'bytes': size,
+                'destination': str(dest), 'destination_name': path.name, 'bytes': size,
                 'cloud_readback': {'metadata': {'id': 'r-' + tid[:6], 'parents': ['p1'], 'name': path.name, 'size': size}}}
         with sqlite3.connect(self.db) as c:
             c.execute('INSERT INTO desktop_transfers VALUES(?,?,?,?,?,?,?,?)',

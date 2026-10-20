@@ -25,7 +25,7 @@ exact in-place successor (same remote ID/parent, previous == pinned receipt, tar
 target, bytes == the unique first-try manifest member for this descriptor under verified first-try authority),
 and the pinned receipt must still be the retained immutable cloud_verified row. Any other owner fails closed.
 """
-import json, sqlite3
+import json, os, sqlite3
 from contextlib import closing
 from pathlib import Path
 from PIL import Image
@@ -69,8 +69,8 @@ def source_receipt(root, c, job, s, targets, pinned_descriptor):
     hits = [x for x in m.get('exports', []) if isinstance(x, dict) and x.get('job') == job and x.get('asset_id') == body.get('asset_id') and x.get('slot') == s['slot']]
     require(len(hits) == 1 and isinstance(hits[0].get(KEY), dict) and {k: hits[0][KEY].get(k) for k in ('path', 'sha256')} == proof['descriptor']
             and hits[0].get('sha256') == body['sha256'] and hits[0].get('bytes') == body.get('bytes'), 'source successor bytes are not the authorized manifest member for this descriptor')
-    out = ftd.pin(root, {'path': hits[0]['path'], 'sha256': hits[0]['sha256']})
-    require(out == Path(str(body.get('source'))).resolve() and out.stat().st_size == body['bytes'], 'source successor path/bytes differ from the authorized member')
+    out, out_content = ftd.delivered_pin(root, {'path': hits[0]['path'], 'sha256': hits[0]['sha256']})
+    require(out == Path(str(body.get('source'))).resolve() and out_content.stat().st_size == body['bytes'], 'source successor path/bytes differ from the authorized member')
     require(t == {**targets[s['slot']], 'destination': effective['destination']}, 'source successor target differs from the pinned source target')
     check_target_body(proof, body)
     return effective
@@ -120,12 +120,22 @@ def resolve(root, pinned_descriptor, job, photo_role, target_slot):
             and set(defects['targets']) == set(targets) and all(listed(v) for v in defects['targets'].values()), 'inherited defects malformed')
     raw = s['raw_download']
     require(isinstance(raw, dict) and set(raw) == {'id', 'sha256', 'bytes', 'evidence'} and [raw['id'], raw['sha256'], raw['bytes']] == [s['remote_id'], s['sha256'], s['bytes']], 'raw download proof differs from the pinned source')
-    # Local downloaded bytes are exactly the journal's recorded export.
-    path = pin(root, s)
-    require(path.stat().st_size == s['bytes'], 'source byte count differs')
+    # Local downloaded bytes are exactly the journal's recorded export (or, once cleanup removed that copy, its exact
+    # Drive copy; the separately pinned raw readback stays the proof of what Drive held).
+    import delivered_bytes
+    recorded = Path(s['path']) if Path(s['path']).is_absolute() else root / s['path']
+    if os.path.lexists(recorded):
+        path = content = pin(root, s)
+    else:  # recorded path for the audit and descriptors; content only for reads
+        try:
+            content = delivered_bytes.verified(root, s['path'], s['sha256'])
+        except delivered_bytes.Unavailable as exc:
+            raise ValueError('pinned file missing or symlinked: ' + str(exc)) from exc
+        path = recorded.resolve()
+    require(content.stat().st_size == s['bytes'], 'source byte count differs')
     sizes = json.loads((root / 'config/export-profiles.json').read_text())['profiles']
     require(tuple(sorted(sizes)) == tuple(sorted(half.FORMATS)), 'export profiles differ from the seven ordinary formats')
-    with Image.open(path) as im: im.load(); dims = list(im.size)
+    with Image.open(content) as im: im.load(); dims = list(im.size)
     require(dims == list(s['dimensions']) == list(sizes[s['slot'].partition(':')[2]]['size']), 'source dimensions differ')
     raw_audit(root, raw, s, path, dims)
     db = root / 'data/state/dashboard.sqlite3'; require(db.is_file() and not db.is_symlink(), 'journal database missing')

@@ -1,9 +1,11 @@
 """Category libraries and weekly grids through the existing desktop worker only."""
 from datetime import datetime
 import json
+import os
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import celebrity_library
+import delivered_bytes
 import delivery_notifications
 import desktop_delivery as desktop
 import drive_delivery as dd
@@ -24,7 +26,8 @@ def enabled(store):
 def plan_file(store, job_id, slot, source, dest, parent_id, name, binding):
     if Path(name).name != name:
         raise ValueError('Unsafe category filename')
-    value = desktop.sha(source)
+    kept = None if os.path.lexists(source) else delivered_bytes.record(Path(store.root), source)
+    value = (kept.get('member') or {}).get('sha256') if kept else desktop.sha(source)
     previous = None
     with store.connect() as c:
         old = c.execute('SELECT t.* FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE s.job=? AND s.slot=?', (job_id, slot)).fetchone()
@@ -40,7 +43,9 @@ def plan_file(store, job_id, slot, source, dest, parent_id, name, binding):
             raise ValueError('Existing category file changed or its identity is not ready')
         if value == previous['sha256']:
             return None
-    elif path.exists():
+    if kept:
+        raise ValueError('Category export was removed locally; restore it (cleanup_restore.py) before a new write')
+    if path.exists() and not previous:
         raise ValueError('Unrecorded category destination exists')
     return {'job': job_id, 'asset_id': slot, 'slot': slot, 'sha256': value, 'signature': binding,
             'context': {'category_binding': binding}, 'source': str(source), 'destination': str(path),
@@ -86,10 +91,13 @@ def family_ready(plan, catalog, cfg, root):
         if export.get('demo_only') or len(export.get('bounds', [])) != categories.product_count(plan, cfg) or len(export.get('mood_bounds', [])) != len(moods) or export.get('center_mode','collage') != plan.get('center_mode','collage'):
             raise ValueError('Layout-specific product count and the declared artwork assets required in every production export')
         path = (root / export['path']).resolve()
-        if not path.is_relative_to((root / 'outputs/category-roundups').resolve()) or path.suffix != '.png' or categories.sha(path) != export['sha256']:
+        if not path.is_relative_to((root / 'outputs/category-roundups').resolve()) or path.suffix != '.png':
+            raise ValueError('Export changed or outside roundup output tree')
+        content = delivered_bytes.physical(root, path, export['sha256'])
+        if categories.sha(content) != export['sha256']:
             raise ValueError('Export changed or outside roundup output tree')
         profiles = json.loads((root / 'config/export-profiles.json').read_text())['profiles']
-        with Image.open(path) as image:
+        with Image.open(content) as image:
             if list(image.size) != profiles[export['profile']]['size']:
                 raise ValueError('Roundup export dimensions differ from configured format')
     if plan.get('explicit_batch'):
@@ -151,10 +159,13 @@ def checked_examples(root, manifest):
         if (export.get('profile') != 'square' or not path.is_relative_to((root / 'outputs/category-tests').resolve())
                 or not export.get('demo_only') or export.get('visual_review') != 'layout_test_inspected'
                 or not export['name'].startswith('EXAMPLE - ') or Path(export['name']).name != export['name']
-                or path.suffix != '.png' or categories.sha(path) != export['sha256']):
+                or path.suffix != '.png'):
+            raise ValueError('Example source, label or exact bytes changed')
+        content = path if delivered_bytes.record(root, path) is None else delivered_bytes.physical(root, path, export['sha256'])
+        if categories.sha(content) != export['sha256']:
             raise ValueError('Example source, label or exact bytes changed')
         categories.validate_layout(export)
-        with Image.open(path) as image:
+        with Image.open(content) as image:  # a removed delivered example decodes from its verified Drive copy
             if list(image.size) != profiles[export['profile']]['size']:
                 raise ValueError('Example format dimensions changed')
     return categories.digest(manifest)

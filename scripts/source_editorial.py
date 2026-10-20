@@ -507,7 +507,11 @@ def verify_member(root, job_id, member):
             'member must retain every known defect recorded by the render receipt')
     require(receipt.get('output_sha256') == member.get('sha256') and receipt.get('output', {}).get('path') == member.get('path'),
             'render receipt output differs from the member')
-    pin(root, {'path': member['path'], 'sha256': member['sha256']}, 'editorial output')
+    import delivered_bytes
+    try:  # local, or a removed delivered copy's verified Drive bytes
+        delivered_bytes.verified(root, member['path'], member['sha256'])
+    except delivered_bytes.Unavailable as exc:
+        raise ValueError('editorial output missing or changed: ' + str(exc)) from exc
     chain = json.loads(pin(root, marker['editorial_chain'], 'editorial chain').read_text())
     require(member.get('source') == {'path': (chain.get('master') or {}).get('path'), 'sha256': receipt.get('master_sha256')},
             'member source is not the bound master')

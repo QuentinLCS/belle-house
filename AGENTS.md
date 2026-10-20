@@ -2,6 +2,16 @@
 
 Agent execution follows the organization’s shared skills, configuration and scripts established in [Cross-Model Review Workflow](t3-thread://v1/6efb444c-1e53-47e6-8841-2fe372bfa9f0). This repository adds no model, account, reasoning-effort, delegation or code-review routing policy. Production briefs describe Belle House responsibilities and evidence only.
 
+## Delivered copies leave as soon as Drive holds them — 20 October 2026 (r148)
+
+Quentin: "once a deliverable is uploaded to Google Drive and verified (transfer status cloud_verified with matching sha256), nothing should be kept locally for it". He chose a Drive fallback over keeping copies, allowed reading Drive copies (Drive may cache them), and asked that celebrity cards wait for their library mirror.
+
+- **What goes.** A file under `outputs/` whose exact bytes a current Drive copy holds: same Drive ID and size, hashed again before deletion, since a receipt alone never proves the remote bytes. A job's own review asset is its output and does not keep it; other review paths, another job's review, any plan, listed active plans and active directories still do. A replaced older version, an owed or unfinished celebrity library mirror and every existing protection keep the file.
+- **Reading it back.** `scripts/delivered_bytes.py` reads a removed copy from its Drive copy only with its per-file record, a verified transfer, the same Drive ID, size and exact bytes; anything else holds. Verifiers keep recorded paths and read content through it; transport, staging, recovery, fresh-download evidence, originals and masters stay strictly local. A delivery that overwrites a Drive item first restores removed copies of the bytes it replaces.
+- **Safety.** Dry run first, then apply under the desktop lock with a per-file journal; `scripts/cleanup_restore.py` puts copies back from Drive. See [local artifact cleanup](docs/output-archives.md).
+
+This authorizes local deletion of verified copies under these rules; no generation, upload or Drive deletion.
+
 ## Row 122 is a normal bag family — 19 October 2026 (r146)
 
 Quentin: "For Monday, October 26th, at midday, we should just do the normal workflow ... It's just a normal bag. Just one bag is being presented ... normal workflow showing the bag with the multiple pictures, no text, still the logo, etc." For `2026-10-26-midday` only, this supersedes r142. Other carousels are unchanged.

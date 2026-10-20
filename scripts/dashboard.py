@@ -43,6 +43,20 @@ def read(path, default):
 class Conflict(ValueError): pass
 class WorkerCoverageChanged(ValueError): pass
 
+def probe_media(p):
+    """Technical probe the dashboard validates formats with (also kept for a removed exact cloud copy)."""
+    if p.suffix.lower() in {'.mp4','.mov'}:
+        try:
+            r=subprocess.run(['ffprobe','-v','error','-show_entries','stream=codec_type,width,height,duration:format=duration','-of','json',str(p)],capture_output=True,text=True,timeout=15,check=True)
+            m=json.loads(r.stdout);s=next(x for x in m['streams'] if x.get('codec_type')=='video')
+            return {'width':s['width'],'height':s['height'],'duration':float(s.get('duration',m.get('format',{}).get('duration',0))),
+                    'audio':any(x.get('codec_type')=='audio' for x in m['streams'])}
+        except (OSError,subprocess.SubprocessError,ValueError,KeyError,IndexError,StopIteration): return {}
+    try:
+        with Image.open(p) as im: return {'width':im.width,'height':im.height}
+    except (OSError,ValueError): return {}
+
+
 class Store:
     def __init__(self, root=ROOT, db=None):
         self.root = Path(root)
@@ -72,16 +86,7 @@ class Store:
         r = c.execute('SELECT * FROM decisions WHERE job=?', (job,)).fetchone()
         return ({**json.loads(r['body']), 'version': r['version']} if r else {'version':0,'draft_reviews':{},'draft_comments':[],'extra':True,'video':True})
     def probe(self, p):
-        if p.suffix.lower() in {'.mp4','.mov'}:
-            try:
-                r=subprocess.run(['ffprobe','-v','error','-show_entries','stream=codec_type,width,height,duration:format=duration','-of','json',str(p)],capture_output=True,text=True,timeout=15,check=True)
-                m=json.loads(r.stdout);s=next(x for x in m['streams'] if x.get('codec_type')=='video')
-                return {'width':s['width'],'height':s['height'],'duration':float(s.get('duration',m.get('format',{}).get('duration',0))),
-                        'audio':any(x.get('codec_type')=='audio' for x in m['streams'])}
-            except (OSError,subprocess.SubprocessError,ValueError,KeyError,IndexError,StopIteration): return {}
-        try:
-            with Image.open(p) as im: return {'width':im.width,'height':im.height}
-        except (OSError,ValueError): return {}
+        return probe_media(p)
     @staticmethod
     def valid_format(role, info, video_format='short'):
         if not info or not info.get('height'): return False
@@ -100,6 +105,7 @@ class Store:
             return self.valid_format(role, asset.get('file'), video_format)
         try:
             import ordinary_photo_missing
+            import delivered_bytes
             if asset.get('role') != role:
                 return False
             family=asset.get('format_family')
@@ -120,7 +126,7 @@ class Store:
             recorded=Path(manifest['output_dir'])/entry['filename']
             if not recorded.is_absolute():recorded=self.root/recorded
             return bool(recorded.resolve()==actual
-                        and hashlib.sha256(actual.read_bytes()).hexdigest()==info.get('sha256')
+                        and delivered_bytes.sha256(self.root,actual)==info.get('sha256')  # local, or its verified Drive copy
                         and entry.get('source_sha256')==asset.get('master_sha256')
                         and entry['geometry']['output_size']==[info.get('width'),info.get('height')]
                         and not info.get('duration'))

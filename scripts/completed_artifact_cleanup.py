@@ -3,6 +3,7 @@
 Root enrolls pinned manifests and explicit external roots. Mixed-job folders are
 allowed: each disposable leaf must independently equal cloud-verified bytes.
 """
+import copy
 import hashlib
 import json
 import os
@@ -17,8 +18,10 @@ ENROLLMENT = 'data/state/completed-artifact-cleanup-pending.json'
 ENROLLMENT_REVISION = 'completed-artifact-cleanup-enrollment-r1'
 OBSOLETE = {'belle-obsolete-detached-simulation-traces-r1', 'belle-obsolete-historical-planning-dumps-r1', 'belle-obsolete-full-closure-dumps-r1'}
 JOB_COHORT = 'belle-completed-job-artifacts-r1'
+# r2: a job's own reference does not keep the exact bytes that job delivered and Drive verified (own_delivery_users).
+OWN_DELIVERY_COHORT = 'belle-completed-exact-cloud-duplicate-deletion-cohort-r2'
 COHORTS = {'belle-completed-exact-cloud-duplicate-deletion-cohort-r1',
-           'belle-completed-exact-cloud-bin-deletion-cohort-r1'}
+           'belle-completed-exact-cloud-bin-deletion-cohort-r1', OWN_DELIVERY_COHORT}
 RUN_REGISTRATION = 'belle-run-artifact-registration-r1'
 UUID_NAME = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
 
@@ -301,19 +304,45 @@ def listed_plan_path(root, rel):
     return plan
 
 
-def active_consumer_paths(root, cleaning=(), active_plans=()):
-    """Files still used by work that is not being cleaned: every path named by the review of any job outside this
-    cohort, by a data/plans or assets plan owned by any job outside it, or by a plan root lists in active_plans. Like output_archive.no_borrowed_sources, but it protects the files instead of
-    holding a whole job behind a historical proposal. A plan without a string job owner always counts."""
+def consumer_jobs(root, cleaning=(), active_plans=()):
+    """Which work uses each file: ({path: users}, {(device, inode): users}) over every path named by the review of any
+    job outside this cohort (user: the job), by a data/plans or assets plan owned by any job outside it (user:
+    'plan:<job>'; the review's non-asset references: 'input:<job>'), by a plan without a string job owner (user: None, unknown ownership) or by a plan root lists in
+    active_plans (user: None). A review records a job's own outputs; a plan is pending work, so it keeps what it names
+    even when its own job delivered those bytes. Plans are read from the project root and their own folder."""
     root = Path(root)
-    consumers, paths = set(), set()
+    paths = {}
+
+    def add(job, payload, document=None):
+        named = set()
+        if document is None:
+            _add_paths(root, payload, named)
+        else:
+            add_document_paths(root, document, payload, named)
+        for p in named:
+            paths.setdefault(p, set()).add(job)
+
     for review in sorted((root / 'data/state/reviews').glob('*.json')):
         job = review.stem
         if job in cleaning:  # an old removal record proves nothing about a reopened job: every other review counts
             continue
-        consumers.add(job)
-        _add_paths(root, json.loads(review.read_text()), paths)
-    listed = {os.path.normpath(str(root / p)) for p in active_plans}
+        data = json.loads(review.read_text())
+        # Classified per occurrence: an asset's own path / file.path field is the job's output (user: the job); every
+        # other occurrence of any path (receipts, QA evidence, downloads, relocation originals, sources) is an input
+        # (user: 'input:<job>') that keeps the file, even when the same path is also an asset.
+        stripped = copy.deepcopy(data)
+        outputs = set()
+        for a in (stripped.get('assets') or []) if isinstance(stripped, dict) else []:
+            if isinstance(a, dict):
+                _add_paths(root, [a.pop('path', None)], outputs)
+                if isinstance(a.get('file'), dict):
+                    _add_paths(root, [a['file'].pop('path', None)], outputs)
+        inputs = set()
+        _add_paths(root, stripped, inputs)
+        for p in outputs:
+            paths.setdefault(p, set()).add(job)
+        for p in inputs:
+            paths.setdefault(p, set()).add('input:' + job)
     for area in ('data/plans', 'assets'):
         for plan in (root / area).rglob('*.json'):
             try:
@@ -321,25 +350,58 @@ def active_consumer_paths(root, cleaning=(), active_plans=()):
             except (ValueError, UnicodeError, OSError):
                 continue
             owner = value.get('job', value.get('job_id')) if isinstance(value, dict) else None
-            # A plan without a job owner (e.g. a generic export spec) is unknown ownership: it keeps what it names.
-            if not isinstance(owner, str) or owner not in cleaning or os.path.normpath(str(plan)) in listed:
-                add_document_paths(root, plan, value, paths)
+            if not isinstance(owner, str):  # e.g. a generic export spec: unknown ownership keeps what it names
+                add(None, value, plan)
+            elif owner not in cleaning:
+                add('plan:' + owner, value, plan)
     for rel in sorted(active_plans):  # root-listed active plans, wherever they live: the plan and all it names stay
         plan = listed_plan_path(root, rel)
         try:
             value = json.loads(Path(plan).read_text())
         except (ValueError, UnicodeError, OSError) as exc:
             raise ValueError('Listed active plan is unreadable: ' + str(rel)) from exc
-        _add_paths(root, [plan], paths)
-        add_document_paths(root, plan, value, paths)
-    ids = set()
-    for p in paths:
+        add(None, [plan])
+        add(None, value, plan)
+    ids = {}
+    for p, jobs in paths.items():
         try:
             st = os.stat(p)
         except OSError:
             continue
-        ids.add((st.st_dev, st.st_ino))
+        ids.setdefault((st.st_dev, st.st_ino), set()).update(jobs)
     return paths, ids
+
+
+def active_consumer_paths(root, cleaning=(), active_plans=()):
+    """Files still used by work that is not being cleaned (consumer_jobs, whoever uses them). Like
+    output_archive.no_borrowed_sources, but it protects the files instead of holding a whole job behind a historical
+    proposal."""
+    paths, ids = consumer_jobs(root, cleaning, active_plans)
+    return set(paths), set(ids)
+
+
+def own_delivery_users(path, users, own_jobs):
+    """Users of path (consumer_jobs) other than the reviews of own_jobs: the jobs whose verified cloud_verified transfer
+    holds exactly these bytes. Their review naming that copy records an output, not an input; plans always keep it."""
+    paths, ids = users
+    p = os.path.normpath(str(path))
+    st = os.lstat(p)
+    found = set(paths.get(p, ())) | set(paths.get(os.path.normpath(os.path.realpath(p)), ())) | set(ids.get((st.st_dev, st.st_ino), ()))
+    return found - set(own_jobs)
+
+
+def require_used_only_by_owner(path, users, own_jobs):
+    others = own_delivery_users(path, users, own_jobs)
+    require(not others, 'Artifact is still used by an active job or plan: ' + os.path.normpath(str(path))
+            + ' (' + ', '.join(sorted(str(j) for j in others)) + ')')
+
+
+def open_library_obligations(connection):
+    """sha256 of celebrity cards whose library mirror is still owed (celebrity_library r130): kept until consumed."""
+    if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='celebrity_library_obligations'").fetchone():
+        return set()
+    return {r[0] for r in connection.execute(
+        "SELECT sha256 FROM celebrity_library_obligations WHERE status IN ('pending','activated','mirroring')")}
 
 
 def require_not_consumed(path, consumed):
@@ -362,6 +424,76 @@ def require_config(data):
 
 def _union(a, b):
     return a[0] | b[0], a[1] | b[1]
+
+
+def _consumption(root, completed, data):
+    """(strict, users). Strict uses always keep a member. users is set for r2 own-delivery cohorts only: a use keeps
+    the member unless it comes from a job whose verified transfer delivered exactly its bytes."""
+    plans = data.get('active_plans', ())
+    if data.get('revision') == OWN_DELIVERY_COHORT:
+        return active_refs(root, data), consumer_jobs(root, set(completed), plans)
+    return _union(active_consumer_paths(root, set(completed), plans), active_refs(root, data)), None
+
+
+MEDIA_SUFFIXES = {'.png', '.jpg', '.jpeg', '.webp', '.mp4', '.mov'}
+
+
+def celebrity_mirror_pending(connection, basis, digest):
+    """A dated celebrity card stays local until its library mirror is done: a current library:celebrity slot owns
+    exactly these bytes, cloud_verified (Quentin, 20 October 2026: wait for the mirror)."""
+    if not any(str(b.get('slot', '')).startswith('celebrity') for b in basis):
+        return False
+    row = connection.execute(
+        "SELECT 1 FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id "
+        "WHERE s.slot LIKE 'library:celebrity:%' AND t.sha256=? AND t.status='cloud_verified'", (digest,)).fetchone()
+    return row is None
+
+
+def verified_drive_transfer(root, basis, digest, size, path, cache=False):
+    """The first receipt-basis transfer whose effective Drive copy holds exactly these bytes now, or None."""
+    import delivered_bytes
+    rel = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    for b in basis:
+        try:
+            delivered_bytes.verify_transfer_copy(root, b['transfer_id'], digest, size, rel, cache=cache)
+            return b['transfer_id']
+        except delivered_bytes.Unavailable:
+            continue
+    return None
+
+
+def record_cloud_copy(connection, root, p, m, digest):
+    """Before an own-delivery (r2) unlink: prove again that the chosen transfer's current Drive copy holds exactly these
+    bytes, then record the copy's identity, probe and Drive location so the dashboard and delivered_bytes can read it."""
+    import desktop_name_migration
+    import output_archive
+    from completion_cleanup import write_atomic
+    from dashboard import probe_media
+    import delivered_bytes
+    rel = Path(p).resolve().relative_to(Path(root).resolve()).as_posix()
+    transfer_id = m.get('drive_transfer_id')
+    require(transfer_id in {b['transfer_id'] for b in m['receipt_basis']}, 'Cloud copy names no verified Drive transfer: ' + str(p))
+    require(not celebrity_mirror_pending(connection, m['receipt_basis'], digest), 'Celebrity library mirror not done for: ' + str(p))
+    try:
+        dest = delivered_bytes.verify_transfer_copy(root, transfer_id, digest, m['size'], rel, fresh=True)
+    except delivered_bytes.Unavailable as exc:
+        raise ValueError('Drive copy no longer holds these bytes; kept: ' + str(exc)) from exc
+    # The dashboard probes present files on every view; a removed one keeps exactly that probe, so it validates as before.
+    probe = probe_media(Path(p)) if Path(p).suffix.lower() in MEDIA_SUFFIXES else {}
+    basis = next(b for b in m['receipt_basis'] if b['transfer_id'] == transfer_id)
+    row = connection.execute('SELECT body FROM desktop_transfers WHERE id=?', (transfer_id,)).fetchone()
+    body = desktop_name_migration.effective_receipt(connection, transfer_id, json.loads(row['body']))
+    record = {'revision': output_archive.CLOUD_COPY_MAPPING, 'path': rel, 'job': basis['job'], 'slot': basis['slot'],
+              'transfer_id': transfer_id,
+              'member': {'sha256': digest, 'bytes': m['size'], 'remote_id': body['remote_id'], 'destination': str(dest),
+                         'transfer_id': transfer_id, 'probe': probe}}
+    write_atomic(output_archive.cloud_copy_mapping_path(root, rel), (json.dumps(record, indent=1, sort_keys=True) + '\n').encode())
+
+
+def _require_unused(p, m, consumed, users):
+    require_not_consumed(p, consumed)
+    if users is not None:
+        require_used_only_by_owner(p, users, [b['job'] for b in m['receipt_basis']])
 
 
 def _excluded(data):
@@ -638,7 +770,8 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
         protected = theme_library_pins(store.root, connection)
         originals = review_originals(store.root)
         manifests = declaration_manifests(store.root)
-        consumed = _union(active_consumer_paths(store.root, set(completed), data.get('active_plans', ())), active_refs(store.root, data))
+        consumed, users = _consumption(store.root, completed, data)
+        owed = open_library_obligations(connection) if data['revision'] == OWN_DELIVERY_COHORT else set()
         for m in members:
             p = checked_path(m['path'], roots, gen)
             entry = gen.get(p.parent)
@@ -657,6 +790,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                 require_not_protected(p, protected)
             if data['revision'] in COHORTS:
                 proofs = receipt(connection, m)
+                require(m['sha256'] not in owed, 'Celebrity library mirror still owed for: ' + str(p))
                 basis_kind = 'cloud-verified-file'
             else:
                 require(m.get('artifact_basis') and not m.get('active_input_reference_paths'), 'Missing ownership or active input dependency')
@@ -702,7 +836,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
     for m, p, _, exists, *_ in plans:
         if exists:
             require_not_original(p, originals)
-            require_not_consumed(p, consumed)
+            _require_unused(p, m, consumed, users)
     # Declarations held only by members become durable before their declarer is unlinked.
     def member(path):
         try:
@@ -764,9 +898,11 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                             completed_job_proofs(connection, data, store.root, current_queue(store))
                     originals = review_originals(store.root)
                     manifests = declaration_manifests(store.root)
-                    consumed = _union(active_consumer_paths(store.root, set(completed), data.get('active_plans', ())), active_refs(store.root, data))
+                    consumed, users = _consumption(store.root, completed, data)
                 if data['revision'] in COHORTS:  # every copy's own cloud receipt, re-read immediately before its unlink
                     receipt(watch, m)
+                if data['revision'] == OWN_DELIVERY_COHORT:
+                    require(m['sha256'] not in open_library_obligations(watch), 'Celebrity library mirror still owed for: ' + str(p))
                 require_config(data)   # every unlink: the exact adopted config this cohort was staged under
                 if p.parent != library_dir or time.monotonic() - library_at > 2:
                     # Always from the original Index: declarations only accrue, so this sees every change since
@@ -776,8 +912,10 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                 require((m['device'], m['inode']) not in library_ids, 'Reusable library input is not disposable: ' + str(p))
                 require_not_protected(p, protected)
                 require_not_original(p, originals)
-                require_not_consumed(p, consumed)
+                _require_unused(p, m, consumed, users)
                 require(not is_declaration(p, manifests), 'Completion declaration manifest is not disposable: ' + str(p))
+                if data['revision'] == OWN_DELIVERY_COHORT:
+                    record_cloud_copy(watch, store.root, p, m, digest)
                 append(log, {'phase': 'unlink_intent', 'path': str(p), 'sha256': digest,
                              'identity': list(expected(m)), 'allocated_bytes': m['allocated_bytes'],
                              'completion_basis': basis_kind, 'receipts': proofs})

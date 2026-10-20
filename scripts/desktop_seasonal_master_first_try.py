@@ -9,6 +9,8 @@ deliberately replace the per-file source-use audit for this route.
 """
 import io
 import json
+import os
+from pathlib import Path
 from PIL import Image, ImageOps
 import drive_delivery as dd
 import desktop_delivery as desktop
@@ -48,7 +50,11 @@ def receipt_digest(body):
 def pinned(root, record):
     """Renderer descriptor: exact repository bytes, byte count and declared dimensions."""
     require(isinstance(record, dict) and set(record) == {'path', 'sha256', 'bytes', 'dimensions'}, 'Exact export descriptor required')
-    data = seasonal.bytes_at(root, {'path': record['path'], 'sha256': record['sha256']})
+    if os.path.lexists(Path(root) / record['path']):
+        data = seasonal.bytes_at(root, {'path': record['path'], 'sha256': record['sha256']})
+    else:  # a delivered native export cleanup removed: its verified exact Drive copy
+        import delivered_bytes
+        data = delivered_bytes.read_bytes(root, record['path'], record['sha256'])
     require(len(data) == record['bytes'], 'Pinned byte count changed: ' + record['path'])
     return data
 

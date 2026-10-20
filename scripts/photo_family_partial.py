@@ -42,7 +42,8 @@ def independent_file(root,j,a,context,chain):
     hits=[x for x in report['assets'] if x.get('asset_id')==a['asset_id']]
     require(len(hits)==1 and hits[0].get('qa_status') in {'passed','passed_with_advisory','passed_with_advisories','passed_with_advisory_logo_contrast','passed_with_advisory_mobile_card_text_contrast'} and isinstance(hits[0].get('observations'),str) and len(hits[0]['observations'].strip())>=25,'Exact output has not passed critical visual review')
     row=hits[0];require(row['native']['sha256']==a['file']['sha256'],'Native reviewed bytes differ')
-    pinned(root,row['native']);mobile=pinned(root,row['mobile'])
+    import delivered_bytes
+    delivered_bytes.verified(root,row['native']['path'],row['native']['sha256']);mobile=pinned(root,row['mobile'])  # native may be a removed delivered copy
     with Image.open(mobile) as im:require(im.width==360,'Actual360 preview required')
     for key in ('frozen_preview','preview_index','source_qa'):pinned(root,qa[key])
     require((a.get('qa') or {}).get('context')==context,'Current QA context required')

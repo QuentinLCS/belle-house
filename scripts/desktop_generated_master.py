@@ -8,10 +8,12 @@ Drive ID); the six other formats are new files in the same authenticated leaf.
 import copy
 import io
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from PIL import Image
 import drive_delivery as dd
+import delivered_bytes
 import desktop_delivery as desktop
 import desktop_seasonal_graphic as seasonal
 from desktop_prepared_delivery import require, require_lock, global_preflight
@@ -160,7 +162,9 @@ def build(store, request, *, live=False, upfront=False):
     for e in exports:
         require(set(e) == {'profile', 'asset_id', 'native', 'mobile', 'source_use_audit_digest'}
                 and isinstance(e['asset_id'], str) and e['asset_id'].strip(), 'Invalid export record')
-        native, mobile = seasonal.bytes_at(root, e['native']), seasonal.bytes_at(root, e['mobile'])
+        native = (seasonal.bytes_at(root, e['native']) if os.path.lexists(Path(root) / e['native']['path'])
+                  else delivered_bytes.read_bytes(root, e['native']['path'], e['native']['sha256']))  # removed: Drive copy
+        mobile = seasonal.bytes_at(root, e['mobile'])
         require(e['native']['path'].startswith('outputs/') and e['native']['path'].endswith('.png'), 'Exports must be finished PNG outputs')
         w, h = sizes[e['profile']]['size']
         if upfront:
@@ -279,8 +283,10 @@ def plan_one(store, c, ctx, asset, dest):
     slot, name, sha = SLOT + profile, filename(profile), asset['file']['sha256']; path = dest / name
     deny_path(cfg, path); require_allowed(store.root, cfg, job['id'], sha); deny_archived_target(store.root, path)
     source = (store.root / asset['path']).resolve()
+    kept = None if os.path.lexists(source) else delivered_bytes.record(store.root, source)  # removed after delivery
     require(source.is_relative_to((store.root / 'outputs').resolve()) and source.suffix == '.png'
-            and desktop.sha(source) == sha, 'Generated-master export changed or left outputs')
+            and (((kept.get('member') or {}).get('sha256') == sha) if kept else desktop.sha(source) == sha),
+            'Generated-master export changed or left outputs')
     row = c.execute('SELECT t.* FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE s.job=? AND s.slot=?', (job['id'], slot)).fetchone()
     old_owner = c.execute('SELECT 1 FROM desktop_slots WHERE job=? AND slot=?', (seasonal.JOB, OLD_SLOT)).fetchone()
     pred = None
@@ -304,6 +310,7 @@ def plan_one(store, c, ctx, asset, dest):
                 and desktop.sha(path) == previous['sha256'], 'Delivered file identity or bytes changed outside this workflow')
         require_current_identity_owner(c, owner, previous['remote_id'])
         if previous['sha256'] == sha: return None
+    require(kept is None, 'Generated-master export was removed locally; restore it (cleanup_restore.py) before a new write')
     deny_superseded(c, previous['remote_id'] if previous else None, sha)
     body = {'job': job['id'], 'asset_id': asset['asset_id'], 'slot': slot, 'sha256': sha, 'signature': job['review_signature'],
             'context': job['review_context'], 'source': str(source), 'destination': str(path), 'destination_name': name,

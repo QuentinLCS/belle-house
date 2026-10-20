@@ -72,7 +72,8 @@ def validate(root, job, selected, review, cfg):
         if (len(exports) != 1 or exports[0].get('source_sha256') != b['master']['sha256']
                 or (root/exports[0]['source']).resolve() != source):
             raise ValueError('Actual export does not bind the selected master')
-        pinned(root, {'path': a['path'], 'sha256': a['sha256']})
+        import delivered_bytes
+        delivered_bytes.verified(root, a['path'], a['sha256'])  # local, or a removed delivered copy's Drive bytes
     pending = proof.get('missing_variants')
     expected_pending = [{'source_asset_id': b['asset']['id'], 'source_photo_role': b['asset']['role'],
                          'master_sha256': b['master']['sha256'], 'layout_design': design,

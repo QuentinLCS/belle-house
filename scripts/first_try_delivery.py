@@ -2,7 +2,7 @@
 No quality pass is inferred; original defects and QA remain in the transfer journal.
 """
 import re
-import json,hashlib,subprocess
+import json,hashlib,os,subprocess
 from pathlib import Path
 from PIL import Image
 import desktop_delivery as desktop
@@ -16,6 +16,18 @@ def pin(root,d):
     p=Path(d['path']);p=p if p.is_absolute() else Path(root)/p
     require(not p.is_symlink() and p.is_file() and desktop.sha(p)==d['sha256'],'Missing/changed pinned input: '+str(p))
     return p.resolve()
+
+def delivered_pin(root,d):
+    """(recorded path, content path) of a delivered output: local, or after cleanup removed it its verified exact Drive
+    copy (delivered_bytes). Comparisons and records use the recorded path; reads use the content path."""
+    require(isinstance(d,dict) and isinstance(d.get('path'),str) and isinstance(d.get('sha256'),str),'Exact input descriptor required')
+    p=Path(d['path']);p=p if p.is_absolute() else Path(root)/p
+    if os.path.lexists(p):
+        q=pin(root,d);return q,q
+    import delivered_bytes
+    try:content=delivered_bytes.physical(root,p,d['sha256'])
+    except delivered_bytes.Unavailable as exc:raise ValueError('Missing/changed pinned input: '+str(exc)) from exc
+    return p.resolve(),content
 
 def authority(root,d):
     require(d.get('sha256')==AUTH['sha256'],'First-try user authority differs')
@@ -308,9 +320,9 @@ def _carousel_member(store,body,hit):
     return source_carousel.verify_member(store.root,body['job'],hit)
 
 def asset(root,j,r,decode=True,source_cache=None,store=None,cfg=None):
-    p=pin(root,{'path':r['path'],'sha256':r['sha256']});require(p.is_relative_to((Path(root)/'outputs').resolve()),'Only finished project outputs may leave')
-    require(p.stat().st_size==r['bytes'] and r.get('quality_pass_claimed') is False and isinstance(r.get('known_defects'),list),'Exact bytes and honest advisory required')
-    source=pin(root,r['source'])
+    p,content=delivered_pin(root,{'path':r['path'],'sha256':r['sha256']});require(p.is_relative_to((Path(root)/'outputs').resolve()),'Only finished project outputs may leave')
+    require(content.stat().st_size==r['bytes'] and r.get('quality_pass_claimed') is False and isinstance(r.get('known_defects'),list),'Exact bytes and honest advisory required')
+    source,_=delivered_pin(root,r['source'])  # masters are local; a cloud-derived source may be a removed delivered copy
     carousel=_carousel(r)
     editorial=not carousel and _editorial(r)
     if carousel:
@@ -355,9 +367,9 @@ def asset(root,j,r,decode=True,source_cache=None,store=None,cfg=None):
     if decode:
         if p.suffix.lower()=='.mp4':
             from export_media import probe
-            info=probe(p);require(info['kind']=='video' and info['size'][0]>0 and info['size'][1]>0 and info.get('audio') is True,'Undecodable/silent video')
+            info=probe(content);require(info['kind']=='video' and info['size'][0]>0 and info['size'][1]>0 and info.get('audio') is True,'Undecodable/silent video')
         else:
-            with Image.open(p) as im:im.load();require(im.width>0 and im.height>0,'Undecodable image')
+            with Image.open(content) as im:im.load();require(im.width>0 and im.height>0,'Undecodable image')
     a={**r.get('asset',{}),**r,**({'cloud_derived_half_card':derived} if r.get('cloud_derived_half_card') is not None else {}),**({'cloud_derived_ordinary':derived} if r.get('cloud_derived_ordinary') is not None else {}),'path':str(p.relative_to(root)),'product_type':j.get('product_type','perfume'),'file':{'path':str(p.relative_to(root)),'sha256':r['sha256']},'visual_qa_advisory':{'authorization_basis':'Quentin first-try delivery; visual success is not a prerequisite'},'qa':((r.get('existing_actual_qa') or {}).get('record') or {'status':r.get('qa_status','unreviewed'),'known_defects':r['known_defects']})}
     if not editorial and not carousel:
         from photo_set import workflow_fields

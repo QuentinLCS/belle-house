@@ -80,9 +80,10 @@ def replacement_ready(store, j, ordinary=False, fourth_card=False):
             if not row or row['status'] not in ('handed_to_drive','cloud_verified') or row['sha256'] != a['file']['sha256']:
                 raise ValueError('Replacement scent-card handoff is incomplete')
             from desktop_name_migration import effective_receipt
+            import delivered_bytes  # a replacement card cleanup removed locally is proven from its Drive copy
             b = effective_receipt(c,row['id'],json.loads(row['body']))
             if (not b.get('remote_id') or b.get('parent_id') != j['route']['id']
-                    or sha(store.root / a['file']['path']) != a['file']['sha256']):
+                    or delivered_bytes.sha256(store.root, store.root / a['file']['path']) != a['file']['sha256']):
                 raise ValueError('Replacement scent-card identity is incomplete')
             dest = Path(b.get('destination',''))
             if (dest.is_symlink() or not dest.is_file() or drive_id(dest) != b['remote_id']
@@ -437,7 +438,7 @@ def verify_cloud_absent(store,tokens,request,response):
             receipt=effective_receipt(c,row['id'],json.loads(row['body']));f=by_id.get(receipt['remote_id'])
             try:size=int(f.get('size')) if f else None
             except (TypeError,ValueError):size=None
-            if (not f or f.get('title')!=receipt['destination_name'] or size!=(store.root/a['file']['path']).stat().st_size
+            if (not f or f.get('title')!=receipt['destination_name'] or size!=__import__('delivered_bytes').physical(store.root,a['file']['path'],a['file']['sha256']).stat().st_size
                     or (request.get('item_type')=='image' and f.get('mime_type')!='image/png')):
                 raise ValueError('Current replacement ID/name/size missing from active search')
             replacements.append({'asset_id':a['asset_id'],'slot':dd.asset_slot(a),'remote_id':receipt['remote_id'],

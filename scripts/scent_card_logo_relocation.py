@@ -26,8 +26,9 @@ def rect(value):
 
 
 def _source(root,asset):
-    from scent_card_variants import inside_file
-    return inside_file(root,(asset.get('file') or {}).get('path',asset.get('path')))
+    """(recorded path, content path): a delivered card cleanup removed locally is read from its exact Drive copy."""
+    from scent_card_variants import delivered_file
+    return delivered_file(root,(asset.get('file') or {}).get('path',asset.get('path')),(asset.get('file') or {}).get('sha256',asset.get('sha256')))
 
 
 def _replay(root,original,spec_path,job):
@@ -38,8 +39,8 @@ def _replay(root,original,spec_path,job):
     if original.get('logo_relocation_receipt'):
         raise ValueError('Nested logo relocation is not permitted; bind the original card')
     verified=verify_card_asset(root,original,job)
-    source=_source(root,original);old_sha=(original.get('file') or {}).get('sha256',original.get('sha256'))
-    if sha(source)!=old_sha:raise ValueError('Original delivered card changed')
+    source,source_content=_source(root,original);old_sha=(original.get('file') or {}).get('sha256',original.get('sha256'))
+    if sha(source_content)!=old_sha:raise ValueError('Original delivered card changed')
     record=verified['layout'];spec=json.loads(Path(spec_path).read_text())
     if record.get('spec_sha256') and sha(spec_path)!=record['spec_sha256']:
         raise ValueError('Original surround render spec changed')
@@ -53,7 +54,7 @@ def _replay(root,original,spec_path,job):
             base=Path(spec_path).parent
             notes=json.loads((base/spec['notes_spec']).read_text())
             c.preflight_scent_cards(spec,base,(base/spec['notes_source']).resolve(),notes,{'square':c.ALL_PROFILES['square']})
-    actual=Image.open(source).convert('RGBA')
+    actual=Image.open(source_content).convert('RGBA')
     matches=[s for s in sink if s['original'].convert('RGB').tobytes()==actual.convert('RGB').tobytes()]
     if len(matches)!=1:raise ValueError('Exact original render replay failed')
     captured=matches[0]
@@ -194,9 +195,9 @@ def verify(root,asset,job_id=None):
     if sha(sp)!=receipt['original_spec_sha256']:raise ValueError('Original render specification changed')
     verified,captured=_replay(root,original,sp,receipt['job'])
     candidate,box,screen=_move(verified['layout'],verified,captured,receipt['new_xy'],receipt['inspected_extra_exclusions'],best_six_advisory=receipt.get('best_six_advisory'))
-    path=_source(root,asset);expected=(asset.get('file') or {}).get('sha256',asset.get('sha256'))
-    if sha(path)!=expected or expected!=receipt['output_sha256']:raise ValueError('Relocated card file changed')
-    if candidate.convert('RGB').tobytes()!=Image.open(path).convert('RGB').tobytes():raise ValueError('Relocated card does not match source replay')
+    path,content=_source(root,asset);expected=(asset.get('file') or {}).get('sha256',asset.get('sha256'))
+    if sha(content)!=expected or expected!=receipt['output_sha256']:raise ValueError('Relocated card file changed')
+    if candidate.convert('RGB').tobytes()!=Image.open(content).convert('RGB').tobytes():raise ValueError('Relocated card does not match source replay')
     if receipt['actual_bounds']!=box or receipt['screen']!=screen:raise ValueError('Relocation geometry or measured screen differs')
     lp=inside_file(root,asset['layout_receipt'])
     if sha(lp)!=asset.get('layout_receipt_sha256'):raise ValueError('Relocated layout receipt changed')

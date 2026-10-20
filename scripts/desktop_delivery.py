@@ -371,7 +371,14 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None,seasonal
     source=(store.root/a['path']).resolve()
     if not source.is_relative_to((store.root/'outputs').resolve()) or source.suffix.lower() not in ('.png','.jpg','.jpeg','.mp4'):
         raise ValueError('Only current finished image/video exports may leave the project')
-    if sha(source)!=a['file']['sha256']:raise ValueError('Source export changed')
+    # A delivered export cleanup removed locally may only be a no-op here: its record must name exactly these bytes, the
+    # unchanged Drive destination below proves them, and any write that would need the source still requires it locally.
+    removed=not os.path.lexists(source)
+    if removed:
+        import delivered_bytes
+        kept=delivered_bytes.record(store.root,source)
+        if kept is None or (kept.get('member') or {}).get('sha256')!=a['file']['sha256']:raise ValueError('Source export missing')
+    elif sha(source)!=a['file']['sha256']:raise ValueError('Source export changed')
     naming=store.inputs()[1].get('desktop_delivery',{}).get('readable_filenames',False)
     naming_asset={**a,'delivery_naming_revision':old['delivery_naming_revision']} if old and old.get('delivery_naming_revision') else a
     desired=filename or (readable_filename(naming_asset,source.suffix) if naming else None)
@@ -387,10 +394,12 @@ def plan_file(store,j,a,dest,library=False,parent_id=None,filename=None,seasonal
         if sha(path)!=old['sha256']:raise ValueError('Existing Drive bytes changed outside this workflow')
         name=desired or old['destination_name']
         if old['sha256']==a['file']['sha256'] and name==old['destination_name']:return None
+        if removed:raise ValueError('Delivered export was removed locally; restore it (cleanup_restore.py) before any rename or rewrite')
         if name!=old['destination_name']:
             rename_from=str(path);path=dest/name
             if path.exists():raise ValueError('Readable filename already exists; do not overwrite or duplicate')
     else:
+        if removed:raise ValueError('Delivered export was removed locally; restore it (cleanup_restore.py) before a new write')
         slug=re.sub(r'[^a-z0-9]+','-',j['product'].lower()).strip('-')
         name=desired or f"{j['date']}_{j['slot']}_{slug}_{a['role']}_{a.get('export_profile',a['role'])}{source.suffix.lower()}"
         path=dest/name;remote=None
@@ -599,6 +608,9 @@ def write_file(store,body):
     if body['previous']:
         shutil.copyfile(previous_path,staging/'previous-content')
         if sha(staging/'previous-content')!=body['previous']['sha256']:raise ValueError('Destination changed during backup')
+        if body.get('remote_id'):  # bytes about to be overwritten that cleanup removed locally go back first (provenance)
+            import delivered_bytes
+            delivered_bytes.restore_before_overwrite(store.root,body['remote_id'],body['previous']['sha256'],staging/'previous-content')
     from historical_logo_corrections import authorize_write, deny_superseded
     with store.connect() as c:deny_superseded(c,body.get('remote_id'),body['sha256'])
     if body.get('historical_logo_correction'):

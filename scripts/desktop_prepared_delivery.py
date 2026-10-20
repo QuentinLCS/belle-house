@@ -357,7 +357,13 @@ def completed_historical_preflight(store, cfg, policy, entry):
     # Reuse the actual target validator with the authentic completed receipt as
     # current target: account/root/chain/parent/file ID/new SHA and no newer owner.
     # The original entry and original receipt are never mutated or re-labelled.
-    output = historical.pinned(store.root, entry['output'])
+    import delivered_bytes  # the completed output may be a removed delivered copy: proven from its Drive copy
+    require(isinstance(entry.get('output'), dict) and isinstance(entry['output'].get('path'), str), 'Exact historical output required')
+    try:
+        delivered_bytes.verified(store.root, entry['output']['path'], entry['output'].get('sha256'))
+    except delivered_bytes.Unavailable as exc:
+        raise ValueError('Historical completion output missing or changed: ' + str(exc)) from exc
+    output = (store.root / entry['output']['path']).resolve()
     require(body.get('source') == str(output), 'Historical completion source differs')
     current_entry = copy.deepcopy(entry)
     current_entry['old'] = {k: completed_id if k == 'transfer_id' else body[k] for k in old}

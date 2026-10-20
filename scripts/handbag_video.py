@@ -194,7 +194,9 @@ def gate(root,job,asset,context):
         if len(matches)!=1:raise ValueError('Video export must match one exact manifest member')
         if selected_inputs.KEY in plan and matches[0].get('submitted_composition_sha256')!=composition_sha:
             raise ValueError('Video export was not rendered against this submitted composition')
-        entry=matches[0];export=pin({'path':asset['path'],'sha256':result['sha256']})
+        import delivered_bytes
+        entry=matches[0];export=(root/asset['path']).resolve()
+        export_content=delivered_bytes.verified(root,export,result['sha256'])  # local, or a removed delivered copy's Drive bytes
         if export!=(manifest_path.parent/entry['filename']).resolve():raise ValueError('Video export path differs from manifest')
         if entry.get('source_sha256')!=asset.get('source_master_sha256'):raise ValueError('Video source master mismatch')
         source=pin({'path':entry['source'],'sha256':entry['source_sha256']})
@@ -205,7 +207,7 @@ def gate(root,job,asset,context):
         source_info=probe(source)
         if source_info['kind']!='video' or abs(source_info['duration']-plan['parameters']['duration'])>.05:
             raise ValueError('Video master duration/type differs from source plan')
-        raw=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=duration,nb_frames,avg_frame_rate,r_frame_rate','-of','json',str(export)],capture_output=True,text=True,check=True)
+        raw=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=duration,nb_frames,avg_frame_rate,r_frame_rate','-of','json',str(export_content)],capture_output=True,text=True,check=True)
         stream=json.loads(raw.stdout)['streams'][0];duration=float(stream['duration']);fps=float(Fraction(stream['avg_frame_rate']));frames=int(stream['nb_frames'])
         if stream['avg_frame_rate']!=stream['r_frame_rate'] or not math.isfinite(duration) or duration<=0 or fps<=0 or frames<=0:raise ValueError('Video temporal metadata unsupported')
         if abs(duration-entry['output_info']['duration'])>.05:raise ValueError('Actual video duration differs from export evidence')
