@@ -57,6 +57,11 @@ class HandbagEnv(unittest.TestCase):
         missing = [n for n in self.ASSETS if not any((b / n).is_file() for b in (REPO, *REPO.parents))]
         if missing:
             self.skipTest('needs the gitignored ' + ', '.join(missing))
+        # These tests exercise the retired r142 replacement route itself (its view machinery also serves companions);
+        # AGENTS r149 refuses it by default (BindingTests.test_r149_holds_a_replacement_view_carousel).
+        guard = patch.object(scope, 'REFUSE_REPLACEMENT_VIEW_CAROUSELS', False)
+        guard.start()
+        self.addCleanup(guard.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = root = Path(tmp.name).resolve()
@@ -250,6 +255,13 @@ class BindingTests(HandbagEnv):
         self.assertEqual(scope.classify(effective, ORD)[0], 'ordinary')
         self.assertEqual(sc.validate_binding(self.jobs[0], self.binding, self.live_row(), self.root),
                          sc.digest(self.binding))
+
+    def test_r149_holds_a_replacement_view_carousel(self):
+        with patch.object(scope, 'REFUSE_REPLACEMENT_VIEW_CAROUSELS', True):
+            effective = scope.load_effective(self.root)[0]
+        self.assertEqual(scope.classify(effective, JOB)[0], 'held')
+        self.assertIn('single_product_carousel_replaces_family', json.dumps(effective))
+        self.assertEqual(scope.classify(effective, ORD)[0], 'ordinary')
 
     def test_refusals(self):
         def two_items(b):

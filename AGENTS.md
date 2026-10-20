@@ -2,6 +2,15 @@
 
 Agent execution follows the organization’s shared skills, configuration and scripts established in [Cross-Model Review Workflow](t3-thread://v1/6efb444c-1e53-47e6-8841-2fe372bfa9f0). This repository adds no model, account, reasoning-effort, delegation or code-review routing policy. Production briefs describe Belle House responsibilities and evidence only.
 
+## One product keeps its normal family; hardware counts are advisory — 20 October 2026 (r149)
+
+Quentin, about `2026-10-26-midday`: "i mentioned multiple times to you but it hasn't been done, the midday monday 26 of october should be generated like a normal workflow, currently we just have 3 images uploaded on the google drive ... find out why we had this 3 image generation with text layout only rather than normal process and fix". He then chose to treat the chain bead count as advisory.
+
+- **Why it happened.** r142 read the row's Graphic Task ("1080×1350 carousel: Bag front, chain detail and side profile ... readable name") as a format order under r126 and replaced the bag's normal family with a three-slide view carousel. After r146, every regenerated photograph was then failed by the identity gate on the exact number of chain cubes and spheres (11 and 10), a count the adopted identity never states. Three masters had passed and were failed on a later recount. With every attempt failed, nothing could be exported, so only the carousel stayed on Drive.
+- **One product, one normal family.** A row naming one product always gets its type's normal family. Format words in the sheet (carousel, slide or view lists, readable name, layouts) never replace it: they may inspire the photographs, or become a companion carousel (r144) only with Quentin's explicit grant. `production_scope.py` holds any non-companion carousel binding with at most one item as `single_product_carousel_replaces_family`. Multi-item guides (r127) are unchanged.
+- **Hardware is judged by type, not count.** For bags and jewellery, the identity gate fails a missing, broken, detached or different chain or hardware, wrong lettering, colour, shape or an added part. The exact count of repeated elements (cubes, spheres, links, studs, stones) and chain length are `advisory:` findings. A passed master is never failed again on a stricter rubric than the adopted identity.
+- **26 October midday.** On 20 October an independent reviewer passed one existing master per role under this rubric (hero and studio_alt and studio_fifth first tries, extra `explicit-r1`, studio `explicit-r2`); root exported the seven formats, enrolled them and published them with no new generation. The earlier fail records stay as history.
+
 ## Row 122 is a normal bag family — 19 October 2026 (r146)
 
 Quentin: "For Monday, October 26th, at midday, we should just do the normal workflow ... It's just a normal bag. Just one bag is being presented ... normal workflow showing the bag with the multiple pictures, no text, still the logo, etc." For `2026-10-26-midday` only, this supersedes r142. Other carousels are unchanged.

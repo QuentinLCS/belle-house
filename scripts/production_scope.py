@@ -122,6 +122,11 @@ def _carousel_binding_view(queue, job, binding):
             'source_assignment': old.get('source_assignment')}
 
 
+# AGENTS r149: a carousel depicting one product never replaces a row's normal family. The r142 route stays as code
+# (companion carousels share its view machinery) and its own tests switch this off to exercise it.
+REFUSE_REPLACEMENT_VIEW_CAROUSELS = True
+
+
 def _source_bound_carousel(job, carousels, editorials, source_holds, bindings, drafts, hold, notice, queue=None):
     """source-product-carousel-r1: an exact carousel binding; never ordinary, never beside another binding."""
     named = [n for n, scope in (('carousels', carousels), ('editorials', editorials), ('source_holds', source_holds),
@@ -132,6 +137,15 @@ def _source_bound_carousel(job, carousels, editorials, source_holds, bindings, d
                f"{job['id']}: named in {', '.join(named)}; held for root review")
         return
     import source_carousel
+    entry = carousels[job['id']]
+    items = entry.get('items') if isinstance(entry, dict) else None
+    if REFUSE_REPLACEMENT_VIEW_CAROUSELS and isinstance(items, list) and len(items) <= 1:
+        # AGENTS r149: a row naming one product keeps its normal family; a carousel of that one product (view slides,
+        # a cover plus one slide, any format) may only accompany it (r144 companion), never replace it.
+        hold(job, 'single_product_carousel_replaces_family')
+        notice('hold', 'single_product_carousel_replaces_family', job.get('date'), [job['id']],
+               f"{job['id']}: one product keeps its normal five-photo family; a view carousel may only be a companion")
+        return
     try:
         sha = source_carousel.validate_binding(_carousel_binding_view(queue, job, carousels[job['id']]),
                                                carousels[job['id']])

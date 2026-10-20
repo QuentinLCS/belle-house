@@ -394,6 +394,19 @@ class ScopeTests(Env):
         with self.assertRaisesRegex(ValueError, 'not a bound source carousel'):
             scope.require_carousel(self.root, ORD, purpose='x')
 
+    def test_r149_a_single_product_carousel_never_replaces_the_family(self):
+        one = copy.deepcopy(self.binding)
+        one['items'] = one['items'][:1]
+        one['members'] = one['members'][:2]
+        one['format_decision'].update(item_count=1, member_count=2)
+        self.rebind(one)
+        s = self.effective()
+        self.assertEqual(scope.classify(s, JOB)[0], 'held')
+        self.assertIn('single_product_carousel_replaces_family', json.dumps(s))
+        self.assertEqual(s['carousel_drafts'], [])
+        with patch.object(scope, 'REFUSE_REPLACEMENT_VIEW_CAROUSELS', False):
+            self.assertEqual(scope.classify(self.effective(), JOB)[0], 'carousel_drafts')  # the binding itself validates
+
     def test_scope_conflicts_and_unknown_jobs(self):
         hold = {'source_row': 127, 'brief_revision': BRIEF, 'source_sha256': SRC, 'reason': 'five slides'}
         for key, value in (('source_holds', {JOB: hold}), ('editorials', {JOB: {'kind': 'x'}}),
