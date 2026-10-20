@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 import delivery_schedule
 import drive_delivery as dd
+import delivered_bytes
 import desktop_delivery as desktop
 from desktop_prepared_delivery import (require, require_lock, pinned, pin, read,
     save_new, live_projection, STATIC_TABLES, AUTH_TABLES)
@@ -1491,7 +1492,7 @@ def continuation_state(store,manifest):
         seen.add(key);row=rows[token];require(row['status']=='cloud_verified', 'Prior completed transfer requires actual registered cloud verification');body=receipt(row);group=groups[key[0]];request=requested[key]
         require(all(body[k]==request[k] for k in ('asset_id','sha256')) and body['signature']==group['review_signature'] and entry['sha256']==request['sha256'], 'Prior actual transfer differs from immutable requested asset/signature')
         evidence=store.evidence(key[0]);matches=[a for a in evidence['assets'] if a.get('id',a.get('asset_id'))==request['asset_id']];require(len(matches)==1, 'Current full review lost exact completed asset');asset=matches[0]
-        require(body['context']==store.draft_context(group['raw_job'],evidence) and Path(body['source']).resolve()==(store.root/asset['path']).resolve() and body['sha256']==asset['sha256'] and desktop.sha(Path(body['source']))==body['sha256'], 'Completed asset/context/current native bytes differ')
+        require(body['context']==store.draft_context(group['raw_job'],evidence) and Path(body['source']).resolve()==(store.root/asset['path']).resolve() and body['sha256']==asset['sha256'] and delivered_bytes.sha256(store.root,Path(body['source']))==body['sha256'], 'Completed asset/context/current native bytes differ')
         with closing(store.connect()) as c: before=c.execute('SELECT * FROM desktop_transfers WHERE id=?',(initial[key[0]][key[1]],)).fetchone()
         original=effective_body(store,before,owned=False);require(body['previous']==original and all(body[k]==original[k] for k in ('job','slot','remote_id','parent_id','destination','destination_name')), 'Completed transfer does not advance exact original owner/preimage/destination')
         current=effective(store,key[0]);require(current[key[1]]['id']==token, 'Completed current owner changed');live=effective_body(store,current[key[1]])

@@ -52,10 +52,14 @@ def validate_pixels(store, e):
             or asset.get('master_sha256') != source_sha
             or (root/asset.get('export_manifest', '')).resolve() != pinned(root, e['old_manifest'])):
         raise ValueError('Archived celebrity asset does not authenticate original source/export identity')
-    original = pinned(root, {'path': asset['path'], 'sha256': old['sha256']})
-    output = pinned(root, e['output'])
+    import delivered_bytes
+    original_content = delivered_bytes.verified(root, asset['path'], old['sha256'])  # a removed delivered copy reads from Drive
+    original = (root/asset['path']).resolve()  # the recorded path: what every receipt below binds
+    # The corrected card itself may be a removed delivered copy too: keep its recorded path, read its content.
+    output_content = delivered_bytes.verified(root, e['output'].get('path', ''), e['output'].get('sha256'))
+    output = (root/e['output']['path']).resolve()
     if (output.suffix.lower() != '.png' or not output.is_relative_to((root/'outputs').resolve())
-            or before.get('filename') != original.name or after.get('filename') != output.name):
+            or before.get('filename') != Path(asset['path']).name or after.get('filename') != output.name):
         raise ValueError('Celebrity replacement must be the exact named local finished PNG')
     old_layout = read(root, proof['old_layout']); new_layout = read(root, proof['new_layout'])
     before_layout = _one(old_layout.get('layouts', []), 'profile', before['profile'])
@@ -156,7 +160,7 @@ def validate_pixels(store, e):
         logo_relocation=relocation)
     if after_layout != expected_layout or before_layout.get('overlay_sha256') != before['overlay']['sha256']:
         raise ValueError('Celebrity nonlogo layout, blur or bounds changed')
-    actual_old = _image(original).convert('RGB'); actual_new = _image(output).convert('RGB')
+    actual_old = _image(original_content).convert('RGB'); actual_new = _image(output_content).convert('RGB')
     if (not _same(actual_old, Image.alpha_composite(frame, old_overlay).convert('RGB'))
             or not _same(actual_new, Image.alpha_composite(frame, new_overlay).convert('RGB'))):
         raise ValueError('Celebrity actual source/export pixel replay failed')

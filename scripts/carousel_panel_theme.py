@@ -1241,7 +1241,12 @@ def _verify_square_receipt(root, job_id, member_id, receipt, entry):
     req(receipt.get('native_size') == native and receipt.get('geometry') == square_geometry(native, entry['crop_offset_y']),
         'square receipt geometry differs from the pinned theme')
     out = receipt.get('output') or {}
-    out_path = sc.pin(root, {'path': out.get('path'), 'sha256': receipt.get('output_sha256')}, 'square output')
+    import delivered_bytes
+    req(isinstance(out.get('path'), str) and isinstance(receipt.get('output_sha256'), str), 'square output needs an exact pin')
+    try:  # local, or a removed delivered copy's verified Drive bytes
+        out_path = delivered_bytes.verified(root, out['path'], receipt['output_sha256'])
+    except delivered_bytes.Unavailable as exc:
+        raise ValueError('square output missing or changed: ' + str(exc)) from exc
     with Image.open(out_path) as im:
         req(im.format == 'PNG' and im.size == SQUARE_SIZE, 'square output is not a decoded 1080x1080 PNG')
     req(out.get('size') == list(SQUARE_SIZE) and receipt.get('export_profile') == SQUARE_PROFILE

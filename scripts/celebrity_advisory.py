@@ -37,7 +37,10 @@ def evaluate(store,job,asset,context,cfg):
   if not fit or portrait_quality.assess_fit(quality['source_sha256'],{'assessment_revision':(evidence.get('scent_assessment')or{}).get('revision')},fit.get('visual_review'))['status']!='passed':raise ValueError('Current source-bound portrait fit missing')
   qa=asset.get('qa')or{};digest=gate['sha256']
   if not digest or qa.get('sha256')!=digest:raise ValueError('Exact finished card QA hash required')
-  output=pinned(store.root,{'path':asset.get('path'),'sha256':digest})
+  import delivered_bytes
+  if not isinstance(asset.get('path'),str):raise ValueError('Exact card path required')
+  delivered_bytes.verified(store.root,asset['path'],digest)  # local, or a removed delivered copy's Drive bytes
+  output=(store.root/asset['path']).resolve()
   if not output.is_relative_to((store.root/'outputs').resolve()) or not source_cleared(store,asset):raise ValueError('Exact campaign export source-use provenance required')
   manifest=Path(store.root/asset['export_manifest']);mh=hashlib.sha256(manifest.read_bytes()).hexdigest()
   if asset.get('export_manifest_sha256') and mh!=asset['export_manifest_sha256']:raise ValueError('Export manifest changed')
@@ -46,7 +49,8 @@ def evaluate(store,job,asset,context,cfg):
    matches=[e for e in index.get('entries',[])if e.get('old',{}).get('job')==job['id'] and not e['old']['slot'].startswith('library:') and e['old']['asset_id']==asset['asset_id'] and e.get('output',{}).get('sha256')==digest]
    if len(matches)!=1:raise ValueError('Exact current celebrity correction not nominated')
    entry=matches[0]
-   if pinned(store.root,entry['output'])!=output or pinned(store.root,entry['new_manifest'])!=manifest.resolve():raise ValueError('Correction output/manifest differs')
+   recorded=entry['output'].get('path','') if isinstance(entry.get('output'),dict) else ''
+   if (store.root/recorded).resolve()!=output or pinned(store.root,entry['new_manifest'])!=manifest.resolve():raise ValueError('Correction output/manifest differs')
    archive=read(store.root,entry['archive_review']);old=[a for a in archive['assets']if a['id']==entry['old']['asset_id']]
    if len(old)!=1 or qa.get('source_export_review')!=old[0].get('qa'):raise ValueError('Original composed-card QA not preserved exactly')
    review=read(store.root,entry['independent_review'])

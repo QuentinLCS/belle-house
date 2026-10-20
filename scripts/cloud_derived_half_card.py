@@ -23,7 +23,7 @@ receipt_digest = sha256(json.dumps(effective_body, sort_keys=True)) (default sep
 drive_delivery.digest convention of the retained receipt snapshots' effective_receipt_digest) over
 the name-migration overlaid receipt; any drift fails closed.
 """
-import hashlib, json, sqlite3
+import hashlib, json, os, sqlite3
 from contextlib import closing
 from pathlib import Path
 from PIL import Image
@@ -133,12 +133,22 @@ def resolve(root, pinned_descriptor, job, photo_role, target_slot_expected=None)
     require(s['transfer_id'] != t['transfer_id'] and s['remote_id'] != t['remote_id'] and s['parent_id'] == t['parent_id'], 'source/target identities must be distinct in one folder')
     defects = d['inherited_defects']
     require(isinstance(defects, dict) and set(defects) == {'source', 'target'} and all(isinstance(v, list) and all(isinstance(i, str) and i for i in v) for v in defects.values()), 'inherited defects malformed')
-    # Local downloaded bytes are exactly the journal's recorded export.
-    path = pin(root, s)
-    require(path.stat().st_size == s['bytes'], 'source byte count differs')
+    # Local downloaded bytes are exactly the journal's recorded export (or, once cleanup removed that copy, its exact
+    # Drive copy; the separately pinned raw readback stays the proof of what Drive held).
+    import delivered_bytes
+    recorded = Path(s['path']) if Path(s['path']).is_absolute() else root / s['path']
+    if os.path.lexists(recorded):
+        path = content = pin(root, s)
+    else:  # recorded path for the audit and descriptors; content only for reads
+        try:
+            content = delivered_bytes.verified(root, s['path'], s['sha256'])
+        except delivered_bytes.Unavailable as exc:
+            raise ValueError('pinned file missing or symlinked: ' + str(exc)) from exc
+        path = recorded.resolve()
+    require(content.stat().st_size == s['bytes'], 'source byte count differs')
     sizes = json.loads((root / 'config/export-profiles.json').read_text())['profiles']
     require(tuple(sorted(sizes)) == tuple(sorted(FORMATS)), 'export profiles differ from the seven ordinary formats')
-    with Image.open(path) as im: im.load(); dims = list(im.size)
+    with Image.open(content) as im: im.load(); dims = list(im.size)
     require(dims == list(s['dimensions']) == list(sizes[fmt]['size']), 'source dimensions differ')
     readback = s.get('cloud_readback')
     if readback is not None:

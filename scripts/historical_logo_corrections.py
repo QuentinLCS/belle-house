@@ -127,7 +127,8 @@ def validate_pixels(store, e):
             dd.asset_slot(matches[0]) != old['slot'] or
             (root/matches[0].get('export_manifest', '')).resolve() != pinned(root, e['old_manifest'])):
         raise ValueError('Archived asset does not authenticate original source/export identity')
-    original = pinned(root, {'path': matches[0]['path'], 'sha256': old['sha256']})
+    import delivered_bytes
+    original = delivered_bytes.verified(root, matches[0]['path'], old['sha256'])  # a removed delivered copy reads from Drive
     output = pinned(root, e['output'])
     if output.suffix.lower() != '.png' or not output.is_relative_to((root/'outputs').resolve()):
         raise ValueError('New historical logo output must be a local finished PNG')

@@ -59,14 +59,17 @@ def verify(root,asset,record,variant,design,job_id):
     bounds=record.get('logo_bounds') if surround else record.get('belle_house_bounds');require(bounds==placement.get('visible_bounds'),'R81 visible logo bounds differ')
     if surround:require(record.get('logo_anchor')==anchor and record.get('spec_sha256')==sha(sp),'R81 surround spec/anchor differs')
     require(placement.get('edge_padding_ratio')==.065,'R81 must retain current 6.5% safe inset')
-    path=inside_file(root,(asset.get('file') or {}).get('path',asset.get('path')));require(sha(path)==(asset.get('file') or {}).get('sha256',asset.get('sha256'))==record['sha256'],'R81 output bytes changed')
+    from scent_card_variants import delivered_file
+    expected_output=(asset.get('file') or {}).get('sha256',asset.get('sha256'))
+    path,content=delivered_file(root,(asset.get('file') or {}).get('path',asset.get('path')),expected_output)
+    require(sha(content)==expected_output==record['sha256'],'R81 output bytes changed')
     require(Path(record['path']).resolve()==path,'R81 output path differs from layout receipt')
     from scene_proof_cache import verified_replay, _dependencies, fresh_sha
     def dependencies():
         if s.get('scent_card_ink_overrides') or s.get('scent_card_ink_binding'):
             raise ValueError('Ink-bound external dependency schema requires strict native replay')
         hashes=_dependencies((base/s[sk]).resolve(),(base/source).resolve())
-        files=[sp,notes,logo,path]
+        files=[sp,notes,logo,content]
         n=json.loads(notes.read_text())
         for layer in n['layers']:
             for note in layer['notes']:
@@ -88,7 +91,7 @@ def verify(root,asset,record,variant,design,job_id):
             else:
                 n=json.loads(notes.read_text())
                 replay=c.scent_card((base/source).resolve(),logo,n['layers'],c.ALL_PROFILES['square']['size'],None,s.get('identity_name',n['title']),s.get('identity_label',s['subtitle']),n.get('palette'),s.get('notes_subject_box'),n.get('descriptions'),design,(base/s[sk]).resolve(),s.get('edge_padding_ratio'),s.get('scent_card_ink_overrides'),s.get('scent_card_ink_binding'),s.get('scent_card_layout_template'),s.get('logo_placement_revision'),s.get('allow_advisory_card_geometry',False))
-        actual=Image.open(path).convert('RGB');matches=[x for x in sink if x['original'].convert('RGB').tobytes()==actual.tobytes()]
+        actual=Image.open(content).convert('RGB');matches=[x for x in sink if x['original'].convert('RGB').tobytes()==actual.tobytes()]
         require(len(matches)==1,'R81 source replay does not exactly reconstruct the actual output')
         claimed=copy.deepcopy(placement);claimed.pop('review_artifact',None);observed=copy.deepcopy(replay['logo_placement']);observed.pop('review_artifact',None)
         require(claimed==observed,'R81 fixed-slot/content/contrast receipt differs from actual renderer replay')

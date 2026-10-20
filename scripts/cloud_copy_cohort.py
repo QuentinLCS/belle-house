@@ -5,7 +5,10 @@ only regular files whose exact bytes have a complete cloud_verified receipt
 (completed_artifact_cleanup.receipt). Masters, proofs, intermediates and anything
 not delivered byte-for-byte are never members. Reusable library inputs, theme-
 library replay pins and every path named by an excluded active directory are left
-out. Apply holds while any first-try publish is live (completed_artifact_cleanup.
+out. A review or plan keeps a copy only when it belongs to a job other than the one
+whose verified transfer holds those exact bytes (r2): a job's own delivered export
+is its output, not an input. Cards whose celebrity library mirror is still owed
+stay. Apply holds while any first-try publish is live (completed_artifact_cleanup.
 live_publish), so root retires a fully delivered enrollment first. Writes a
 proposal only; root pins, enrolls and applies it under the desktop lock.
 """
@@ -21,8 +24,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import completed_artifact_cleanup as cleanup  # noqa: E402
 
-REVISION = 'belle-completed-exact-cloud-duplicate-deletion-cohort-r1'
-BUILDER = 'cloud-copy-cohort-builder-r1'
+REVISION = cleanup.OWN_DELIVERY_COHORT
+BUILDER = 'cloud-copy-cohort-builder-r2'
 CLEANUP_LISTS = cleanup.COHORTS | cleanup.OBSOLETE | {cleanup.JOB_COHORT}
 
 
@@ -68,14 +71,16 @@ def build(root, roots, excluded=(), *, db=None, cleaning=(), active_plans=(), st
     declared = reusable_inputs.discover(root, store=store)
     library_ids = reusable_inputs.identities(root, declared)
     members, skipped = [], {'excluded_active_dir': 0, 'theme_library_pin': 0, 'review_original': 0, 'active_consumer': 0, 'active_reference': 0,
-                            'reusable_input': 0, 'not_regular': 0, 'not_cloud_delivered': 0, 'cloud_proof_incomplete': 0}
+                            'reusable_input': 0, 'not_regular': 0, 'not_cloud_delivered': 0, 'cloud_proof_incomplete': 0,
+                            'library_mirror_owed': 0, 'celebrity_mirror_pending': 0, 'drive_copy_unverified': 0}
     store_db = db or root / 'data/state/dashboard.sqlite3'
     with closing(sqlite3.connect(f'file:{store_db}?mode=ro', uri=True)) as c:
         c.row_factory = sqlite3.Row
         rows = candidate_rows(c)
         protected = cleanup.theme_library_pins(root, c)
         originals, original_ids = cleanup.review_originals(root)
-        consumed, consumed_ids = cleanup.active_consumer_paths(root, cleaning, active_plans)
+        users = cleanup.consumer_jobs(root, cleaning, active_plans)
+        owed = cleanup.open_library_obligations(c)
         for start in walk_roots:
             for parent, dirs, files in os.walk(start, followlinks=False):
                 here = Path(parent)
@@ -92,8 +97,6 @@ def build(root, roots, excluded=(), *, db=None, cleaning=(), active_plans=(), st
                         skipped['theme_library_pin'] += 1; continue
                     if key in originals or os.path.realpath(key) in originals or (st.st_dev, st.st_ino) in original_ids:
                         skipped['review_original'] += 1; continue
-                    if key in consumed or os.path.realpath(key) in consumed or (st.st_dev, st.st_ino) in consumed_ids:
-                        skipped['active_consumer'] += 1; continue
                     if key in active:
                         skipped['active_reference'] += 1; continue
                     if (st.st_dev, st.st_ino) in library_ids:
@@ -116,7 +119,17 @@ def build(root, roots, excluded=(), *, db=None, cleaning=(), active_plans=(), st
                         basis.append({'transfer_id': row['id'], 'job': row['job'], 'slot': row['slot']})
                     if not basis:
                         skipped['cloud_proof_incomplete'] += 1; continue
-                    members.append({**member, 'receipt_basis': basis})
+                    if cleanup.own_delivery_users(key, users, [b['job'] for b in basis]):
+                        skipped['active_consumer'] += 1; continue
+                    if digest in owed:
+                        skipped['library_mirror_owed'] += 1; continue
+                    if cleanup.celebrity_mirror_pending(c, basis, digest):
+                        skipped['celebrity_mirror_pending'] += 1; continue
+                    # The receipt alone never proves the remote bytes: a current Drive copy must hold them exactly now.
+                    drive = cleanup.verified_drive_transfer(root, basis, digest, st.st_size, key)
+                    if drive is None:
+                        skipped['drive_copy_unverified'] += 1; continue
+                    members.append({**member, 'receipt_basis': basis, 'drive_transfer_id': drive})
     by_root = {}
     for m in members:
         top = Path(m['path']).relative_to(outputs).parts[0]
@@ -124,7 +137,8 @@ def build(root, roots, excluded=(), *, db=None, cleaning=(), active_plans=(), st
         agg['files'] += 1; agg['logical_bytes'] += m['size']; agg['allocated_bytes'] += m['allocated_bytes']
     return {'revision': REVISION, 'builder': BUILDER, 'no_deletions': True,
             'live_publish_at_build': live_publish,
-            'basis': 'exact local copies of cloud_verified bytes; AGENTS r114 and Delivered output cleanup',
+            'basis': 'exact local copies of cloud_verified bytes, kept only while another job or listed plan uses them; '
+                     'AGENTS r114 and Delivered output cleanup',
             'registered_roots': sorted(str(root / r) for r in by_root),
             'excluded_directories': [str(d) for d in excluded_dirs], 'skipped': skipped, 'by_root': by_root,
             'logical_bytes': sum(m['size'] for m in members), 'allocated_bytes': sum(m['allocated_bytes'] for m in members),

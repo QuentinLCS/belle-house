@@ -94,7 +94,10 @@ def verify(root,job,asset,chain,context):
     require(len(rows)==1,'original exact output row missing');row=rows[0]
     require(row.get('qa_status') in STATUSES and isinstance(row.get('observations'),str) and len(row['observations'].strip())>=25,'original output lacks critical visual pass')
     if primary:require(row.get('critical_findings')==[],'Tiffany exact Story retains critical findings')
-    require(row['native']['sha256']==sha and Path(root/Path(asset['path'])).resolve()==pin(root,row['native']),'native output differs')
+    import delivered_bytes
+    native_path=(Path(root)/row['native']['path']).resolve()
+    delivered_bytes.verified(root,native_path,row['native']['sha256'])  # local, or a removed delivered copy's Drive bytes
+    require(row['native']['sha256']==sha and Path(root/Path(asset['path'])).resolve()==native_path,'native output differs')
     mobile=pin(root,row['mobile'])
     with Image.open(mobile) as im:require(im.width==360,'actual 360 preview missing')
     frozen=document(root,qa['frozen_preview'])

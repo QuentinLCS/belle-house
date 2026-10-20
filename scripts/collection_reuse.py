@@ -1,6 +1,7 @@
 """Bind scheduled copies to current released collections; never count a new release."""
 from pathlib import Path
-import hashlib
+import hashlib  # noqa: F401
+import delivered_bytes
 
 ELEMENTS = ('metal', 'wood', 'water', 'fire', 'earth')
 LABELS = dict(zip(ELEMENTS, ('KIM', 'MỘC', 'THỦY', 'HỎA', 'THỔ')))
@@ -32,6 +33,6 @@ def validate(root, job, evidence):
         assets = [a for a in evidence.get('assets', []) if a.get('role') == 'collection-' + element]
         if len(assets) != 1 or any(assets[0].get(k) != export.get(k) for k in ('path', 'sha256')):
             raise ValueError('Scheduled copy differs from the current collection')
-        if binding.get('sha256') != export['sha256'] or hashlib.sha256((Path(root)/export['path']).read_bytes()).hexdigest() != export['sha256']:
+        if binding.get('sha256') != export['sha256'] or delivered_bytes.sha256(root, Path(root)/export['path']) != export['sha256']:
             raise ValueError('Collection bytes changed')
     return list(ROLES)

@@ -1047,6 +1047,14 @@ def receipt_asset_fields(slot):
     return {'role':parts[0],**({'export_profile':parts[1]} if len(parts)>1 else {})}
 
 
+CLOUD_COPY_MAPPING = 'cloud-copy-mapping-r1'
+
+
+def cloud_copy_mapping_path(root, rel):
+    """Per-file record of one exact copy removed because Drive holds its verified bytes (own-delivery cohort r2)."""
+    return Path(root) / 'data/state/output-archives/cloud-copies' / (hashlib.sha256(rel.encode()).hexdigest()[:32] + '.json')
+
+
 def member_record(store, rel):
     from file_cache import read_json
     safe_output(store.root, rel)
@@ -1054,6 +1062,12 @@ def member_record(store, rel):
     for p in folder.glob('*.json') if folder.exists() else []:
         r = read_json(p)
         if r['status'] in ('removed', 'removing','restoring') and rel in r['members']: return r
+    # A single removed copy of an otherwise unfinished job: its identity and Drive preview, never a job-level hold.
+    p = cloud_copy_mapping_path(store.root, rel)
+    if p.is_file() and not p.is_symlink():
+        r = read_json(p)
+        if r.get('revision') == CLOUD_COPY_MAPPING and r.get('path') == rel:
+            return {'status': 'removed', 'mode': 'final_outputs_only', 'cloud_copy': True, 'members': {rel: r['member']}}
     return None
 
 
@@ -1071,6 +1085,9 @@ def media(store, rel):
     if not r: raise ValueError('No archived media member')
     if r['members'][rel]['bytes']>64*1024*1024:
         raise ValueError('Large archived media requires explicit job restoration')
+    if r.get('cloud_copy'):  # a removed exact copy: its verified Drive copy, following a verified same-ID rename
+        import delivered_bytes
+        return delivered_bytes.read_bytes(store.root, rel, r['members'][rel]['sha256'])
     if r.get('mode')=='final_outputs_only':
         v=r['members'][rel]; p=Path(v.get('destination',''))
         if not v.get('remote_id') or desktop.drive_id(p)!=v['remote_id'] or store.files.sha256(p)!=v.get('sha256'):

@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import mimetypes
+import os
 import re
 import automation_policy
 from media_qa import release_ready
@@ -267,7 +268,13 @@ def source_cleared(store,asset):
     if not audit.get('evidence') or not audit.get('basis'):return False
     for record in audit['evidence']:
         p=(store.root/record['path']).resolve()
-        if not p.is_relative_to(store.root.resolve()) or not p.is_file():return False
+        if not p.is_relative_to(store.root.resolve()):return False
+        if not os.path.lexists(p):  # evidence that is a removed delivered copy: its exact Drive copy
+            import delivered_bytes
+            try:delivered_bytes.verified(store.root,p,record['sha256'])
+            except delivered_bytes.Unavailable:return False
+            continue
+        if not p.is_file():return False
         files=getattr(store,'files',None)
         if (files.sha256(p) if files else hashlib.sha256(p.read_bytes()).hexdigest())!=record['sha256']:return False
     return True

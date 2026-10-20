@@ -77,6 +77,16 @@ def dependency_paths(store, job, cfg, source=None):
         if not isinstance(raw,str) or not raw or '://' in raw:return
         raw=Path(raw);p=raw if raw.is_absolute() else store.root/raw
         if not p.exists() and (base/raw).exists():p=base/raw
+        if not p.exists():
+            # A delivered copy cleanup removed: seal its removal record and Drive proof once its exact Drive copy verifies.
+            import delivered_bytes
+            if delivered_bytes.record(store.root,p) is not None:
+                try:delivered_bytes.resolve(store.root,p)
+                except delivered_bytes.Unavailable as exc:raise ValueError('Active backfill input unavailable: '+str(exc)) from exc
+                import output_archive
+                rel=delivered_bytes._rel(store.root,p)
+                paths.add(output_archive.cloud_copy_mapping_path(store.root,rel));paths.add(delivered_bytes._proof_path(store.root,rel))
+                return
         if not p.is_file():raise ValueError('Active backfill input missing: '+str(p))
         paths.add(p)
         if descend and p.suffix=='.json':documents.append(p)

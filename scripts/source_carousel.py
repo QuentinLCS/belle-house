@@ -1694,7 +1694,11 @@ def verify_member(root, job_id, member):
             'member must retain every known defect recorded by the render receipt')
     require(receipt.get('output_sha256') == member.get('sha256') and receipt.get('output', {}).get('path') == member.get('path'),
             'render receipt output differs from the member')
-    output = pin(root, {'path': member['path'], 'sha256': member['sha256']}, 'carousel output')
+    import delivered_bytes
+    try:  # local, or a removed delivered copy's verified Drive bytes
+        output = delivered_bytes.verified(root, member['path'], member['sha256'])
+    except delivered_bytes.Unavailable as exc:
+        raise ValueError('carousel output missing or changed: ' + str(exc)) from exc
     # r147 proposal: the actual profile follows the receipt's pinned theme, and the actual pixels match it.
     profile = export_profile(receipt)
     require(member.get('export_profile') == profile, 'member export profile differs from its render receipt')
