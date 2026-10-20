@@ -70,6 +70,7 @@ class SelectedHandbagInputs(unittest.TestCase):
             'selected': [{k: canonical[i][k] for k in ('id', 'path', 'sha256')} for i in chosen],
             'visible_views': list(views), 'product_state': state,
             'support_attestation': 'Original front shows the closed front, handle and wordmark; side shows gusset and strap.'}
+        p.setdefault('studio_selection', {})['selected_sha256'] = sha(self.root/'source.jpg')   # the mocked selected studio
         return p
 
     def test_closed_front_side_pair_sends_exactly_two_originals_and_keeps_every_fact(self):
@@ -79,7 +80,7 @@ class SelectedHandbagInputs(unittest.TestCase):
             self.assertEqual(hashlib.sha256(data).hexdigest(), sha(self.root/f'{name}.jpg'))
         self.assertNotIn(base64.b64encode((self.root/'inside.jpg').read_bytes()).decode(), json.dumps(payload))
         self.assertIn('image 1 = authentic original front (front, handle); image 2 = authentic original side', text)
-        self.assertIn('Keep the flap closed throughout', text)
+        self.assertIn('Keep the bag closed throughout', text)
         self.assertIn('rear card-slot pocket; beige lined interior', text)  # canonical fact kept, never suppressed
         self.assertEqual(p['handbag_identity'], self.identity())
         self.assertFalse(self.db.exists())
@@ -94,11 +95,27 @@ class SelectedHandbagInputs(unittest.TestCase):
                                 (True, '0fa68db20403faad048b2456aa9681ac0b9a37e54fbdb369c509e959525df3c8')):
             self.assertEqual(hashlib.sha256(compile_contract(bag, self.cfg, self.root, framing_primary=primary).encode()).hexdigest(), digest)
 
+    def test_unknown_fact_never_supports_a_depicted_feature(self):
+        for field in ('hardware', 'straps'):
+            p = self.bag_plan()
+            p['handbag_identity']['identity'][field].update(status='unknown', value='unknown', reference_ids=[])
+            p[selected_inputs.KEY]['identity_sha256'] = selected_inputs.identity_sha256(p['handbag_identity'])
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'No selected original shows the visible'):
+                compile_contract(p, self.cfg, self.root)
+
+    def test_replay_requires_the_plans_selected_studio(self):
+        p = self.bag_plan()
+        composition = self.composition(p)
+        selected_inputs.require_submitted(p, composition)
+        p['studio_selection']['selected_sha256'] = '0' * 64   # another plan's studio, same selected originals
+        with self.assertRaisesRegex(ValueError, 'studio differs from the pinned plan'):
+            selected_inputs.require_submitted(p, composition)
+
     def test_open_interior_needs_an_interior_original(self):
         p = self.bag_plan(chosen=('front', 'inside'), views=('front', 'interior'), state='open')
         p['handbag_identity']['identity']['straps']['reference_ids'] = ['front', 'side']
         p[selected_inputs.KEY]['identity_sha256'] = selected_inputs.identity_sha256(p['handbag_identity'])
-        self.assertIn('Open the flap only as the authentic interior original shows', compile_contract(p, self.cfg, self.root))
+        self.assertIn('Open the bag only as the authentic interior original shows', compile_contract(p, self.cfg, self.root))
         p = self.bag_plan(views=('front', 'interior'), state='open')
         with self.assertRaisesRegex(ValueError, 'do not show planned views: interior'):
             compile_contract(p, self.cfg, self.root)

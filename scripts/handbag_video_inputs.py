@@ -64,9 +64,9 @@ def validate(plan, product, views, shots):
     if not isinstance(record['support_attestation'], str) or len(record['support_attestation'].strip()) < 40:
         raise ValueError('Record why the selected originals support every depicted view and feature')
     facts = product['identity']
-    def supported(field):
+    def supported(field):  # r143: a depicted feature must cite a selected original; an unknown fact cites none
         fact = facts[field]
-        return fact.get('status') == 'unknown' or bool(set(fact['reference_ids']) & set(ids))
+        return fact.get('status') != 'unknown' and bool(set(fact['reference_ids']) & set(ids))
     for field in ALWAYS_VISIBLE:
         if not supported(field):
             raise ValueError('No selected original shows the visible identity feature: ' + field)
@@ -91,10 +91,10 @@ def prompt(record, product):
     text = ('AUTHENTIC PRODUCT INPUTS: ' + images + '. These are the only identity images; '
             'every depicted view and part must match them. ')
     if record['product_state'] == 'closed':
-        text += ('Keep the flap closed throughout: never open it or reveal the interior. '
+        text += ('Keep the bag closed throughout, exactly as its authentic closure shows: never open it or reveal the interior. '
                  'Identity facts about surfaces not shown stay true but are never depicted or invented. ')
     else:
-        text += 'Open the flap only as the authentic interior original shows; never invent hidden construction. '
+        text += 'Open the bag only as the authentic interior original shows; never invent hidden construction. '
     return text
 
 
@@ -161,6 +161,9 @@ def require_submitted(plan, composition_record):
         raise ValueError('Submitted composition lacks the exact selected handbag video inputs')
     creative = composition_record.get('creative_input')
     studio = composition_record.get('studio_source')
+    selected_studio = (plan.get('studio_selection') or {}).get('selected_sha256')
+    if not isinstance(studio, dict) or studio.get('sha256') != selected_studio:
+        raise ValueError('Submitted composition studio differs from the pinned plan studio selection')
     expected = expected_images(plan, studio.get('sha256') if isinstance(studio, dict) else None,
                                creative.get('sha256') if isinstance(creative, dict) else None,
                                composition_record.get('guide_sha256'))
