@@ -148,17 +148,9 @@ def build(root, declarations, excluded, out_dir, queue=None, active_jobs=(), act
             wanted[job] = (d, declared)
     jobs = set(wanted) - set(active_jobs)
     # Declaration manifests are read on every close: never members, wherever root keeps them.
-    declared_manifests, declared_ids = set(), set()
-    for d in declarations:
-        path = (d.get('manifest') or {}).get('path')
-        if isinstance(path, str):
-            p = path if os.path.isabs(path) else str(root / path)
-            declared_manifests |= {os.path.normpath(p), os.path.normpath(os.path.realpath(p))}
-            try:
-                st = os.stat(p)
-                declared_ids.add((st.st_dev, st.st_ino))
-            except OSError:
-                pass
+    declared = cleanup.declaration_manifests(root, declarations)
+    adopted = cleanup.declaration_manifests(root)
+    declared_manifests, declared_ids = declared[0] | adopted[0], declared[1] | adopted[1]
     excluded_dirs = [root / e for e in excluded]
 
     def is_excluded(p):

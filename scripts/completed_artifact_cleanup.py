@@ -256,6 +256,34 @@ def review_originals(root):
     return paths, ids
 
 
+def declaration_manifests(root, declarations=None):
+    """(paths, ids) of every completion declaration manifest: the given declarations, else the adopted
+    completion-cleanup.json `complete_manifests`. Every close reads them again, so no cleanup route removes one."""
+    root = Path(root)
+    if declarations is None:
+        config = root / 'data/state/completion-cleanup.json'
+        declarations = json.loads(config.read_text()).get('complete_manifests', []) if config.is_file() else []
+    paths, ids = set(), set()
+    for d in declarations:
+        path = (d.get('manifest') or {}).get('path') if isinstance(d, dict) else None
+        if isinstance(path, str):
+            p = path if os.path.isabs(path) else str(root / path)
+            paths |= {os.path.normpath(p), os.path.normpath(os.path.realpath(p))}
+            try:
+                st = os.stat(p)
+                ids.add((st.st_dev, st.st_ino))
+            except OSError:
+                pass
+    return paths, ids
+
+
+def is_declaration(path, declared):
+    paths, ids = declared
+    p = os.path.normpath(str(path))
+    st = os.lstat(p)
+    return p in paths or os.path.normpath(os.path.realpath(p)) in paths or (st.st_dev, st.st_ino) in ids
+
+
 def listed_plan_path(root, rel):
     """The one path a root-listed active plan is read and watched at: relative to the project, without '..', and not
     a symlink or under one."""
@@ -600,6 +628,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
         completed = completed_job_proofs(connection, data, store.root, current_queue(store)) if data.get('completed_jobs') else {}
         protected = theme_library_pins(store.root, connection)
         originals = review_originals(store.root)
+        manifests = declaration_manifests(store.root)
         consumed = _union(active_consumer_paths(store.root, set(completed), data.get('active_plans', ())), active_refs(store.root, data))
         for m in members:
             p = checked_path(m['path'], roots, gen)
@@ -614,6 +643,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                             ('backups', 'state-patch-backups', 'drive-staging', 'cleanup-retained-receipts')), 'Canonical state is protected')
             require(str(p) not in opened, 'Artifact is open: ' + str(p))
             require(not any(p == d or p.is_relative_to(d) for d in _excluded(data)), 'Artifact is inside an active directory: ' + str(p))
+            require(not (p.exists() and is_declaration(p, manifests)), 'Completion declaration manifest is not disposable: ' + str(p))
             if p.exists():
                 require_not_protected(p, protected)
             if data['revision'] in COHORTS:
@@ -724,6 +754,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                         if completed:  # reopened work since planning holds the rest (review, attempts, slots, events)
                             completed_job_proofs(connection, data, store.root, current_queue(store))
                     originals = review_originals(store.root)
+                    manifests = declaration_manifests(store.root)
                     consumed = _union(active_consumer_paths(store.root, set(completed), data.get('active_plans', ())), active_refs(store.root, data))
                 if data['revision'] in COHORTS:  # every copy's own cloud receipt, re-read immediately before its unlink
                     receipt(watch, m)
@@ -737,6 +768,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                 require_not_protected(p, protected)
                 require_not_original(p, originals)
                 require_not_consumed(p, consumed)
+                require(not is_declaration(p, manifests), 'Completion declaration manifest is not disposable: ' + str(p))
                 append(log, {'phase': 'unlink_intent', 'path': str(p), 'sha256': digest,
                              'identity': list(expected(m)), 'allocated_bytes': m['allocated_bytes'],
                              'completion_basis': basis_kind, 'receipts': proofs})

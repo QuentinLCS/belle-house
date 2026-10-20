@@ -186,6 +186,9 @@ def build(root, config, proofs_dir, store=None, assume_complete=()):
     active_jobs = cfg.get('active_jobs', {})
     active_plans = cfg.get('active_plans', [])
     declarations = cfg.get('archived_job_declarations', {})
+    declared = cleanup.declaration_manifests(root, cfg.get('complete_manifests', []))
+    adopted = cleanup.declaration_manifests(root)
+    declared = (declared[0] | adopted[0], declared[1] | adopted[1])
     queue = cleanup.current_queue(store)
     proofs_dir = Path(proofs_dir).resolve()
     # The cleanup package and this handoff (its proofs) are never phase-2 members, whatever the config lists.
@@ -260,7 +263,8 @@ def build(root, config, proofs_dir, store=None, assume_complete=()):
                 if (not stat.S_ISREG(st.st_mode) or is_excluded(p) or (st.st_dev, st.st_ino) in library_ids
                         or key in protected or real in protected or key in refs or real in refs
                         or key in originals or real in originals or (st.st_dev, st.st_ino) in original_ids
-                        or key in consumed or real in consumed or (st.st_dev, st.st_ino) in consumed_ids):
+                        or key in consumed or real in consumed or (st.st_dev, st.st_ino) in consumed_ids
+                        or cleanup.is_declaration(p, declared)):
                     continue
                 if p.suffix == '.json':
                     contract = _studio_contract(p)

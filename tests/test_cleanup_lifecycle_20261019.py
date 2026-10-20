@@ -626,6 +626,19 @@ class Builders(Base):
         self.assertNotIn(str(manifest), [m['path'] for m in result['members']])
         self.assertEqual(result['skipped']['declaration_manifest'], 1)
 
+    def test_any_cohort_naming_an_adopted_declaration_manifest_is_refused_before_deleting_it(self):
+        job = '2026-10-30-midday'
+        manifest = self.file(f'outputs/run/{job}/first-try-manifest.json', b'{"exports": []}')
+        (self.root / 'data/state/completion-cleanup.json').write_text(json.dumps(
+            {'complete_manifests': [{'manifest': {'path': str(manifest.relative_to(self.root)), 'sha256': file_sha256(manifest)}}]}))
+        member = self.member(manifest, owner_jobs=[job], reusable_original=False, artifact_basis='phase-2', sha256=None)
+        pin = make_pin(self.root / 'data/state/pins', 'decl.json', {'revision': cleanup.JOB_COHORT, 'no_deletions': True,
+                                                                     'count': 1, 'members': [member]})
+        with self.assertRaisesRegex(ValueError, 'declaration manifest is not disposable'):
+            cleanup.apply(self.store, manifest=pin, authorization=self.auth, registered_roots=[str(self.root / 'outputs/run')],
+                          journal=str(self.root / 'data/state/cleanup-retained-receipts/decl.jsonl'), desktop_lock=None)
+        self.assertTrue(manifest.exists())
+
     def test_reopened_job_with_an_old_removal_record_still_protects_what_it_borrows(self):
         job, export, master, code, other, decl = self.job_setup()
         reopened = '2026-11-02-morning'
