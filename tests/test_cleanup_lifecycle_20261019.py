@@ -639,6 +639,13 @@ class Builders(Base):
                           journal=str(self.root / 'data/state/cleanup-retained-receipts/decl.jsonl'), desktop_lock=None)
         self.assertTrue(manifest.exists())
 
+    def test_plan_without_a_job_owner_keeps_what_it_names(self):
+        job, export, master, code, other, decl = self.job_setup()
+        self.file('data/plans/generic-export.json', json.dumps({'source': str(master.relative_to(self.root))}).encode())
+        result = completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/x',
+                                            queue={job: {'source_row': 7, 'brief_revision': 'b1'}})
+        self.assertNotIn(str(master), [m['path'] for m in result['members']])
+
     def test_reopened_job_with_an_old_removal_record_still_protects_what_it_borrows(self):
         job, export, master, code, other, decl = self.job_setup()
         reopened = '2026-11-02-morning'

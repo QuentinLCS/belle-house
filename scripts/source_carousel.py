@@ -733,6 +733,9 @@ def _verify_handbag_identity(root, item):
     require(isinstance(value('brand'), str) and _brand_key(value('brand')) in {_brand_key(n) for n in names},
             'identity_brand_mismatch: ' + item['id'] + ' review brand differs from the declared brand')
     listed = {(r.get('path'), r.get('sha256')): r for r in hb['references'] if isinstance(r, dict)}
+    for ref in listed.values():  # every canonical original stays authenticated, sent to the model or not
+        if ref.get('path') and ref.get('sha256'):
+            pin(root, {'path': ref['path'], 'sha256': ref['sha256']}, 'canonical original ' + item['id'])
     views = []
     for original in ident['originals']:
         ref = listed.get((original['path'], original['sha256']))

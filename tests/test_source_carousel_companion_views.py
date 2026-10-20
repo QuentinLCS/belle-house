@@ -425,6 +425,16 @@ class ExactViewTests(CompanionEnv):
         b = self.make_binding(('r1', 'r3', 'r5'))  # 'detail'/'closure' never stand in for strap
         self.assertIn('view_unsupported: strap', sc.member_status(self.root, b, b['members'][1])[1])
 
+    def test_an_unsent_canonical_original_changed_refuses(self):
+        item = self.binding['items'][0]
+        sent = {o['path'] for o in item['identity']['originals']}
+        review = json.loads((self.root / item['identity']['review']['path']).read_text())
+        unsent = [r for r in review['handbag_identity']['references'] if r['path'] not in sent]
+        self.assertTrue(unsent)
+        (self.root / unsent[0]['path']).write_bytes(b'replaced')
+        with self.assertRaisesRegex(ValueError, 'canonical original .* missing or changed'):
+            sc.verify_identity(self.root, item)
+
     def test_identity_without_its_own_product_name_is_named_by_the_review(self):
         item = self.binding['items'][0]
         self.assertEqual(sc.verify_identity(self.root, item)['review'], self.review_pin)

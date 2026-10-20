@@ -297,7 +297,7 @@ def listed_plan_path(root, rel):
 def active_consumer_paths(root, cleaning=(), active_plans=()):
     """Files still used by work that is not being cleaned: every path named by the review of any job outside this
     cohort, by a data/plans or assets plan owned by any job outside it, or by a plan root lists in active_plans. Like output_archive.no_borrowed_sources, but it protects the files instead of
-    holding a whole job behind a historical proposal."""
+    holding a whole job behind a historical proposal. A plan without a string job owner always counts."""
     root = Path(root)
     consumers, paths = set(), set()
     for review in sorted((root / 'data/state/reviews').glob('*.json')):
@@ -314,7 +314,8 @@ def active_consumer_paths(root, cleaning=(), active_plans=()):
             except (ValueError, UnicodeError, OSError):
                 continue
             owner = value.get('job', value.get('job_id')) if isinstance(value, dict) else None
-            if (isinstance(owner, str) and owner not in cleaning) or os.path.normpath(str(plan)) in listed:
+            # A plan without a job owner (e.g. a generic export spec) is unknown ownership: it keeps what it names.
+            if not isinstance(owner, str) or owner not in cleaning or os.path.normpath(str(plan)) in listed:
                 _add_paths(root, value, paths)
     for rel in sorted(active_plans):  # root-listed active plans, wherever they live: the plan and all it names stay
         plan = listed_plan_path(root, rel)
