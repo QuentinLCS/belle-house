@@ -135,7 +135,7 @@ def _live_files(root):
             *sorted((root / 'data/state/weekly-delivery-events').glob('*.event.json'))]
 
 
-def live_state(root, extra_dirs=()):
+def live_state(root, extra_dirs=(), extra_files=()):
     """Stat signature of everything live_publish and theme_library_pins read: the enrollment, theme manifest, event
     files, day-migration receipts and the launchd plists of armed day events. Any change re-reads them."""
     import delivery_events
@@ -145,7 +145,8 @@ def live_state(root, extra_dirs=()):
                                                                          root / 'data/queue.json', root / 'config/workflow.json',
                                                                          root / 'data/state/completion-cleanup.json']
              + sorted(q for area in ('data/plans', 'assets') for q in (root / area).rglob('*.json'))
-             + sorted(q for d in extra_dirs for q in Path(d).rglob('*.json')))
+             + sorted(q for d in extra_dirs for q in Path(d).rglob('*.json'))
+             + [Path(root) / f for f in extra_files])
     for event in sorted((root / 'data/state/delivery-events').glob('*.event.json')):
         try:
             day = json.loads(event.read_text()).get('posting_date')
@@ -255,6 +256,16 @@ def review_originals(root):
     return paths, ids
 
 
+def listed_plan_path(root, rel):
+    """The one path a root-listed active plan is read and watched at: relative to the project, without '..', and not
+    a symlink or under one."""
+    require(isinstance(rel, str) and rel and not os.path.isabs(rel) and '..' not in Path(rel).parts,
+            'Listed active plan must be a project-relative path without ..: ' + str(rel))
+    plan = os.path.normpath(str(Path(root).resolve() / rel))
+    require(os.path.realpath(plan) == plan, 'Listed active plan must not be a symlink or under one: ' + rel)
+    return plan
+
+
 def active_consumer_paths(root, cleaning=(), active_plans=()):
     """Files still used by work that is not being cleaned: every path named by the review of any job outside this
     cohort, by a data/plans or assets plan owned by any job outside it, or by a plan root lists in active_plans. Like output_archive.no_borrowed_sources, but it protects the files instead of
@@ -277,6 +288,13 @@ def active_consumer_paths(root, cleaning=(), active_plans=()):
             owner = value.get('job', value.get('job_id')) if isinstance(value, dict) else None
             if (isinstance(owner, str) and owner not in cleaning) or os.path.normpath(str(plan)) in listed:
                 _add_paths(root, value, paths)
+    for rel in sorted(active_plans):  # root-listed active plans, wherever they live: the plan and all it names stay
+        plan = listed_plan_path(root, rel)
+        try:
+            value = json.loads(Path(plan).read_text())
+        except (ValueError, UnicodeError, OSError) as exc:
+            raise ValueError('Listed active plan is unreadable: ' + str(rel)) from exc
+        _add_paths(root, [plan, value], paths)
     ids = set()
     for p in paths:
         try:
@@ -567,7 +585,8 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
     # Another connection's commit (dashboard event, transfer, slot change) bumps data_version on this open connection.
     watch = store.connect()
     watched = watch.execute('PRAGMA data_version').fetchone()[0]
-    live_sig = live_state(store.root, _excluded(data))   # signature first, then validate: no unobserved window
+    watched_plans = [listed_plan_path(store.root, rel) for rel in data.get('active_plans', ())]
+    live_sig = live_state(store.root, _excluded(data), watched_plans)   # signature first, then validate: no unobserved window
     require_config(data)
     live = live_publish(store.root)
     require(not live, 'Cleanup holds while a first-try publish is live: ' + '; '.join(live))
@@ -696,8 +715,8 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                 require(str(p) not in opened and identity(p.lstat()) == expected(m), 'Artifact changed or opened before unlink')
                 # An enrollment, event or theme manifest written after planning is re-read before this unlink.
                 version = watch.execute('PRAGMA data_version').fetchone()[0]
-                if live_state(store.root, _excluded(data)) != live_sig or version != watched:
-                    live_sig, watched = live_state(store.root, _excluded(data)), version
+                if live_state(store.root, _excluded(data), watched_plans) != live_sig or version != watched:
+                    live_sig, watched = live_state(store.root, _excluded(data), watched_plans), version
                     live = live_publish(store.root)
                     require(not live, 'Cleanup holds while a first-try publish is live: ' + '; '.join(live))
                     with closing(store.connect()) as connection:

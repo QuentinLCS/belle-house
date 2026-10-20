@@ -147,6 +147,18 @@ def build(root, declarations, excluded, out_dir, queue=None, active_jobs=(), act
             cleanup.require(job not in wanted, job + ': declared complete by more than one manifest')
             wanted[job] = (d, declared)
     jobs = set(wanted) - set(active_jobs)
+    # Declaration manifests are read on every close: never members, wherever root keeps them.
+    declared_manifests, declared_ids = set(), set()
+    for d in declarations:
+        path = (d.get('manifest') or {}).get('path')
+        if isinstance(path, str):
+            p = path if os.path.isabs(path) else str(root / path)
+            declared_manifests |= {os.path.normpath(p), os.path.normpath(os.path.realpath(p))}
+            try:
+                st = os.stat(p)
+                declared_ids.add((st.st_dev, st.st_ino))
+            except OSError:
+                pass
     excluded_dirs = [root / e for e in excluded]
 
     def is_excluded(p):
@@ -155,7 +167,7 @@ def build(root, declarations, excluded, out_dir, queue=None, active_jobs=(), act
     library_ids = reusable_inputs.identities(root, reusable_inputs.discover(root, store=store))
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    completed, members, skipped, held = {}, [], {'reusable_input': 0, 'theme_library_pin': 0, 'review_original': 0, 'active_consumer': 0, 'active_reference': 0, 'code_or_workbook': 0, 'not_regular': 0}, {}
+    completed, members, skipped, held = {}, [], {'reusable_input': 0, 'theme_library_pin': 0, 'review_original': 0, 'active_consumer': 0, 'active_reference': 0, 'code_or_workbook': 0, 'not_regular': 0, 'declaration_manifest': 0}, {}
     attempts_path = root / 'data/state/first-try-generation-attempts.json'
     attempts = json.loads(attempts_path.read_text()).get('attempts', []) if attempts_path.is_file() else []
     with closing(sqlite3.connect(f'file:{root}/data/state/dashboard.sqlite3?mode=ro', uri=True)) as c:
@@ -216,6 +228,8 @@ def build(root, declarations, excluded, out_dir, queue=None, active_jobs=(), act
                         key = os.path.normpath(str(p))
                         if not stat.S_ISREG(st.st_mode):
                             skipped['not_regular'] += 1; continue
+                        if key in declared_manifests or os.path.realpath(key) in declared_manifests or (st.st_dev, st.st_ino) in declared_ids:
+                            skipped['declaration_manifest'] += 1; continue
                         duplicate = None
                         if p.suffix.lower() in CODE:
                             blob = cleanup.git_blob(root, p) if p.suffix.lower() not in {'.xlsx', '.xlsm'} else None

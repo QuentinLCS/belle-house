@@ -571,6 +571,61 @@ class Builders(Base):
                           journal=str(self.root / 'data/state/cleanup-retained-receipts/b.jsonl'), desktop_lock=None)
         self.assertTrue(master.exists() and plan.exists())
 
+    def test_listed_active_plan_outside_plans_and_assets_protects_and_unreadable_one_holds(self):
+        job, export, master, code, other, decl = self.job_setup()
+        self.file('outputs/pending/composition-plan.json', json.dumps({'uses': str(master)}).encode())
+        q = {job: {'source_row': 7, 'brief_revision': 'b1'}}
+        result = completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/x', queue=q,
+                                            active_plans=['outputs/pending/composition-plan.json'])
+        self.assertNotIn(str(master), [m['path'] for m in result['members']])
+        forced = {**result, 'members': [self.member(master, owner_jobs=[job], reusable_original=False, artifact_basis='x', sha256=None)], 'count': 1}
+        pin = make_pin(self.root / 'data/state/pins', 'listed.json', forced)
+        with self.assertRaisesRegex(ValueError, 'still used by an active job'):
+            cleanup.apply(self.store, manifest=pin, authorization=self.auth, registered_roots=[str(self.root / 'outputs/run')],
+                          journal=str(self.root / 'data/state/cleanup-retained-receipts/l.jsonl'), desktop_lock=None)
+        self.assertTrue(master.exists())
+        with self.assertRaisesRegex(ValueError, 'Listed active plan is unreadable'):
+            completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/y', queue=q,
+                                       active_plans=['outputs/pending/missing.json'])
+
+    def test_listed_active_plan_inside_a_completed_job_tree_is_itself_kept(self):
+        job, export, master, code, other, decl = self.job_setup()
+        plan = self.file(f'outputs/run/{job}/active-plan.json', json.dumps({'uses': 'nothing'}).encode())
+        result = completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/x',
+                                            queue={job: {'source_row': 7, 'brief_revision': 'b1'}},
+                                            active_plans=[f'outputs/run/{job}/active-plan.json'])
+        self.assertNotIn(str(plan), [m['path'] for m in result['members']])
+
+    def test_symlinked_listed_active_plan_is_refused(self):
+        job, export, master, code, other, decl = self.job_setup()
+        target = self.file('outside/plan.json', json.dumps({'uses': str(master)}).encode())
+        (self.root / 'outputs/pending').mkdir(parents=True)
+        os.symlink(target, self.root / 'outputs/pending/plan.json')
+        os.symlink(target.parent, self.root / 'outputs/linked-dir')
+        for rel in ('outputs/pending/plan.json', 'outputs/linked-dir/plan.json'):
+            with self.assertRaisesRegex(ValueError, 'must not be a symlink'):
+                completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/x',
+                                           queue={job: {'source_row': 7, 'brief_revision': 'b1'}}, active_plans=[rel])
+        self.file('outputs/pending2/plan.json', b'{}')
+        for rel, message in (('outputs/linked-dir/../pending2/plan.json', 'without \\.\\.'),
+                             (str(self.root / 'outputs/pending2/plan.json'), 'project-relative')):
+            with self.assertRaisesRegex(ValueError, message):
+                completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/x',
+                                           queue={job: {'source_row': 7, 'brief_revision': 'b1'}}, active_plans=[rel])
+
+    def test_declaration_manifest_inside_a_job_tree_is_never_a_member(self):
+        job = '2026-10-30-midday'
+        export = self.file(f'outputs/run/{job}/exports/hero-square.png')
+        self.transfer(export)
+        manifest = self.file(f'outputs/run/{job}/first-try-manifest.json', json.dumps(
+            {'exports': [{'job': job, 'slot': 'hero:square', 'sha256': file_sha256(export)}]}).encode())
+        decl = self.declare(job, manifest, json.loads(manifest.read_text())['exports'])
+        result = completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/x',
+                                            queue={job: {'source_row': 7, 'brief_revision': 'b1'}})
+        self.assertIn(str(export), [m['path'] for m in result['members']])
+        self.assertNotIn(str(manifest), [m['path'] for m in result['members']])
+        self.assertEqual(result['skipped']['declaration_manifest'], 1)
+
     def test_reopened_job_with_an_old_removal_record_still_protects_what_it_borrows(self):
         job, export, master, code, other, decl = self.job_setup()
         reopened = '2026-11-02-morning'
