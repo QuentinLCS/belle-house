@@ -129,7 +129,8 @@ def workflow_finished(store,*,desktop_lock,now=None):
     lose members, then retire r125 day wakes whose pending exact members are delivered or in an armed week."""
     require_lock(store,desktop_lock)
     ident=events.enrollment(store.root)
-    if ident is None:return {'revision':REVISION,'status':'no_enrollment','celebrity_library':events._library_boundary(store,desktop_lock,False)}
+    if ident is None:return {'revision':REVISION,'status':'no_enrollment','celebrity_library':events._library_boundary(store,desktop_lock,False),
+                             'theme_library':events._theme_library_boundary(store,False)}
     cfg=store.inputs()[1];require(cfg.get('delivery_policy',{}).get('mode')==MODE,'weekly_horizon delivery mode is not active')
     rt=events.runtime(store.root);now=now or datetime.now(timezone.utc);today=now.astimezone(_zone(cfg)).date()
     live={};groups,unresolved=subsets(store,ident,today,live);out={'published':[],'armed':[],'held':[],'retired':[]};probed=stopped=False;covered=set()
@@ -177,6 +178,7 @@ def workflow_finished(store,*,desktop_lock,now=None):
     out['held']+=[x for x in out['day_event_migration'] if x['status']!='migrated']
     out['held']+=[{'job':k,'status':'live_binding_unverified','reason':v} for k,v in sorted(live.items()) if isinstance(v,str)]
     out['celebrity_library']=events._library_boundary(store,desktop_lock,stopped)
+    out['theme_library']=events._theme_library_boundary(store,stopped)
     return {'revision':REVISION,'status':'blocked' if stopped else 'held' if out['held'] or unresolved else 'workflow_finished','enrollment_sha256':ident['sha256'],**out,'unresolved_jobs':unresolved,'coverage':COVERAGE,'quality_pass_claimed':False}
 
 def migrate_day_events(store,today,covered,live,now):

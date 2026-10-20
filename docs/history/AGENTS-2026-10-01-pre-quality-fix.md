@@ -1,3 +1,5 @@
+> Historical record only. For current execution, model and delegation policy, follow [AGENTS.md](../../AGENTS.md#organization-workflow) and the organization workflow.
+
 # Belle House — agent rules (consolidated 1 October 2026)
 
 These are the current rules, grouped by topic. Nothing current was dropped: every rule from the previous file is kept (mostly verbatim, with its original date heading) unless a later dated rule explicitly superseded it. Superseded sentences were updated in place or the section was moved to history. The previous file is preserved byte-for-byte in `docs/history/AGENTS-2026-10-01-original.md`; every change is listed in `docs/history/AGENTS-consolidation-log-2026-10-01.md`.

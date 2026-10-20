@@ -1,10 +1,6 @@
-Current [r108 parallel-worker policy](../AGENTS.md#parallel-image-workers-at-medium-reasoning--9-october-2026-r108): every new production worker, including fresh independent QA, uses explicit `model: "gpt-6.1-sol"`, `reasoning_effort: "medium"`, `fork_turns: "none"` and short specific inputs. Main thread coordinates, monitors and reconciles only; image creation and visual QA belong to separate workers. Run ready jobs in parallel within eight-agent capacity and at most two built-in imagegen calls; root owns shared state/serial paid video, desktop worker owns delivery. Preserve active workers, run identity, approved files and attempt/budget limits.
+# Belle House production responsibilities
 
-Model roles follow [r115](../AGENTS.md#models-and-change-authorship--10-october-2026-r115): Claude Opus authors workflow, code and prompt changes; GPT-6.1 Sol Medium reviews them before adoption and runs all other focused work; root only coordinates.
-
-# Belle House production sub-agents
-
-Production runs as **one orchestrator plus focused sub-agents**. Production workers use GPT-6.1 Sol Medium and Claude Opus authors changes under r115; the host selects the orchestrator model. The orchestrator follows [orchestrator.md](orchestrator.md). Each sub-agent receives one brief from [roles/](roles/) and only the rules that brief names, never the whole rulebook. That smaller context makes each role more accurate. Independent QA catches what a creator misses in its own work.
+Use the [production playbook](orchestrator.md) and task briefs under [roles/](roles/). They describe the work and its evidence; the organization workflow determines execution and delegation. A reviewer must not have created or composed the output being reviewed.
 
 | Role | Runs | Brief |
 |---|---|---|
@@ -22,28 +18,13 @@ Production runs as **one orchestrator plus focused sub-agents**. Production work
 
 ## Current handbag routing and video compatibility
 
-For explicit handbag jobs, product intake and reference research feed the [product details assessor](roles/product-details-assessor.md), then art/motion direction, composition and fresh independent QA. Scent assessment stays perfume-only. The same single daily video selection may be a handbag when its verified views, readable branding plan and budget gates are ready. Follow [handbag video framing](../docs/video-framing.md) and [temporal QA](../docs/video-review-method.md); no paid handbag video is implied by this implementation. Existing perfume role examples below remain valid. Claude review is temporarily disabled at Quentin’s request; use independent Codex roles.
+For explicit handbag jobs, product intake and reference research feed the [product details assessor](roles/product-details-assessor.md), then art/motion direction, composition and fresh independent QA. Scent assessment stays perfume-only. The same single daily video selection may be a handbag when its verified views, readable branding plan and budget gates are ready. Follow [handbag video framing](../docs/video-framing.md) and [temporal QA](../docs/video-review-method.md); no paid handbag video is implied by this implementation. Existing perfume role examples below remain valid. Review routing follows the organization workflow.
 
-## How to spawn a sub-agent
+## Task briefs
 
-The brief file is the agent definition. Send a fresh sub-agent (no forked conversation) a message built from this template:
+For each task, identify the role, exact job and request IDs, applicable rules, assigned paths and input hashes. Keep task scope and write ownership explicit. Use the organization workflow and its shared tools for any delegation; this repository supplies no model, effort, account, worker-count or host-specific launch settings.
 
-```
-You are the Belle House <ROLE> sub-agent. Repository: /Users/quentin/Projects/Github/Belle House.
-Read agents/README.md (sections "Rules for every sub-agent" and "Handoff") and agents/roles/<role>.md, then do that brief for:
-  job: <job id, e.g. 2026-10-06-morning>
-  product: <resolved product id / name>
-  day plan: data/state/day-plans/<date>.json   (read your entry; it is the orchestrator's decision)
-  extra inputs: <anything specific: feedback to apply, QA defects to fix, references to use>
-Finish with the handoff JSON block. Do not do other roles' work.
-```
-
-- **Codex:** `spawn_agent` with that message, `model: "gpt-6.1-sol"`, `reasoning_effort: "medium"`, `fork_turns: "none"`, and a distinct `task_name` using underscores (`<role>_<job>`). Use at most eight production sub-agents within host capacity. Image creators require a root-granted call slot; at most two built-in imagegen calls may run together.
-- **Reuse before spawning (r108):** run `list_agents` first. Send a confirmed idle/completed Sol Medium worker that this current list still shows the same template through `followup_task` as a fresh task with its own isolated inputs; spawn only when none fits. Never reuse the worker that created or composed a job's output as that job's independent QA.
-- **Other hosts:** retain these role briefs, but use them only through a host that can explicitly select GPT-6.1 Sol for the requested future production. Do not silently fall back to Claude or Astra.
-- **No sub-agent support:** report the limitation and leave image creation pending. The main thread remains the coordinator; it cannot replace a creator or independent QA worker.
-
-## Rules for every sub-agent
+## Production safeguards
 
 1. **Stay in your lane.** Do only your brief. If the inputs are wrong or missing, stop with `status: "blocked"` and say what is missing. Do not guess.
 2. **Never write shared state.** That covers `config/workflow.json`, `data/queue.json`, ledgers (`data/state/*.json` other than your own listed files), the dashboard database, folder routes and other jobs' files. Put review-state changes in a patch file (see Handoff). The orchestrator applies it with `scripts/state_patch.py`, which enforces your role's keys.

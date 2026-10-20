@@ -86,7 +86,9 @@ def validate_manifest(manifest,root=ROOT):
         if not all(isinstance(qa.get(k),str) and qa[k].strip() for k in ('observations','checked_on')):raise ValueError(f'Brand {bid} QA needs actual observations and a check date')
     return {'brands':len(brands)}
 
-def paste(canvas,brand,box,color='black',root=ROOT,align='center'):
+def paste(canvas,brand,box,color='black',root=ROOT,align='center',target_box=None):
+    # target_box (width,height) keeps the optical ink target of a reference slot while
+    # box only bounds the fit; omitted, the target comes from box exactly as before.
     if align not in {'left','center','right'}:raise ValueError('Invalid logo alignment')
     b=resolve(brand,root);variant='white' if str(color).lower() in ('white','#ffffff','#fff') else 'black';v=b['variants'][variant]
     with Image.open(Path(root)/v['path']) as source:im=source.convert('RGBA');im=im.crop(im.getchannel('A').getbbox())
@@ -96,7 +98,8 @@ def paste(canvas,brand,box,color='black',root=ROOT,align='center'):
     # Match visible ink area rather than filling each logo's bounding box.
     # Stacked emblems may use the full height; wide/bold marks are restrained.
     ink_area=ImageStat.Stat(im.getchannel('A')).sum[0]/255
-    target_area=w*h*.14*float(b.get("optical_scale",1))**2
+    tw,th=(w,h) if target_box is None else target_box
+    target_area=tw*th*.14*float(b.get("optical_scale",1))**2
     optical_scale=(target_area/max(1,ink_area))**.5
     fit_scale=min(w/im.width,h/im.height,1)
     factor=min(optical_scale,fit_scale)

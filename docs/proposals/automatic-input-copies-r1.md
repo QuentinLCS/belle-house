@@ -1,6 +1,6 @@
 # Automatic input copies (`automatic-input-copies-r1`)
 
-Status: proposal authored by Claude Opus (`claude-opus-5-5`, r115). It needs GPT-6.1 Sol Medium review and root
+Status: proposal authored by Claude Opus (`claude-opus-5-5`, historical authorship). It needs review under the organization workflow and root
 adoption. It changes no existing revision, receipt, manifest, request or prompt.
 
 ## Why

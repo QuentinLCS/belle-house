@@ -31,7 +31,7 @@ def independent_file(root,j,a,context,chain):
     require(len(rows)==1,'One exact independently reviewed asset required')
     qa=rows[0]['qa'];observed=qa.get('observed') or {}
     require(qa.get('sha256')==a['file']['sha256'] and qa.get('image_qa_revision')=='image-observed-qa-r1'
-        and isinstance(qa.get('reviewer'),str) and 'gpt-6.1-sol' in qa['reviewer'] and qa.get('checked_at')
+        and isinstance(qa.get('reviewer'),str) and qa['reviewer'].strip() and qa.get('checked_at')
         and qa.get('critical_findings')==[], 'Independent critical QA missing')
     checks=qa.get('checks') or {}
     require(all(checks.get(k) is True for k in ('native_visual_inspection','actual_360_visual_inspection','label_fidelity','full_frame_crop','factual_content_complete')),'Actual independent native/mobile and complete-item checks required')

@@ -1,5 +1,3 @@
-Current [r108 parallel-worker policy](../AGENTS.md#parallel-image-workers-at-medium-reasoning--9-october-2026-r108): every new production worker, including fresh independent QA, uses explicit `model: "gpt-6.1-sol"`, `reasoning_effort: "medium"`, `fork_turns: "none"` and short specific inputs. Main thread coordinates, monitors and reconciles only; image creation and visual QA belong to separate workers. Run ready jobs in parallel within eight-agent capacity and at most two built-in imagegen calls; root owns shared state/serial paid video, desktop worker owns delivery. Preserve active workers, run identity, approved files and attempt/budget limits.
-
 Scheduled runs are standing authority for every `planning.weeks` entry (normal target, active exceptions, active root-enrolled batches), from `remaining_from` with no catch-up; interactive runs stay narrowed to explicitly named jobs/dates. Release timing is unchanged ([AGENTS r123](../AGENTS.md#rolling-scheduled-production-weeks--12-october-2026-r123)).
 
 ## Supervised production week — 28 September 2026

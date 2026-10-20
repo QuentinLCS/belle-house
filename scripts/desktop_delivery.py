@@ -98,7 +98,7 @@ def destination(job,cfg,id_reader=drive_id):
         if (route.get('job')!=job['id'] or not job.get('carousel_binding_sha256')
                 or route.get('binding_sha256')!=job['carousel_binding_sha256']):
             raise ValueError('Source carousel route is bound to another job or binding')
-        leaf=carousel_leaf(job)
+        leaf=carousel_leaf(job,companion='carousel_route_key' in job)  # r144 proposal: companion leaf name
         if route.get('folder_name')!=leaf:raise ValueError('Source carousel leaf name differs')
         names=folder_names(datetime.fromisoformat(job['date']).date())+[leaf]
     else:
@@ -107,7 +107,8 @@ def destination(job,cfg,id_reader=drive_id):
                 raise ValueError('Verified handbag product folder route is required')
         elif route.get('level')!='perfume':raise ValueError('Perfume folder route is required')
         names=folder_names(datetime.fromisoformat(job['date']).date())+[product_folder_name(job,route.get('product_name'))]
-    chain=d.get('verified_chains',{}).get(job['id'])
+    # r144 proposal: a companion carousel's chain lives under its own route key, beside the job's product chain.
+    chain=d.get('verified_chains',{}).get(job['carousel_route_key'] if route.get('level')=='source_carousel' and 'carousel_route_key' in job else job['id'])
     if not chain or len(chain)!=5:raise ValueError('Five-level destination chain is not bound; prepare this route first')
     here=root
     for name,expected in zip(names,chain):
@@ -284,12 +285,13 @@ def readable_filename(asset, suffix):
             raise ValueError('Invalid source editorial filename')
         return '01-'+slug+' - '+format_label('square')+'.png'
     if isinstance(asset.get('role'),str) and asset['role'].startswith('carousel-'):
-        # source-product-carousel-r1: one numbered 1080x1350 slide per member.
-        slug=asset.get('slug')
-        if (not re.fullmatch(r'carousel-(0[1-9]|10)',asset['role']) or asset.get('export_profile')!='carousel-4x5'
+        # source-product-carousel-r1: one numbered 1080x1350 slide per member; the AGENTS r147 proposal square
+        # re-render (carousel-1x1, 1080x1080) is named for its actual format under the same stable slot.
+        slug=asset.get('slug');labels={'carousel-4x5':'Portrait - 4x5','carousel-1x1':'Square - 1x1'}
+        if (not re.fullmatch(r'carousel-(0[1-9]|10)',asset['role']) or asset.get('export_profile') not in labels
                 or suffix.lower()!='.png' or not isinstance(slug,str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',slug)):
             raise ValueError('Invalid source carousel filename')
-        return asset['role'][len('carousel-'):]+'-'+slug+' - Portrait - 4x5.png'
+        return asset['role'][len('carousel-'):]+'-'+slug+' - '+labels[asset['export_profile']]+'.png'
     alias=dd.legacy_notes_delivery(asset)
     if alias and asset.get('delivery_naming_revision') != 'five-photos-r1':
         if suffix.lower()!='.png':raise ValueError('Legacy scent-card alias requires PNG output')
@@ -444,6 +446,14 @@ def recover(store,token):
     editorial=not carousel and ('source_editorial' in body or body.get('slot')=='editorial:square')
     editorial_error=None
     scope_error=None
+    theme_error=None
+    if 'theme_library' in body or str(body.get('job') or '').startswith('theme-library:'):
+        # theme-library-r1: an inconsistent journal restores nothing and is left for review.
+        try:
+            from theme_library import recover_check as theme_recover_check
+            theme_recover_check(store,body)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            theme_error=str(exc) or type(exc).__name__
     if 'celebrity_only_scope' in body:
         # current-celebrity-only-r1: an inconsistent journal marker restores nothing and is left for review.
         try:
@@ -469,6 +479,8 @@ def recover(store,token):
     try:
         if scope_error is not None:
             result.update(outcome='celebrity_scope_provenance_failed_left_for_review',error=scope_error)
+        elif theme_error is not None:
+            result.update(outcome='theme_library_provenance_failed_left_for_review',error=theme_error)
         elif editorial_error is not None:
             result.update(outcome=('carousel_provenance_failed_left_for_review' if carousel else
                                    'editorial_provenance_failed_left_for_review'),error=editorial_error)
@@ -556,6 +568,10 @@ def write_file(store,body):
         # current-celebrity-only-r1: the exact five-card scope re-derives from fresh state, or nothing is written.
         from celebrity_delivery_scope import recheck_before_write as recheck_celebrity_scope
         recheck_celebrity_scope(store,body)
+    if 'theme_library' in body or str(body.get('job') or '').startswith('theme-library:'):
+        # theme-library-r1: fresh manifest, original receipt and mount bytes, or nothing is written.
+        from theme_library import recheck_before_write as recheck_theme_library
+        recheck_theme_library(store,body)
     from desktop_seasonal_graphic import guard_write
     guard_write(store,body)
     from desktop_generated_master import guard_write as guard_generated
@@ -638,6 +654,9 @@ def write_file(store,body):
         if 'celebrity_only_scope' in body:
             from celebrity_delivery_scope import recheck_before_write as recheck_celebrity_scope
             recheck_celebrity_scope(store,body)
+        if 'theme_library' in body:
+            from theme_library import recheck_before_write as recheck_theme_library
+            recheck_theme_library(store,body)
         if body['previous']:
             # Open first, then prove the opened descriptor is the verified Drive file: the path must
             # still resolve to the descriptor's inode AND carry the expected Drive ID. Writes then go
@@ -698,6 +717,10 @@ def write_file(store,body):
                 if (dest.is_symlink() or (opened.st_dev,opened.st_ino)!=(current.st_dev,current.st_ino)
                         or drive_id(dest.parent)!=body['parent_id']):
                     raise ValueError('New prepared destination no longer identifies opened file')
+            if 'theme_library' in body:
+                # theme-library-r1: the opened new file is the canonical destination; fresh authority once more.
+                from theme_library import check_authority as check_theme_library
+                check_theme_library(store,body,out.fileno())
             shutil.copyfileobj(src,out);out.truncate();out.flush();os.fsync(out.fileno())
         if sha(dest)!=body['sha256']:raise ValueError('Destination readback differs')
         try:current_id=drive_id(dest)
@@ -761,6 +784,8 @@ def tick(store,dry_run=False):
                 recovered=recover_interrupted(store)
                 if recovered:
                     return {'status':'blocked','reason':'Interrupted transfer recovered; reconcile before further delivery','recovered':recovered}
+            # theme-library-r1 copies read the dated Drive originals, before any local cleanup runs.
+            theme_library=theme_library_maintenance(store,dry_run)
             import output_archive
             from first_try_cleanup import ENROLLMENT, REVISION as completion_revision
             enrollment=store.root/ENROLLMENT
@@ -792,11 +817,11 @@ def tick(store,dry_run=False):
                 # First-try manifests are dispatched before tick by the locked CLI.
                 # Old failed QA is not a reason to replay Store.state(), renderers,
                 # notifications or production. Explicit broad cleanup stays available.
-                return {'status':'first_try_completion_checkpoint','jobs':availability,'output_cleanup':final_cleanup,
+                return {'status':'first_try_completion_checkpoint','jobs':availability,'output_cleanup':final_cleanup,'theme_library':theme_library,
                     'unenrolled_jobs_preserved':len(queue['jobs'])-len(cohort),'quality_pass_claimed':False,
                     'next_action':'Reconcile pending cleanup or enroll an explicit first-try manifest; no automatic visual retry.'}
             final_cleanup={'status':'no_enrolled_cleanup','jobs':[]}
-            return {'status':'first_try_completion_enrollment_required','output_cleanup':final_cleanup,
+            return {'status':'first_try_completion_enrollment_required','output_cleanup':final_cleanup,'theme_library':theme_library,
                 'next_action':'Enroll exact completed jobs or a first-try publish manifest; no historical QA replay.'}
         result=_tick(store,dry_run=dry_run)
         if final_cleanup is not None:result['output_cleanup']=final_cleanup
@@ -942,8 +967,18 @@ def _tick(store,dry_run=False):
             done.append(write_file(store,body))
         results[j['id']]={'status':('planned_partial' if dry_run else 'partial_handoff') if held_files and plans else 'held_files' if held_files else 'planned' if dry_run else 'handed_to_drive','changed_files':len(plans),'transfers':done,'timing':when,'persistent_file_exclusions':held_files,'partial_due_to_file_holds':bool(held_files)}
     library,category_library,retirement=_maintenance(store,cfg,queue['jobs'],source,dry_run)  # after the scheduled loop
+    theme_library=theme_library_maintenance(store,dry_run)
     staging=prune_staging(store,d.get('staging_retention_days',14)) if not dry_run else None
-    return {'status':'dry_run' if dry_run else 'running','jobs':results,'groups':live.get('groups',[]),'source_validation':source_snapshot,'celebrity_library':library,'category_library':category_library,'obsolete_schedule_archive':folder_archive,'historical_logo_corrections':historical_logos,'scent_card_retirement':retirement,'staging':staging,'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
+    return {'status':'dry_run' if dry_run else 'running','jobs':results,'groups':live.get('groups',[]),'source_validation':source_snapshot,'celebrity_library':library,'category_library':category_library,'theme_library':theme_library,'obsolete_schedule_archive':folder_archive,'historical_logo_corrections':historical_logos,'scent_card_retirement':retirement,'staging':staging,'cloud_verification':'Local handoff only; see Google Drive desktop for sync completion'}
+
+
+def theme_library_maintenance(store,dry_run):
+    """theme-library-r1, isolated: a hold or error here never changes any other delivery result."""
+    try:
+        import theme_library
+        return theme_library.sync(store,dry_run=dry_run)
+    except Exception as exc:  # pragma: no cover - reported, never raised into the worker
+        return {'status':'held','reason':str(exc) or type(exc).__name__}
 
 
 def _maintenance(store,cfg,jobs,source,dry_run):
@@ -1168,7 +1203,7 @@ def event_mode_hold(store):
 
 def main():
     from dashboard import Store
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access','retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','first-try-delivery','workflow-finished','release-event','release-week','verify-delivered-copies'])
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=['tick','check','install','status','replan-day','probe-access','retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','first-try-delivery','workflow-finished','release-event','release-week','verify-delivered-copies','theme-library'])
     parser.add_argument('--request',help='provision-folders: exact local JSON request')
     parser.add_argument('--dry-run',action='store_true',help='retire-scent-cards: validate without removing files')
     parser.add_argument('--python',help='install: worker interpreter (default: the current one)')
@@ -1194,7 +1229,7 @@ def main():
                 import delivery_events;print(json.dumps(delivery_events.busy(args.day)))
             elif args.command=='release-week':
                 import weekly_delivery_events;print(json.dumps(weekly_delivery_events.busy(args.week)))
-            elif args.command in {'retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','workflow-finished','verify-delivered-copies'}:print(json.dumps({'status':'worker_busy','reason':'The desktop worker owns the delivery lock'}))
+            elif args.command in {'retire-scent-cards','provision-folders','rename-files','verify-name-migration','reconcile-name-migration','prepared-delivery','replace-retained','deliver-required','deliver-seasonal','deliver-generated-master','cleanup-outputs','verify-output-archive','restore-output-job','workflow-finished','verify-delivered-copies','theme-library'}:print(json.dumps({'status':'worker_busy','reason':'The desktop worker owns the delivery lock'}))
             return
         status_path=s.root/'data/state/desktop-delivery-status.json'
         try:previous=json.loads(status_path.read_text()) if status_path.exists() else {}
@@ -1275,19 +1310,31 @@ def main():
             elif args.command=='release-week':
                 import weekly_delivery_events
                 result=weekly_delivery_events.release_week(s,args.week,desktop_lock=lock)
+            elif args.command=='theme-library':
+                # theme-library-r1 attended sync under this lock; no Store.state() or QA replay.
+                import theme_library
+                result=theme_library.sync(s,dry_run=args.dry_run)
             elif args.command=='tick' and (held:=event_mode_hold(s)):
-                result=held
+                # The enrolled first-try manifest never publishes through tick; library copies of delivered work may.
+                result={**held,'theme_library':theme_library_maintenance(s,dry_run=args.dry_run)}
             elif args.command in {'tick','check'} and __import__('first_try_delivery').pending_manifest(s.root):
                 import first_try_delivery
                 manifest=first_try_delivery.pending_manifest(s.root)
                 result=first_try_delivery.validate_manifest(s,manifest) if args.command=='check' else first_try_delivery.publish(s,manifest,desktop_lock=lock)
+                if isinstance(result,dict):  # never after a blocked or recovered publish (same rule as the event boundaries)
+                    result['theme_library']=({'status':'held_after_blocked_publish'} if result.get('status')=='blocked' else
+                                             theme_library_maintenance(s,dry_run=args.command=='check' or args.dry_run))
             elif args.command in {'tick','check'} and __import__('completed_artifact_cleanup').pending(s.root):
                 import completed_artifact_cleanup
+                # theme-library-r1 first: its pins replay local receipts that this cleanup may remove.
+                dry=args.command=='check' or args.dry_run  # one effective flag for the library, cleanup and fallback tick
+                theme_library=theme_library_maintenance(s,dry_run=dry)
                 try:
-                    result=completed_artifact_cleanup.run_pending(s,lock,dry_run=args.command=='check')
+                    result=completed_artifact_cleanup.run_pending(s,lock,dry_run=dry)
                 except (ValueError,OSError,KeyError,TypeError) as exc:
                     result={'status':'local_cleanup_held','reason':str(exc),'files_preserved':True}
-                if result is None:result=tick(s,dry_run=args.command=='check')
+                if result is None:result=tick(s,dry_run=dry)
+                if isinstance(result,dict):result.setdefault('theme_library',theme_library)
             else:
                 result=retire_scent_cards(s,dry_run=args.dry_run) if args.command=='retire-scent-cards' else tick(s,dry_run=args.command=='check')
         except Exception as exc:

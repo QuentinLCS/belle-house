@@ -420,10 +420,12 @@ def build_plan(spec_path):
                 raise ValueError('Handbag video plan or master differs from export source scope')
             from handbag_video import compile_contract as validate_handbag_video_plan
             validate_handbag_video_plan(video_plan, json.loads((ROOT/'config/workflow.json').read_text()), ROOT)
+            from handbag_video_inputs import export_replay  # opt-in: replay the submitted composition first
+            replay = export_replay(plan_path, video_plan)
             if abs(meta['duration'] - video_plan['parameters']['duration']) > .05:
                 raise ValueError('Handbag video source duration differs from plan')
             handbag_video_source = {'product_type': 'handbag', 'video_source_plan': item['video_source_plan'],
-                                    'video_source_master': item['video_source_master']}
+                                    'video_source_master': item['video_source_master'], **replay}
         elif item.get('generation_binding'):
             from image_request import verify_chain
             chain = verify_chain((base/item['generation_binding']).resolve(), root=ROOT,
@@ -573,6 +575,19 @@ def render(entry, dest):
     if g.get('subject_crop_advisory') and entry.get('campaign_image_role') not in {'hero','detail','extra','studio_alt','studio_fifth','story'}:
         raise ValueError('Advisory crop is restricted to campaign photographs')
     current_meta=probe(source)
+    if entry.get('product_type') == 'handbag' and entry.get('video_source_plan'):  # saved video plans replay again
+        from handbag_video_inputs import export_replay
+        descriptor = entry['video_source_plan']; plan_path = (ROOT/descriptor['path']).resolve()
+        if not plan_path.is_relative_to(ROOT.resolve()) or not plan_path.is_file() or sha(plan_path) != descriptor.get('sha256'):
+            raise ValueError('Handbag video evidence changed or is outside project')
+        video_plan = json.loads(plan_path.read_text())
+        from handbag_video_inputs import KEY as selected_inputs_key
+        if selected_inputs_key in video_plan:  # opt-in: re-authenticate every canonical original before encoding
+            from handbag_video import compile_contract as validate_handbag_video_plan
+            validate_handbag_video_plan(video_plan, json.loads((ROOT/'config/workflow.json').read_text()), ROOT)
+        recorded = {k: entry[k] for k in ('submitted_composition_sha256',) if k in entry}
+        if export_replay(plan_path, video_plan) != recorded:
+            raise ValueError('Submitted composition changed during export')
     if g.get('primary_object_framing') or entry.get('primary_object_framing_spec'):
         from primary_object_framing import load,ordinary_crop
         from image_request import verify_chain

@@ -3,8 +3,8 @@
 Quentin: "we prefer having insurance that elements are correctly generated and those type of generation issues
 are not going through". For every print-marked contract (print_orientation_revision), a master is exported only
 with a passing gate record pinned to that exact verified master: the deterministic print-direction check
-(scripts/print_direction.py) did not fail, and an independent visual identity check (a fresh GPT-6.1 Sol Medium
-reviewer that did not create the image) passed it with the print following the product. A failed gate leaves the
+(scripts/print_direction.py) did not fail, and an independent visual identity check (a reviewer selected through the
+organization workflow who did not create the image) passed it with the print following the product. A failed gate leaves the
 master unexported; root may regenerate it under identity-gate-regeneration-r1 (scripts/first_try_generation.py).
 
   check <binding>                          print the deterministic check for a reviewer (read-only)
@@ -42,8 +42,10 @@ def required(contract):
 def _visual(visual, master_sha256):
     if not isinstance(visual, dict) or set(visual) != VISUAL_KEYS:
         raise ValueError('Visual identity check needs exactly: ' + ', '.join(sorted(VISUAL_KEYS)))
-    if visual['model'] != 'gpt-6.1-sol' or visual['reasoning_effort'] != 'medium' or not str(visual['reviewer']).strip():
-        raise ValueError('The visual identity check is an independent GPT-6.1 Sol Medium review (AGENTS r108)')
+    # Record actual review provenance; selection and eligibility belong to the organization workflow.
+    if any(not isinstance(visual[key], str) or not visual[key].strip()
+           for key in ('reviewer', 'model', 'reasoning_effort')):
+        raise ValueError('The visual identity check needs reviewer, actual model and effort provenance')
     if visual['master_sha256'] != master_sha256:
         raise ValueError('Visual identity check names another master')
     if visual['verdict'] not in ('pass', 'fail') or visual['print_direction'] not in PRINT_VERDICTS:

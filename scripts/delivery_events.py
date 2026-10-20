@@ -43,17 +43,21 @@ def _delivered(store,job,slot,sha,live):
     """Exact handed/verified slot still bound to the CURRENT row, route and owned destination (as recheck_before_write).
     ftd.current_job runs once per job per invocation (`live`); a failure is cached, reported and the slot stays pending."""
     from desktop_name_migration import effective_receipt
+    carousel=str(slot).startswith('carousel-')  # r144 proposal: a companion's carousel slots have their own route
+    try:key=ftd.delivery_key(store,job,carousel)
+    except (ValueError,OSError,KeyError,TypeError) as exc:  # unreadable scope: this job holds, the run continues
+        live[job]='Delivery route unresolved: '+str(exc);return False
     with store.connect() as c:
         row=c.execute('SELECT t.id,t.status,t.sha256,t.signature,t.body FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id WHERE s.job=? AND s.slot=?',(job,slot)).fetchone()
         if not row or row['sha256']!=sha or row['status'] not in ('handed_to_drive','cloud_verified'):return False
         try:b=effective_receipt(c,row['id'],json.loads(row['body'] or '{}'))  # an authenticated same-ID rename names the current file
         except ValueError as exc:  # unresolved or changed migration: unverifiable, never delivered, holds publishing
-            live[job]='Filename migration unresolved: '+str(exc);return False
-    if job not in live:
-        try:j,cfg=ftd.current_job(store,job);live[job]=(j['review_signature'],j['route']['id'],str(desktop.destination(j,cfg)),j,cfg)
-        except (ValueError,OSError,KeyError) as exc:live[job]=str(exc)
-    if isinstance(live[job],str):return False
-    sig,parent,dest,j,cfg=live[job]
+            live[key]='Filename migration unresolved: '+str(exc);return False
+    if key not in live:
+        try:j,cfg=ftd.current_job(store,job,**({'carousel_member':True} if carousel else {}));live[key]=(j['review_signature'],j['route']['id'],str(desktop.destination(j,cfg)),j,cfg)
+        except (ValueError,OSError,KeyError) as exc:live[key]=str(exc)
+    if isinstance(live[key],str):return False
+    sig,parent,dest,j,cfg=live[key]
     if not (row['signature']==b.get('signature') and b.get('parent_id')==parent and str(Path(b.get('destination') or '.').parent)==dest):
         return False
     if sig!=row['signature'] and not ftd.moved_since(store,j,cfg,b.get('source_sha256'),row['signature']):
@@ -61,7 +65,7 @@ def _delivered(store,job,slot,sha,live):
     with store.connect() as c:marker=desktop.content_marker(c,row['id'])
     try:present=desktop.delivered_copy_present(b,marker)  # the recorded file must still be the one in Drive
     except OSError as exc:  # unverifiable is not delivered, and it holds publishing (reported like a live-binding failure)
-        live[job]='Drive copy unverifiable: '+str(exc);return False
+        live[key]='Drive copy unverifiable: '+str(exc);return False
     with store.connect() as c:
         if present:  # a local copy just proven byte-exact moves its marker to the time Drive settled on
             desktop.refresh_content_marker(c,row['id'],b,b['destination'])
@@ -140,7 +144,8 @@ def workflow_finished(store,*,desktop_lock,now=None):
     """Locked root trigger: publish due date subsets now, arm later ones, hold superseded events that would lose members."""
     require_lock(store,desktop_lock)
     ident=enrollment(store.root)
-    if ident is None:return {'revision':REVISION,'status':'no_enrollment','celebrity_library':_library_boundary(store,desktop_lock,False)}
+    if ident is None:return {'revision':REVISION,'status':'no_enrollment','celebrity_library':_library_boundary(store,desktop_lock,False),
+                             'theme_library':_theme_library_boundary(store,False)}
     cfg=store.inputs()[1];require(cfg.get('delivery_policy',{}).get('mode')=='calendar_horizon','calendar_horizon delivery mode is not active')
     rt=runtime(store.root);now=now or datetime.now(timezone.utc)
     today=now.astimezone(ZoneInfo(cfg['delivery_policy'].get('timezone','Asia/Ho_Chi_Minh'))).date()
@@ -185,7 +190,14 @@ def workflow_finished(store,*,desktop_lock,now=None):
     blocked=any(x['publish'].get('status')=='blocked' for x in out['published']) or any(
         x.get('status')=='held_publish_exception' for x in out['held'])  # an exception stops the run like blocked (r132)
     out['celebrity_library']=_library_boundary(store,desktop_lock,stopped)
+    out['theme_library']=_theme_library_boundary(store,stopped)
     return {'revision':REVISION,'status':'blocked' if blocked else 'held' if out['held'] or unresolved else 'workflow_finished','enrollment_sha256':ident['sha256'],**out,'unresolved_jobs':unresolved,'quality_pass_claimed':False}
+
+def _theme_library_boundary(store,stopped):
+    """theme-library-r1 exact-byte library copies of delivered carousels, under the caller's held lock; isolated."""
+    if stopped:return {'status':'held_after_blocked_publish'}
+    import desktop_delivery
+    return desktop_delivery.theme_library_maintenance(store,dry_run=False)
 
 def _library_boundary(store,desktop_lock,stopped):
     """Consume only recorded exact celebrity mirror obligations under this held lock; reported apart from dated publishing."""

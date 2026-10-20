@@ -204,6 +204,10 @@ def prepare_payload(plan, root=ROOT, automatic=False, guide_path=None, *, authen
     from row_product_group import KEY as ROW_GROUP, UNSUPPORTED as ROW_VIDEO
     if ROW_GROUP in plan:
         raise ValueError(ROW_VIDEO)
+    import handbag_video_inputs as selected_inputs
+    from product_types import product_type as category_of
+    if selected_inputs.KEY in plan and category_of(plan) != 'handbag':
+        raise ValueError('Selected authentic video inputs support handbag plans only')
     from video_checklist import opted_in as checklist_opted_in
     concise = checklist_opted_in(plan)
     parameters=plan.get('parameters',{})
@@ -317,6 +321,9 @@ def prepare_payload(plan, root=ROOT, automatic=False, guide_path=None, *, authen
     if creative and creative['sha256'] == hashlib.sha256(guide_path.read_bytes()).hexdigest():
         raise ValueError('Creative original cannot duplicate the planning guide')
     verify_creative_payload(payload, inspiration)
+    if selected_inputs.KEY in plan:  # the whole actual input sequence: selected originals, studio, creative, guide
+        selected_inputs.verify_payload(plan, payload['content'], hashlib.sha256(studio_bytes).hexdigest(),
+                                       creative['sha256'] if creative else None, hashlib.sha256(guide_path.read_bytes()).hexdigest())
     if len(json.dumps(payload).encode())>=64*1024*1024: raise ValueError('Request too large')
     return payload
 
@@ -415,6 +422,7 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
         raise ValueError('Creative context changed; prepare a new plan')
     h=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
     from video_studio_selection import validate as validate_studio, submitted_source
+    import handbag_video_inputs as selected_inputs
     studio_source=submitted_source(validate_studio(p,root)[0])  # AGENTS r140: the animated studio and its gate pin travel with the video
     if payload['duration']==12 and ev.get('motion_brief',{}).get('format')!='feature':
         raise ValueError('Current motion brief must select feature')
@@ -443,6 +451,7 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
         'crop_boxes':guide_record['crop_boxes'],'product_safe_box':guide_record['product_safe_box'],
         'product_references':p.get('references',[]),'studio_selection':p['studio_selection'],'studio_source':studio_source,
         **({'video_prompt_revision':p['video_prompt_revision']} if p.get('video_prompt_revision') else {}),
+        **(selected_inputs.composition(p,payload['content']) if selected_inputs.KEY in p else {}),
         **({'authentic_input_encoding': authentic_encoding} if authentic_encoding else {}),
         **({'creative_input': creative_input} if creative_input else {})},indent=2)+'\n')
     # Last gate before spending: the switch or authorization may have changed during preparation.
@@ -464,6 +473,12 @@ def submit(plan_path, request_id, root=ROOT, db=DB):
             from production_scope import require_new_production
             require_new_production(root,job,purpose='video submission')  # live exact-Quentin row again (AGENTS r128)
             refuse_joint_video(root,job,json.loads((root/f'data/state/reviews/{job}.json').read_text()),p)  # adopted after the reservation: release it, send nothing
+            if selected_inputs.KEY in p:  # fresh canonical originals, record, whole actual input sequence and its composition
+                if hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()!=h:
+                    raise ValueError('Prepared payload changed before submission')
+                selected_inputs.recheck(p,root,json.loads((root/f'data/state/reviews/{job}.json').read_text()).get('handbag_identity'),payload['content'],sha(validate_studio(p,root)[1]),
+                    creative_input['sha256'] if creative_input else None,guide_hash,
+                    json.loads((plan_path.parent/'submitted-composition.json').read_text()))
             # Re-run every budget rule against fresh config and activation, excluding this reservation.
             with connect(db) as c:
                 c.execute('BEGIN IMMEDIATE')

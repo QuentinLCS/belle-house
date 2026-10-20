@@ -27,7 +27,7 @@ class PartialTests(unittest.TestCase):
    aid=role+'-'+profile;native=self.root/(aid+'.png');mobile=self.root/(aid+'-mobile.png');Image.new('RGB',(40,40),(len(aid),0,0)).save(native);Image.new('RGB',(360,360)).save(mobile)
    nativepin=self.pin(aid+'.png',native.read_bytes());mobilepin=self.pin(aid+'-mobile.png',mobile.read_bytes());sha=nativepin['sha256']
    observed={'master_sha256':master,'request_id':chain['request_id'],'scene_contract_sha256':chain['contract_sha256']}
-   qa={'status':'needs_review','sha256':sha,'context':'ctx','reviewer':'independent gpt-6.1-sol','checked_at':'2026-10-09','image_qa_revision':'image-observed-qa-r1','checks':{k:True for k in ('native_visual_inspection','actual_360_visual_inspection','label_fidelity','full_frame_crop','factual_content_complete')},'critical_findings':[],'observed':observed}
+   qa={'status':'needs_review','sha256':sha,'context':'ctx','reviewer':'independent-review-task','checked_at':'2026-10-09','image_qa_revision':'image-observed-qa-r1','checks':{k:True for k in ('native_visual_inspection','actual_360_visual_inspection','label_fidelity','full_frame_crop','factual_content_complete')},'critical_findings':[],'observed':observed}
    qa['upfront_output_qa']=self.pin(aid+'-report.json',{'schema':'independent-upfront-derivative-qa-r1','job':self.j['id'],'assets':[{'asset_id':aid,'native':nativepin,'mobile':mobilepin,'qa_status':'passed','observations':'Complete authentic item and necessary contact inspected in actual native and mobile outputs.'}]})
    for key in ('source_qa','preview_index','frozen_preview'):qa[key]=self.pin(aid+'-'+key+'.json',{'fixture':key})
    proof=self.pin(aid+'-patch.json',{'assets':[{'id':aid,'qa':qa}]})

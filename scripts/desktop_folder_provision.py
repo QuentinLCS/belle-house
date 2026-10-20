@@ -453,9 +453,19 @@ def provision_source_carousel(root,cfg,request,*,dry_run=False,id_reader=None):
     for expected in chain:
         parent=parent/expected['name']
         require(not parent.is_symlink() and parent.is_dir() and parent.resolve().is_relative_to(mount.resolve()) and id_reader(parent)==expected['id'],'Source carousel parent moved or changed')
-    leaf=source_carousel.leaf_name(raw)
+    companion=source_carousel.is_companion(binding)
+    leaf=source_carousel.leaf_name(raw,companion=companion)
     require(request['folder_name']==leaf,'Requested leaf name differs from the deterministic carousel name')
     target=parent/leaf;deny_path(cfg,target);deny_archived_target(root,target)
+    if companion:
+        # r144 proposal: the job's owned product leaf is never adopted, renamed or reused as the carousel leaf.
+        product=cfg['desktop_delivery'].get('verified_chains',{}).get(raw['id'])
+        require(isinstance(product,list) and len(product)==5 and product[:4]==chain,'Companion carousel needs the job\'s own verified product chain beside it')
+        require(product[-1]['name']!=leaf,'Companion carousel leaf would collide with the product leaf name')
+        if target.exists():
+            try:existing=id_reader(target)
+            except OSError:existing=None
+            require(existing!=product[-1]['id'],'Companion carousel leaf would reuse the product leaf Drive ID')
     token=dd.digest(request);journal=root/'data/state/folder-provisioning'/f'{token}.json'
     receipt=json.loads(journal.read_text()) if journal.exists() else {'request_digest':token,'jobs':{}}
     job=raw['id'];prior=receipt['jobs'].get(job)
@@ -478,6 +488,8 @@ def provision_source_carousel(root,cfg,request,*,dry_run=False,id_reader=None):
         result.update(id=remote,status='local_identity_bound',
                       route={'id':remote,'parent_id':chain[-1]['id'],'level':'source_carousel','job':job,
                              'binding_sha256':cd['binding_sha256'],'folder_name':leaf},
-                      verified_chain=chain+[{'name':leaf,'id':remote}])
+                      verified_chain=chain+[{'name':leaf,'id':remote}],
+                      # Root binds route and verified_chain under this key (the job id, or job + '#source-carousel').
+                      **({'route_key':cd['route_key']} if companion else {}))
     save(journal,receipt)
     return {'status':'local_folder_provisioning','receipt':str(journal),**receipt,'cloud_verification':'Remote name/parent/ID readback required before root binds the route and enrolls delivery.'}

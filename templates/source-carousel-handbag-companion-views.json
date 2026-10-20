@@ -1,0 +1,209 @@
+{
+  "_comment": "r144 proposal template for production_scope.carousels.<job> with view_profile handbag-exact-views-front-strap-interior-r1 and ordinary_companion: one exact handbag in exactly three members, in order front (\"Bag front\"), strap (\"strap\") and interior (\"interior\"), quoted from the sheet list \"Bag front, strap and interior.\", beside the job's already-delivered ordinary family (the job stays ordinary). No CTA line. user_grant pins a companion-carousel-user-grant-r1 record root writes only after Quentin's explicit request. Root applies the real binding through scripts/state_patch.py and binds the leaf route and verified chain under <job>#source-carousel. Remove this _comment key.",
+  "kind": "source_product_carousel",
+  "revision": "source-product-carousel-r1",
+  "view_profile": "handbag-exact-views-front-strap-interior-r1",
+  "ordinary_companion": {
+    "revision": "ordinary-companion-carousel-r1",
+    "user_grant": {
+      "path": "<relative path to the user grant record>",
+      "sha256": "<64-hex>"
+    }
+  },
+  "status": "approved",
+  "source_row": 129,
+  "brief_revision": "<64-hex brief_revision of the live row>",
+  "source_file_id": "<workbook Drive file id>",
+  "source_tab": "<workbook tab>",
+  "source_sha256": "<64-hex live workbook sha256>",
+  "assignment": "Quentin",
+  "instruction_receipt": {
+    "path": "<relative path to the scoped instruction receipt>",
+    "sha256": "<64-hex>"
+  },
+  "supersedes_hold_reason": null,
+  "format_decision": {
+    "kind": "root_carousel_choice",
+    "size": [
+      1080,
+      1350
+    ],
+    "profile": "carousel-4x5",
+    "member_count": 3,
+    "item_count": 1,
+    "recovered_history": false,
+    "basis": {
+      "kind": "sheet_quote",
+      "column": "Graphic Designer Task",
+      "text": "Bag front, strap and interior"
+    }
+  },
+  "sections": [],
+  "items": [
+    {
+      "id": "<item slug>",
+      "section": null,
+      "sheet_name": {
+        "text": "<exact product name>",
+        "basis": {
+          "kind": "sheet_quote",
+          "column": "Product / Topic"
+        }
+      },
+      "brand": "<brand with a QA-passed logo registry entry>",
+      "identity": {
+        "brand": "<brand>",
+        "product_name": "<review handbag_identity.product_name>",
+        "product_type": "handbag",
+        "colour": "<review handbag_identity.identity.color.value>",
+        "review": {
+          "path": "data/state/reviews/<job>.json",
+          "sha256": "<64-hex>"
+        },
+        "originals": [
+          {
+            "path": "<review reference path>",
+            "sha256": "<64-hex>"
+          }
+        ]
+      }
+    }
+  ],
+  "members": [
+    {
+      "id": "front",
+      "index": 1,
+      "kind": "view",
+      "section": null,
+      "slug": "bag-front",
+      "item_ids": [
+        "<item slug>"
+      ],
+      "view": {
+        "kind": "front",
+        "text": "Bag front",
+        "basis": {
+          "kind": "sheet_quote",
+          "column": "Graphic Designer Task"
+        }
+      },
+      "text_lines": [
+        {
+          "role": "item",
+          "text": "<exact product name>",
+          "basis": {
+            "kind": "sheet_quote",
+            "column": "Product / Topic"
+          }
+        }
+      ],
+      "decor": [],
+      "lighting": {
+        "lighting_choice_revision": "lighting-choice-r1",
+        "light_setup": "<typed light_setup>",
+        "sources": [
+          {
+            "role": "key",
+            "colour": "<key colour>"
+          }
+        ],
+        "palette": [
+          "<backdrop colour>"
+        ]
+      }
+    },
+    {
+      "id": "strap",
+      "index": 2,
+      "kind": "view",
+      "section": null,
+      "slug": "strap",
+      "item_ids": [
+        "<item slug>"
+      ],
+      "view": {
+        "kind": "strap",
+        "text": "strap",
+        "basis": {
+          "kind": "sheet_quote",
+          "column": "Graphic Designer Task"
+        }
+      },
+      "text_lines": [
+        {
+          "role": "item",
+          "text": "<exact product name>",
+          "basis": {
+            "kind": "sheet_quote",
+            "column": "Product / Topic"
+          }
+        }
+      ],
+      "decor": [],
+      "lighting": {
+        "lighting_choice_revision": "lighting-choice-r1",
+        "light_setup": "<typed light_setup>",
+        "sources": [
+          {
+            "role": "key",
+            "colour": "<key colour>"
+          }
+        ],
+        "palette": [
+          "<backdrop colour>"
+        ]
+      }
+    },
+    {
+      "id": "interior",
+      "index": 3,
+      "kind": "view",
+      "section": null,
+      "slug": "interior",
+      "item_ids": [
+        "<item slug>"
+      ],
+      "view": {
+        "kind": "interior",
+        "text": "interior",
+        "basis": {
+          "kind": "sheet_quote",
+          "column": "Graphic Designer Task"
+        }
+      },
+      "text_lines": [
+        {
+          "role": "item",
+          "text": "<exact product name>",
+          "basis": {
+            "kind": "sheet_quote",
+            "column": "Product / Topic"
+          }
+        }
+      ],
+      "decor": [],
+      "lighting": {
+        "lighting_choice_revision": "lighting-choice-r1",
+        "light_setup": "<typed light_setup>",
+        "sources": [
+          {
+            "role": "key",
+            "colour": "<key colour>"
+          }
+        ],
+        "palette": [
+          "<backdrop colour>"
+        ]
+      }
+    }
+  ],
+  "caption_claims": [],
+  "slug": "<kebab-case carousel slug>",
+  "scene_theme": {
+    "text": "<at most three sheet words, e.g. Bright neutral background>",
+    "basis": {
+      "kind": "sheet_quote",
+      "column": "Graphic Designer Task"
+    }
+  }
+}

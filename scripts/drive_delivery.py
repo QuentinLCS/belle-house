@@ -51,6 +51,12 @@ def asset_slot(asset):
             raise ValueError('Handbag cards require product-details identity without perfume aliases')
     alias=legacy_notes_delivery(asset)
     if alias:return alias['slot']
+    if (isinstance(asset.get('role'),str) and re.fullmatch(r'carousel-(0[1-9]|10)',asset['role'])
+            and asset.get('export_profile')=='carousel-1x1'):
+        # AGENTS r147 proposal: carousel-NN:carousel-4x5 is the slide's stable historical slot identity, an opaque key
+        # independent of its actual format, so a square re-render replaces the same Drive file in place.
+        # source_carousel.verify_member derives the carousel-1x1 profile from the verified render receipt.
+        return asset['role']+':carousel-4x5'
     slot=asset['role']+':'+asset.get('export_profile',asset['role'])
     variant=asset.get('photo_variant')
     if variant:

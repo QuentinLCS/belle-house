@@ -1,0 +1,13 @@
+{
+  "handbag_video_inputs": {
+    "revision": "handbag-selected-authentic-inputs-r1",
+    "identity_sha256": "REQUIRED: handbag_video_inputs.identity_sha256(plan.handbag_identity); the full adopted review identity, unchanged",
+    "selected": [
+      {"id": "REQUIRED: canonical reference id", "path": "REQUIRED: its exact canonical path", "sha256": "REQUIRED: its exact canonical sha256"},
+      {"id": "OPTIONAL second canonical reference id", "path": "exact canonical path", "sha256": "exact canonical sha256"}
+    ],
+    "visible_views": ["front", "REQUIRED: equal to handbag_views, every view shown by a selected original"],
+    "product_state": "closed | open (open requires an interior view shown by a selected original)",
+    "support_attestation": "REQUIRED (40+ chars): the source reviewer's statement of which selected original shows each depicted view, the colour, material, hardware, branding and each visible handle/strap"
+  }
+}

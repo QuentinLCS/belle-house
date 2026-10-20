@@ -81,10 +81,20 @@ class GateRecordTests(unittest.TestCase):
         self.assertEqual(self.build('pass', visual(direction='uncertain'))['status'], 'fail')
 
     def test_visual_check_shape(self):
-        for bad, message in ((visual(master='x' * 64), 'another master'), ({**visual(), 'model': 'other'}, 'GPT-6.1 Sol Medium'),
+        for bad, message in ((visual(master='x' * 64), 'another master'), ({**visual(), 'model': ''}, 'provenance'),
                              (visual(verdict='fail'), 'names its defect'), ({**visual(), 'extra': 1}, 'exactly')):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
                 self.build('pass', bad)
+
+    def test_reviewer_routing_is_external_but_provenance_and_identity_still_apply(self):
+        review = {**visual(), 'reviewer': 'independent-review-task', 'model': 'claude-opus-5-5',
+                  'reasoning_effort': 'high'}
+        self.assertEqual(self.build('pass', review)['visual_identity'], review)
+        self.assertEqual(self.build('fail', review)['status'], 'fail')
+        for key in ('reviewer', 'model', 'reasoning_effort'):
+            for invalid in (' ', None, 1):
+                with self.subTest(key=key, value=invalid), self.assertRaisesRegex(ValueError, 'provenance'):
+                    self.build('pass', {**review, key: invalid})
 
     def test_export_requires_a_passing_record_for_this_master(self):
         unmarked = {k: v for k, v in CONTRACT.items() if k != 'print_orientation_revision'}
