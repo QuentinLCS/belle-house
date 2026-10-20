@@ -730,6 +730,26 @@ def adopt_split(plan, catalog, cfg, reason, root=ROOT):
     return plan
 
 
+def adopt_logo_slot(plan, revision, cfg):
+    """Mark an unreleased split plan for the stacked-lockup logo slot before rerendering.
+
+    Selection, seed, moods and release timing stay; the superseded render and its QA
+    verdict move to render_history, and the new render gets its own folder.
+    """
+    from collection_split import LOGO_SLOT_REVISION
+    if revision != LOGO_SLOT_REVISION or layout_name(plan, cfg) != 'split_list':
+        raise ValueError('The logo slot revision applies to split-list collections only')
+    if plan.get('status') == 'released' or plan.get('released_at'):
+        raise ValueError('Preserve delivered history; do not rerender a released plan')
+    if plan.get('logo_slot_revision') not in (None, revision):
+        raise ValueError('Plan already carries a different logo slot revision')
+    if plan.get('logo_slot_revision') != revision:
+        plan.setdefault('render_history', []).append({k: plan[k] for k in
+            ('status', 'exports', 'logo_sha256', 'mood_binding', 'design_binding', 'qa') if k in plan})
+        plan['logo_slot_revision'] = revision
+    return plan
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -737,6 +757,8 @@ def main():
     p = sub.add_parser('plan'); p.add_argument('--posting-date', required=True)
     p = sub.add_parser('plan-elements'); p.add_argument('--spec', required=True)
     p = sub.add_parser('render'); p.add_argument('id')
+    p.add_argument('--logo-slot-revision', choices=['split-list-stacked-lockup-r1'],
+                   help='Opt this unreleased split plan into the stacked-lockup logo slot; keeps the prior render in render_history')
     p = sub.add_parser('moods'); p.add_argument('id'); p.add_argument('--spec', required=True)
     p = sub.add_parser('cancel'); p.add_argument('id'); p.add_argument('--reason', required=True)
     p = sub.add_parser('adopt-split'); p.add_argument('--reason', required=True)
@@ -782,7 +804,10 @@ def main():
                 plan.pop('qa', None)
                 plan.pop('mood_binding', None)
             else:
-                plan.update(render(plan, current_products(plan, catalog, cfg), cfg))
+                products = current_products(plan, catalog, cfg)
+                if args.logo_slot_revision:
+                    adopt_logo_slot(plan, args.logo_slot_revision, cfg)
+                plan.update(render(plan, products, cfg))
                 plan.pop('qa', None)
             write_json(ROOT / cfg['ledger'], ledger)
             result = plan

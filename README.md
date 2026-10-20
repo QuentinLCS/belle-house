@@ -1,6 +1,6 @@
 # Belle House creative studio
 
-Local review website, read-only schedule intake, image/video production by an orchestrator with focused sub-agents ([agents/](agents/README.md)), automatic short-video generation within budget, and a background Google Drive delivery worker. Current rules live in [AGENTS.md](AGENTS.md) (see its "Current values at a glance" table).
+Local review website, read-only schedule intake, image/video production following the organization workflow and [production briefs](agents/README.md), automatic short-video generation within budget, and a background Google Drive delivery worker. Current rules live in [AGENTS.md](AGENTS.md) (see its "Current values at a glance" table).
 
 - **Delivery:** a LaunchAgent runs `scripts/desktop_delivery.py tick` every minute and releases accepted, QA-passed files into the signed-in Google Drive desktop mount. See [desktop delivery](docs/desktop-delivery.md).
 - **Acceptance:** complete sets are accepted automatically after exact-file QA; a comment or rejection holds them.

@@ -14,4 +14,4 @@ Write only assigned assessment/spec files under `assets/products/<product>/` or 
 
 Compile with `.venv/bin/python scripts/product_details.py SPEC NEW_OUTPUT_DIR`; preserve exact source identity and translation bindings.
 
-Handoff the exact spec path/hash, source identity descriptor, fact/reference bindings, rights-cleared illustration crops or explicit text-only choices, and unknown/missing evidence. Final independent QA uses a fresh Codex reviewer while Claude review is disabled.
+Handoff the exact spec path/hash, source identity descriptor, fact/reference bindings, rights-cleared illustration crops or explicit text-only choices, and unknown/missing evidence. Final independent QA uses a reviewer who did not create or compose the output, selected through the organization workflow.

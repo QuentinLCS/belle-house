@@ -662,7 +662,8 @@ def new_assets(store, group, job):
                 and proof.get('sha256') == a['file']['sha256'] and proof.get('context') == job['review_context']
                 and proof.get('master_sha256') == a['master_sha256']
                 and proof.get('request_id') == chain['request_id'] and proof.get('scene_contract_sha256') == chain['contract_sha256']
-                and proof.get('independent_review') is True and proof.get('reviewer_model') == 'gpt-6.1-sol'
+                and proof.get('independent_review') is True
+                and isinstance(proof.get('reviewer_model'),str) and proof['reviewer_model'].strip()
                 and proof.get('reviewer') and proof.get('native_inspected') is True and proof.get('mobile_inspected') is True
                 and proof.get('whole_product_contained') is True and proof.get('source_report'),
                 'Exact independent whole-item native/mobile file proof missing')
@@ -1316,7 +1317,7 @@ def validate_pending_sources(store,group,job,assets):
         proof=read(pinned(entry['independent_failed_crop']))
         role=entry['slot'].split(':')[0];cohort=[a for a in assets if a['role']==role];master=cohort[0]['master_sha256']
         require((store.root/cohort[0]['generation_binding']).resolve()==pinned(proof['binding']).resolve(), 'Failed crop binding differs from actual requested role cohort')
-        require(proof.get('revision')=='retained-pending-file-qa-r1' and proof.get('job')==job['id'] and proof.get('slot')==entry['slot'] and proof.get('context')==job['review_context'] and proof.get('master_sha256')==master and proof.get('independent_review') is True and proof.get('reviewer_model')=='gpt-6.1-sol' and proof.get('reviewer') and proof.get('native_inspected') is True and proof.get('mobile_inspected') is True and proof.get('whole_product_contained') is False and proof.get('failure_reason') and proof.get('authorized_attempt'), 'Genuine inspected failed story crop and attempted master required')
+        require(proof.get('revision')=='retained-pending-file-qa-r1' and proof.get('job')==job['id'] and proof.get('slot')==entry['slot'] and proof.get('context')==job['review_context'] and proof.get('master_sha256')==master and proof.get('independent_review') is True and isinstance(proof.get('reviewer_model'),str) and proof['reviewer_model'].strip() and proof.get('reviewer') and proof.get('native_inspected') is True and proof.get('mobile_inspected') is True and proof.get('whole_product_contained') is False and proof.get('failure_reason') and proof.get('authorized_attempt'), 'Genuine inspected failed story crop and attempted master required')
         native=pinned(proof['native']);pinned(proof['mobile']);pinned(proof['source_report']);pinned(proof['authorized_attempt'])
         require(desktop.sha(native)==proof['sha256'], 'Pending failed crop bytes changed')
         chain=image_request.verify_chain(pinned(proof['binding']),root=store.root,expected_master_sha256=master)

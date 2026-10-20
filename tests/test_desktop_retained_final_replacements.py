@@ -205,7 +205,7 @@ class RetainedFamilyTests(unittest.TestCase):
             proof=self.root/(a['asset_id']+'-qa.json')
             self.save(proof,{'revision':'retained-replacement-file-qa-r1','job':self.jid,'asset_id':a['asset_id'],'sha256':sha,
                 'context':context,'master_sha256':master,'request_id':'request','scene_contract_sha256':'contract',
-                'independent_review':True,'reviewer_model':'gpt-6.1-sol','reviewer':'qa-agent','native_inspected':True,
+                'independent_review':True,'reviewer_model':'claude-opus-5-5','reviewer':'qa-agent','native_inspected':True,
                 'mobile_inspected':True,'whole_product_contained':True,'source_report':retained.pin(source_report),
                 'native':retained.pin(native),'mobile':retained.pin(native),
                 **({'card_scene_sha256':a['card_scene_sha256']} if a['role']=='notes' else {})})

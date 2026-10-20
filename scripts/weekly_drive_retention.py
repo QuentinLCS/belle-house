@@ -1,5 +1,6 @@
 """Calendar retention and locked connector handoff; never recursively unlink Drive files."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -179,6 +180,143 @@ def save(path, body):
 
 RESOLVED = ('delete_acknowledged_and_absent', 'excluded_not_owned_or_inactive')
 
+# AGENTS r141: one-off route for the week of 19 October 2026 only. Quentin deleted 12-10-2026 to 18-10-2026
+# by hand and answered "done"; the connector session was unavailable. It records his attestation and the
+# mount's absence, never a remote or permanent deletion, and reuses the 16 October connector exclusion of
+# the September week without a fresh ownership claim.
+MANUAL_STATUS = 'completed_by_user_attestation'
+MANUAL_REVISION = 'manual-user-attestation-20261019-r2'
+RECEIPTS = 'data/state/weekly-drive-retention'
+MANUAL = {
+    'week_cutoff': '2026-10-19',
+    'attestation': {'quote': 'done', 'reported_at': '2026-10-19T03:51:22.869000+00:00',
+                    'message_item_id': 'turn-item:message:e873b52d-8a7a-4730-b856-236374ba017b',
+                    'timestamp_source': 'T3 Code user-message item updatedAt, read by root',
+                    'channel': 'T3 Code conversation with root', 'recorded_by': 'root',
+                    'cryptographic_proof': False},
+    'pre_scan': (RECEIPTS + '/2026-10-19T03-43-34.197515+00-00.json',
+                 'c403a3317f370dfd479b509b2594fde3950831028e1acb1ff6c12277b165d25f'),
+    'exclusion': (RECEIPTS + '/2026-10-16T02-03-29.739774+00-00.json',
+                  '560ad7660b73910e7b06a36cc9f80ce1bca5be82918a51b16e8903b320c82250'),
+    'removed': ('1unrMaQoJ26K9b24gA2E7jSUrHaWAoCB-', '12-10-2026 to 18-10-2026'),
+    'excluded': ('1_ccrDZMGrX9WMr6xYZoERF1enjnXO8EM', '21-09-2026 to 27-09-2026'),
+}
+UNVERIFIED_REMOTE = {'connector_delete_acknowledged': False, 'exact_id_metadata_404': False,
+                     'parent_listing_readback': False, 'permanent_deletion_verified': False,
+                     'trash_state': 'unverified', 'ownership_verified': False, 'deleted_by': 'unverified'}
+
+
+def _pinned(root, rel, sha):
+    raw = (root / rel).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise ValueError('Pinned retention receipt changed: ' + rel)
+    return json.loads(raw)
+
+
+def _pin(key):
+    return dict(zip(('receipt', 'sha256'), MANUAL[key]))
+
+
+def manual_check(root, cfg, at=None, id_reader=None):
+    """Re-prove the r141 scope from the pinned receipts and a fresh mount scan; trusts no saved report."""
+    if monday(cfg, at).isoformat() != MANUAL['week_cutoff']:
+        raise ValueError('Manual retention confirmation covers only the week of ' + MANUAL['week_cutoff']
+                         + '; run the Codex Desktop retention session')
+    if pending_receipts(root):
+        raise ValueError('Reconcile interrupted weekly deletions in the Codex Desktop retention session first')
+    pre, prior = _pinned(root, *MANUAL['pre_scan']), _pinned(root, *MANUAL['exclusion'])
+    (rid, rname), (xid, xname) = MANUAL['removed'], MANUAL['excluded']
+    by_id = {c['id']: c for c in pre.get('candidates', [])}
+    if (pre.get('status') != 'pending' or pre.get('week_cutoff') != MANUAL['week_cutoff'] or pre.get('entries') != {}
+            or pre.get('unresolved_previous') != [] or len(pre.get('candidates', [])) != 2 or set(by_id) != {rid, xid}
+            or by_id[rid]['name'] != rname or by_id[xid]['name'] != xname):
+        raise ValueError('Pre-cleanup scan differs from the manual confirmation scope')
+    record = prior.get('entries', {}).get(xid, {})
+    if (prior.get('status') != 'completed' or record.get('status') != 'excluded_not_owned_or_inactive'
+            or record.get('entry') != by_id[xid]):
+        raise ValueError('Prior connector exclusion differs from the pre-cleanup candidate')
+    fresh = scan(cfg, id_reader=id_reader, at=at)
+    if fresh['candidates'] != [record['entry']]:
+        raise ValueError('Weekly folders now due for retention: ' + ', '.join(c['name'] for c in fresh['candidates'])
+                         + '; run the Codex Desktop retention session')
+    import desktop_delivery as desktop
+    removed, posts = by_id[rid], Path(cfg['desktop_delivery']['delivery_root']) / 'Facebook Posts'
+    week = Path(removed['path']); month = week.parent
+    if (month.parent != posts or month.name != removed['month_name'] or week.name != rname or os.path.lexists(week)
+            or month.is_symlink() or not month.is_dir() or (id_reader or desktop.drive_id)(month) != removed['month_id']):
+        raise ValueError('Removed week must stay absent beneath its unchanged month folder on the mount')
+    return removed, record, fresh, datetime.fromisoformat(pre['started_at'])
+
+
+def _manual_order(pre_started, observed, now):
+    attested = datetime.fromisoformat(MANUAL['attestation']['reported_at'])
+    if observed.tzinfo is None or not pre_started < attested <= observed <= now:
+        raise ValueError('The attestation must follow the pre-cleanup scan and precede the observation, '
+                         'which cannot be in the future')
+
+
+def _manual_body(removed, record, ignored, observed_at):
+    """The one record r141 allows; require_preflight rebuilds it and compares it whole."""
+    return {'status': MANUAL_STATUS, 'revision': MANUAL_REVISION, 'basis': 'AGENTS r141',
+            'week_cutoff': MANUAL['week_cutoff'], 'started_at': observed_at, 'completed_at': observed_at,
+            'receipt': RECEIPTS + '/' + observed_at.replace(':', '-') + '.json',
+            'candidates': [record['entry']], 'ignored': ignored, 'unresolved_previous': [],
+            'entries': {record['entry']['id']: {**record, 'fresh_ownership_claim': False, 'reused_from': _pin('exclusion')},
+                        removed['id']: {'status': 'user_reported_deleted_absent_on_mount', 'entry': removed}},
+            'manual_confirmation': {
+                'user_attestation': dict(MANUAL['attestation']),
+                'pre_cleanup_scan': _pin('pre_scan'),
+                'local_observation': {'removed_path_absent_on_mount': True, 'removed_path': removed['path'],
+                                      'month_folder_present_same_id': True, 'month_id': removed['month_id'],
+                                      'observed_at': observed_at},
+                'remote_verification': dict(UNVERIFIED_REMOTE)}}
+
+
+def manual_validate(root, cfg, report, at=None, id_reader=None):
+    """require_preflight's r141 branch: fresh scope proof, then the exact record and its immutable receipt."""
+    removed, record, _, pre_started = manual_check(root, cfg, at, id_reader)
+    try:
+        observed_at = report['completed_at']
+        _manual_order(pre_started, datetime.fromisoformat(observed_at), at or datetime.now(timezone.utc))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError('Manual retention record has no valid completion time: ' + str(exc))
+    ignored = report.get('ignored')
+    if not isinstance(ignored, list) or report != _manual_body(removed, record, ignored, observed_at):
+        raise ValueError('Manual retention record differs from its pinned r141 scope')
+    receipt = root / report['receipt']
+    if (receipt.is_symlink() or not receipt.is_file() or receipt.parent.resolve() != (root / RECEIPTS).resolve()
+            or receipt.read_bytes() != (root / STATE).read_bytes()):
+        raise ValueError('Manual retention record differs from its immutable receipt')
+
+
+def record_manual(root, user_quote, reported_at, message_item, at=None, id_reader=None):
+    """Root records the r141 attestation once, under the desktop lock; writes nothing when any check fails."""
+    import state_patch
+    root = Path(root)
+    with state_patch.desktop_transaction(root, wait_seconds=1):
+        cfg = json.loads((root / 'config/workflow.json').read_text())
+        if not policy(cfg):
+            raise ValueError('Retention policy disabled')
+        now = at or datetime.now(timezone.utc)
+        pinned = MANUAL['attestation']
+        try:
+            same_time = datetime.fromisoformat(reported_at) == datetime.fromisoformat(pinned['reported_at'])
+        except (TypeError, ValueError):
+            same_time = False
+        if user_quote != pinned['quote'] or message_item != pinned['message_item_id'] or not same_time:
+            raise ValueError('Exact pinned user attestation (quote, message item, time) required')
+        state = root / STATE
+        if not state.is_file() or hashlib.sha256(state.read_bytes()).hexdigest() != MANUAL['exclusion'][1]:
+            raise ValueError('Current retention state is not the pinned prior report; nothing recorded')
+        removed, record, fresh, pre_started = manual_check(root, cfg, now, id_reader)
+        _manual_order(pre_started, now, now)
+        body = _manual_body(removed, record, fresh['ignored'], now.isoformat())
+        receipt = root / body['receipt']
+        if receipt.exists():
+            raise ValueError('Receipt already exists')
+        save(receipt, body); save(state, body)
+        return {'status': MANUAL_STATUS, 'receipt': str(receipt), 'remote_verification': UNVERIFIED_REMOTE}
+
 
 def require_preflight(root, cfg, at=None, id_reader=None):
     """AGENTS r139: this week's completed session still covers every due weekly folder. Only the personal
@@ -193,6 +331,11 @@ def require_preflight(root, cfg, at=None, id_reader=None):
         completed = datetime.fromisoformat(report['completed_at'])
     except (KeyError, ValueError, TypeError):
         completed = None
+    if report.get('status') == MANUAL_STATUS:
+        manual_validate(root, cfg, report, at, id_reader)  # AGENTS r141 one-off; next Monday holds for the session
+        return
+    if 'manual_confirmation' in report or report.get('revision') == MANUAL_REVISION:
+        raise ValueError('Manual retention record differs from its pinned r141 scope')
     if (report.get('status') != 'completed' or report.get('week_cutoff') != monday(cfg, at).isoformat()
             or completed is None or completed > now):
         raise ValueError('Run the weekly retention session (Codex Desktop connector) for this week before beginning this workflow')
@@ -355,9 +498,14 @@ def _session_locked(root):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['scan', 'session'])
+    parser.add_argument('command', choices=['scan', 'session', 'manual-confirm'])
+    parser.add_argument('--user-quote', help='manual-confirm only (AGENTS r141)')
+    parser.add_argument('--reported-at', help='manual-confirm only: ISO time of the user attestation')
+    parser.add_argument('--message-item', help='manual-confirm only: T3 Code message item of the attestation')
     args = parser.parse_args()
     if args.command == 'session':
         session()
+    elif args.command == 'manual-confirm':
+        print(json.dumps(record_manual(ROOT, args.user_quote, args.reported_at, args.message_item), indent=2))
     else:
         print(json.dumps(scan(json.loads((ROOT / 'config/workflow.json').read_text())), indent=2))

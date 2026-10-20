@@ -240,16 +240,18 @@ def live_check(root,queue,cfg,raw,source,live):
     require(isinstance(parsed,dict) and _canonical(_exclusions(parsed,[r['date']])[r['date']])==proof['exclusions_sha256'][r['date']],'live Simon/real-footage exclusions changed: '+r['date'])
     return {'hop':hops[i][0],'job':raw['id'],'source_row':r['to_row']}
 
-def project_job(root,queue,cfg,j,anchor):
+def project_job(root,queue,cfg,j,anchor,allow_carousel=False):
     """j as it stood at the older workbook `anchor`, through the verified enrolled chain; read-only.
 
     Returns j itself when no projection applies (same workbook, no enrollment, anchor not earlier on the
     chain), so existing checks fail with their own messages. Only source_row, source_sha256,
     source_assignment and the review source_binding of the returned copy change.
+    allow_carousel: production_scope.require_carousel views a source carousel's queue job at its binding's
+    pinned workbook (provenance only; this module still authorizes no generation or retry).
     """
     if anchor==j.get('source_sha256'):return j
     require(not j.get('editorial_binding_sha256'),'editorial members never use row movement')
-    require(not j.get('carousel_binding_sha256'),'carousel members never use row movement')
+    require(allow_carousel or not j.get('carousel_binding_sha256'),'carousel members never use row movement')
     root=Path(root).resolve();hops,nodes=chain(root,queue)
     if not hops or anchor not in nodes or j.get('source_sha256') not in nodes:return j
     ia,ij=nodes.index(anchor),nodes.index(j['source_sha256'])

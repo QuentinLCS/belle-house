@@ -106,6 +106,17 @@ class StatePatchTests(unittest.TestCase):
         self.assertTrue((self.root / 'data/state/state-patch-backups/source-use-audits.json' /
                          (sp.sha(before)[:16] + '.json')).exists())
 
+    def test_completion_cleanup_config_is_orchestrator_only(self):
+        path = self.root / 'data/state/completion-cleanup.json'
+        for role in sp.OWNERSHIP:
+            if role == 'orchestrator':continue
+            with self.assertRaisesRegex(ValueError, 'Only the orchestrator'):
+                sp.apply(path, role, {'set': {'revision': 'completion-cleanup-r1'}}, self.root, basis='t')
+        self.assertFalse(path.exists())
+        sp.apply(path, 'orchestrator', {'set': {'revision': 'completion-cleanup-r1', 'active_jobs': {}}}, self.root,
+                 expect_sha256=sp.sha(b'{}'), basis='root adoption of completion-cleanup-r1')
+        self.assertEqual(self.read(path), {'revision': 'completion-cleanup-r1', 'active_jobs': {}})
+
     def test_automatic_input_copies_receipt_is_the_only_orchestrator_authorization(self):
         auth = self.root / 'data/state/authorizations'; auth.mkdir(parents=True)
         path = auth / 'automatic-input-copies-r1.json'

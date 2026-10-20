@@ -22,6 +22,11 @@ Orchestrator-only brand-logo adoption: {"add_brands": [entry, ...], "revision": 
 on data/state/brand-logos.json appends new verified entries, keeps every existing
 record unchanged, requires an expected SHA-256 and the desktop lock, and validates
 the complete resulting registry against its actual files before any write.
+Orchestrator-only catalog association adoption (catalog_association_adoption.py):
+{"append_catalog_associations": {...}} on the scent-category catalog and
+{"append_source_supplement": {...}} on the full schedule intake. Both append only,
+keep every existing record unchanged except listed production_jobs appends, and
+require an expected SHA-256.
 Use desktop_transaction(root) and pass its desktop_lock handle to apply() for
 worker exclusion across a root-owned sequence. Each file is atomic; this does
 not promise crash-atomic multi-file rollback. Archive/verify old state first.
@@ -63,7 +68,9 @@ ORCHESTRATOR_FILES = ('data/state/image-context-history.json', 'data/state/image
                       'data/state/active-reference-run.json', 'data/state/first-try-delivery-pending.json',
                       'data/state/first-try-generation-attempts.json', 'data/state/first-try-cleanup-completion.json',
                       'data/state/completed-artifact-cleanup-pending.json',
+                      'data/state/completion-cleanup.json',  # completion-cleanup-r1: authority pin and active jobs/directories
                       'data/state/production-batches.json',
+                      'data/state/theme-library.json',  # theme-library-r1 manifest; inert until config enables it
                       'data/state/authorizations/automatic-input-copies-r1.json',  # exact receipts, no directory
                       'data/state/authorizations/automatic-input-copies-r2.json',  # AGENTS r136 row groups
                       'data/state/authorizations/automatic-input-copies-r3.json',  # five listed additional roles
@@ -74,6 +81,9 @@ ORCHESTRATOR_FILES = ('data/state/image-context-history.json', 'data/state/image
 COMPOSITOR_FORBIDDEN = {'qa', 'review', 'approved', 'approval', 'policy_accepted', 'delivery_approved',
                         'image_qa_gate', 'image_qa_required', 'palette_qa_gate', 'palette_qa_required', 'bottle_scale_qa_required', 'bottle_scale_qa_gate', 'fourth_closed_box_required', 'fourth_closed_box_gate', 'celebrity_advisory_gate'}
 BRAND_REGISTRY = 'data/state/brand-logos.json'
+SCENT_CATALOG = 'data/state/scent-category-catalog.json'
+FULL_INTAKE = 'data/state/full-perfumes-schedule-intake.json'
+ADDITIVE_OPS = {'scent_catalog': 'append_catalog_associations', 'full_intake': 'append_source_supplement'}
 # Targets the desktop worker reads under its own lock; writers share that lock.
 DESKTOP_LOCKED = {'config', 'queue', 'source_reconciliations', 'folder_routes', 'brand_logos'}
 
@@ -105,6 +115,10 @@ def target_kind(path, root):
         return 'source_reconciliations'
     if path == (root / BRAND_REGISTRY).resolve():
         return 'brand_logos'
+    if path == (root / SCENT_CATALOG).resolve():
+        return 'scent_catalog'
+    if path == (root / FULL_INTAKE).resolve():
+        return 'full_intake'
     reviews = (root / 'data/state/reviews').resolve()
     if path.parent == reviews and path.suffix == '.json' and not path.name.startswith('.'):
         return 'review'
@@ -113,10 +127,16 @@ def target_kind(path, root):
     if path.parent == (root / 'data/state/day-plans').resolve() and re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json', path.name):
         datetime.strptime(path.stem, '%Y-%m-%d')
         return 'orchestrator_state'
-    raise ValueError('Only config/workflow.json, data/state/reviews/<job>.json and the image ledger/legacy registry/source-use audits, queue/source reconciliations and brand-logo registry are patchable')
+    raise ValueError('Only config/workflow.json, data/state/reviews/<job>.json and the image ledger/legacy registry/source-use audits, queue/source reconciliations, brand-logo registry and additive catalog/intake adoption are patchable')
 
 
 def check(role, kind, patch):
+    if kind in ADDITIVE_OPS:
+        if role != 'orchestrator':
+            raise ValueError('Only the orchestrator may change this shared file')
+        if not isinstance(patch, dict) or set(patch) != {ADDITIVE_OPS[kind]} or not isinstance(patch[ADDITIVE_OPS[kind]], dict):
+            raise ValueError('This file accepts only {"%s": {...}}' % ADDITIVE_OPS[kind])
+        return
     if kind == 'brand_logos':
         if role != 'orchestrator':
             raise ValueError('Only the orchestrator may change this shared file')
@@ -173,6 +193,15 @@ def check(role, kind, patch):
 def merge(current, role, patch):
     if 'replace_document' in patch:
         return patch['replace_document']
+    if 'append_catalog_associations' in patch or 'append_source_supplement' in patch:
+        import sys
+        scripts = str(Path(__file__).resolve().parent)
+        if scripts not in sys.path:
+            sys.path.insert(0, scripts)
+        import catalog_association_adoption as caa
+        if 'append_catalog_associations' in patch:
+            return caa.append_catalog(current, patch['append_catalog_associations'])
+        return caa.append_supplement(current, patch['append_source_supplement'])
     if 'add_brands' in patch:
         if not isinstance(current.get('brands'), list):
             raise ValueError('Brand-logo registry has no brands list')
@@ -226,10 +255,10 @@ def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_secon
     path = canonical(path, root)
     kind = target_kind(path, root)
     check(role, kind, patch)
-    if ('replace_document' in patch or kind == 'brand_logos') and (not isinstance(expect_sha256,str) or not re.fullmatch(r'[0-9a-f]{64}',expect_sha256)):
-        raise ValueError('Document replacement and brand-logo adoption require an exact expected SHA-256')
-    if kind == 'brand_logos' and not path.is_file():
-        raise ValueError('Brand-logo registry must already exist')
+    if ('replace_document' in patch or kind == 'brand_logos' or kind in ADDITIVE_OPS) and (not isinstance(expect_sha256,str) or not re.fullmatch(r'[0-9a-f]{64}',expect_sha256)):
+        raise ValueError('Document replacement and brand-logo/catalog adoption require an exact expected SHA-256')
+    if (kind == 'brand_logos' or kind in ADDITIVE_OPS) and not path.is_file():
+        raise ValueError('Registry/catalog/intake file must already exist')
     if not basis.strip():
         raise ValueError('Record a basis (why this change is made)')
     lock_file = lock_path(kind, path, root)
@@ -275,7 +304,8 @@ def apply(path, role, patch, root=ROOT, expect_sha256=None, basis='', wait_secon
                   'before_sha256': sha(before), 'after_sha256': sha(data),
                   'keys': sorted(patch.get('set', {})), 'assets': [a['id'] for a in patch.get('assets', [])],
                   **({'operation':'replace_document'} if 'replace_document' in patch else {}),
-                  **({'operation':'add_brands','brands_added':[b['id'] for b in patch['add_brands']]} if 'add_brands' in patch else {})}
+                  **({'operation':'add_brands','brands_added':[b['id'] for b in patch['add_brands']]} if 'add_brands' in patch else {}),
+                  **({'operation':ADDITIVE_OPS[kind],'adoption_id':patch[ADDITIVE_OPS[kind]].get('adoption_id')} if kind in ADDITIVE_OPS else {})}
         journal_path = root / 'data/state/state-patches.jsonl'
         def journal(entry):
             with journal_path.open('a') as f:

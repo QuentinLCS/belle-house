@@ -1,0 +1,26 @@
+{
+  "_comment": "AGENTS r142 optional independent visual QA of one rendered handbag view slide (source carousel view_profile handbag-exact-views-r1). A fresh reviewer who did not create the slide inspects the native 1080x1350 slide, its master, the authentic originals and a 360 px preview. Advisory under r113: identity failed, view_matches false, people_present, invented_parts or an incomplete inspection are recorded as known defects and never hold the slide; each finding is recorded too. Remove this _comment key.",
+  "revision": "handbag-view-qa-r1",
+  "job": "2026-10-26-midday",
+  "member_id": "<binding member id, e.g. front>",
+  "view": "<front | chain_detail | side, equal to the member view kind>",
+  "output": {
+    "path": "<render receipt output.path>",
+    "sha256": "<render receipt output_sha256>"
+  },
+  "master_sha256": "<render receipt master_sha256>",
+  "reviewer": "<fresh visual-QA agent>",
+  "creator": "<image-creator agent that made the master>",
+  "inspected": {
+    "native": true,
+    "mobile_360": true
+  },
+  "identity": "<passed | failed: shape, proportions, colour, hardware, chain and JACQUEMUS lettering against the authentic originals>",
+  "view_matches": "<true only when the slide shows the declared view (front, chain detail, side profile)>",
+  "people_present": "<true when any face, person, hand or body appears>",
+  "invented_parts": "<true when any part, link, closure, strap or lettering is not in the originals>",
+  "findings": [
+    "<one trimmed line per advisory observation, e.g. crop trims the chain tail at the right edge>"
+  ],
+  "reviewed_at": "<ISO 8601 timestamp>"
+}

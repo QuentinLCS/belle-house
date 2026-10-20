@@ -18,7 +18,8 @@ def perfume_folder_name(job, product_name):
 def resolve_route(routes, job, cfg, *, editorial=None, carousel=None):
     if carousel is not None:
         # source-product-carousel-r1: only after require_carousel; exact job key and binding, never a fallback.
-        route=routes.get(job['id'])
+        # A companion carousel (r144 proposal) reads its own route key; the job's product route stays untouched.
+        route=routes.get(carousel.get('route_key',job['id']))
         ok=(editorial is None and isinstance(route,dict) and route.get('level')=='source_carousel'
             and route.get('job')==job['id']==carousel.get('job')
             and isinstance(carousel.get('binding_sha256'),str)

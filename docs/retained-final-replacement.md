@@ -84,7 +84,7 @@ name bridge, never a waiver for a different variant or invented historical facts
 Each requested file's `independent_qa` is an actual independent reviewer receipt:
 `revision: retained-replacement-file-qa-r1`, `job`, `asset_id`, `sha256`, `context`,
 `master_sha256`, `request_id`, `scene_contract_sha256`, `independent_review: true`,
-`reviewer_model: gpt-6.1-sol`, `reviewer`, `native_inspected: true`,
+`reviewer_model: <actual configured reviewer model>`, `reviewer`, `native_inspected: true`,
 `mobile_inspected: true`, `whole_product_contained: true`, and `source_report`,
 `native`, `mobile` pins. Native bytes must equal the exact finished asset. The
 current asset's observed QA must independently bind its SHA/context/master/request/

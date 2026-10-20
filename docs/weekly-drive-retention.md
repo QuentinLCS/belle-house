@@ -2,6 +2,16 @@
 
 AGENTS r139: the session below needs the personal account's Codex Desktop Google Drive connector (Advanced Protection blocks other API clients), so run it from Codex Desktop. `reference_run begin` no longer requires it within 30 minutes: it accepts this week's completed session while no deletion is interrupted and a fresh mount scan finds no weekly folder the session has not deleted or excluded. When a new week falls due, run the session once in Codex Desktop, then continue from T3 Code.
 
+**One-off manual confirmation, week of 19 October 2026 (AGENTS r141).** The connector session was unavailable, so Quentin deleted `12-10-2026 to 18-10-2026` (`1unrMaQoJ26K9b24gA2E7jSUrHaWAoCB-`) by hand and answered "done" (T3 Code message item `turn-item:message:e873b52d-8a7a-4730-b856-236374ba017b`, `updatedAt` 2026-10-19T03:51:22.869Z, read by root). Root records that once, under the desktop lock:
+
+```sh
+.venv/bin/python scripts/weekly_drive_retention.py manual-confirm --user-quote done --reported-at 2026-10-19T03:51:22.869Z --message-item turn-item:message:e873b52d-8a7a-4730-b856-236374ba017b
+```
+
+The quote, message item and time must equal the values pinned in the script. It writes only when the cutoff is 2026-10-19; the current state is the pinned 16 October report; the pinned pre-cleanup scan (`2026-10-19T03-43-34.197515+00-00.json`, started before the reply) listed exactly these two weeks; no deletion is interrupted; and a fresh mount scan finds only the unchanged September week `21-09-2026 to 27-09-2026` (`1_ccrDZMGrX9WMr6xYZoERF1enjnXO8EM`) while the October week is absent beneath its unchanged month. That September week reuses the pinned 16 October connector exclusion inside this exception only (`fresh_ownership_claim: false`). The record keeps the attestation (a reference, not cryptographic proof) and the local observation, timed pre-cleanup scan < reply ≤ observation ≤ now. Every remote fact stays unverified: connector delete, exact-ID 404, parent readback, permanent deletion, Trash state, ownership and who deleted it. The state names its immutable receipt, a byte-identical copy in `data/state/weekly-drive-retention/` named after the observation time.
+
+`reference_run begin` re-proves the scope each time, rebuilds the one allowed record and compares it whole with the state and with that receipt; any missing or altered field, unverified flag or time holds. It also holds on a reappearance, any newly due folder, a changed exclusion or pinned receipt, or an interrupted deletion, and the connector path refuses a state carrying the manual record. From Monday 26 October the normal Codex Desktop session is required again.
+
 Once each week, when a new week falls due, run from Codex Desktop before the next reference_run begin:
 
 ```sh

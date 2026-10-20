@@ -1,0 +1,18 @@
+{
+  "_comment": "r144 proposal: companion-carousel-user-grant-r1. Root writes this ONLY after Quentin explicitly asks for these new carousel images (r113: a job with completed ordinary attempts gets new images only on an explicit user request). Quote his own words and where he said them; a procedural attestation, not proof. Pin it as production_scope.carousels.<job>.ordinary_companion.user_grant. Remove this _comment key.",
+  "revision": "companion-carousel-user-grant-r1",
+  "job": "<exact queue job id>",
+  "source_row": 0,
+  "brief_revision": "<64-hex brief_revision of the live row>",
+  "members": [
+    "<member id 1>",
+    "<member id 2>",
+    "<member id 3>"
+  ],
+  "attempts_per_member": 1,
+  "user_quote": "<Quentin's exact words>",
+  "message_reference": "<where he said them, e.g. the T3 Code message item id>",
+  "granted_at": "<ISO 8601 time of his message>",
+  "recorded_by": "root",
+  "scope_note": "One first try each for carousel-scene-01..NN of this binding; no ordinary photograph, video or retry."
+}

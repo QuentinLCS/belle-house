@@ -50,7 +50,10 @@ def filename(product):
     return component(' - '.join(str(product[k]) for k in ('brand', 'name', 'subtitle', 'size') if product.get(k))) + '.png'
 
 
-def coverage(catalog, root=sc.ROOT):
+def coverage(catalog, root=sc.ROOT, intake=None):
+    """Jobs/intake entries without an exact catalog presentation.
+
+    `intake` overrides the saved full-schedule intake (in-memory adoption checks)."""
     covered = {j for p in catalog['products'] for j in p.get('production_jobs', [])}
     missing = []
     for path in sorted((root / 'data/state/reviews').glob('*.json')):
@@ -73,10 +76,14 @@ def coverage(catalog, root=sc.ROOT):
     # Coverage is per exact product, not only per posting job: a single row can
     # mention several perfumes. Future dates are part of the reusable library.
     full = root / 'data/state/full-perfumes-schedule-intake.json'
-    if full.exists():
+    if intake is None and full.exists():
         intake = json.loads(full.read_text())
+    if intake is not None:
         products = {p['id']: p for p in catalog['products']}
-        for entry in intake.get('products', []):
+        # Adopted source supplements add current-source products without refreshing
+        # the global inventory; they are checked exactly like its own products.
+        supplemented = [p for s in intake.get('source_supplements', []) for p in s.get('products', [])]
+        for entry in [*intake.get('products', []), *supplemented]:
             product_id = entry.get('resolved_product_id') or entry.get('existing_match_id')
             if product_id not in products:
                 missing.append({'job': 'intake:' + entry['intake_key'],

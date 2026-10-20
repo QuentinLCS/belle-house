@@ -1,0 +1,212 @@
+{
+  "revision": "theme-layouts-r1",
+  "note": "Layout catalogue only. A layout is the visual family; the subject (scent category, persona, season, element, zodiac...) is declared separately by each series. Registering a layout renders, generates, re-renders or delivers nothing. Changing a default is an explicit root decision recorded here, never inferred. Descriptive: renderers still read their own existing settings (category_roundups.default_layout 'split_list'/'ring', source_carousel limits); validate() checks this catalogue agrees with them.",
+  "defaults": {
+    "real_square_collection": "split-artwork-list-r1",
+    "single_item_carousel": "atmospheric-scene-single-item-product-label-square-r1"
+  },
+  "layouts": {
+    "split-artwork-list-r1": {
+      "status": "default",
+      "kinds": [
+        "real_square_collection"
+      ],
+      "format": {
+        "profile": "square",
+        "size": [
+          1440,
+          1440
+        ]
+      },
+      "items": {
+        "exact": 6
+      },
+      "plan_layout": "split_list",
+      "renderer": "scripts/collection_split.py",
+      "description": "Rounded artwork left, six perfume rows right, question above, theme title at the artwork bottom (Default six-perfume collections, 29 September 2026)."
+    },
+    "ring-eight-r1": {
+      "status": "retained",
+      "kinds": [
+        "real_square_collection"
+      ],
+      "format": {
+        "profile": "square",
+        "size": [
+          1440,
+          1440
+        ]
+      },
+      "items": {
+        "exact": 8
+      },
+      "plan_layout": "ring",
+      "renderer": "scripts/scent_categories.py render_ring (layout: ring)",
+      "description": "Eight bottles in a fixed ring around one central artwork; optional, never the default."
+    },
+    "atmospheric-scene-carousel-r1": {
+      "status": "available",
+      "kinds": [
+        "thematic_carousel"
+      ],
+      "format": {
+        "profile": "carousel-4x5",
+        "size": [
+          1080,
+          1350
+        ]
+      },
+      "items": {
+        "min": 2,
+        "max": 10
+      },
+      "member_kinds": [
+        "cover",
+        "persona",
+        "section"
+      ],
+      "renderer": "scripts/source_carousel.py (source-product-carousel-r1, display source-carousel-display-r2, source-carousel-centered-4x5-crop-r1)",
+      "registered_from": [
+        "2026-10-26-morning scent-guided-eight-sections",
+        "2026-10-27-evening halloween-personality"
+      ],
+      "description": "One generated atmospheric scene per slide in native 4:5 with scripted text overlays (no readability or QA pass claimed); any subject, any declared member count. Registered for reuse; not a default."
+    },
+    "atmospheric-scene-framed-text-r1": {
+      "status": "pending_design_approval",
+      "kinds": [
+        "thematic_carousel"
+      ],
+      "format": {
+        "profile": "carousel-4x5",
+        "size": [
+          1080,
+          1350
+        ]
+      },
+      "items": {
+        "min": 2,
+        "max": 10
+      },
+      "member_kinds": [
+        "cover",
+        "persona",
+        "section"
+      ],
+      "renderer": null,
+      "description": "Candidate family: the atmospheric scene with a framed readable text panel. Superseded as a direction by the selected scooped-frame variant below; kept for history. Not usable for production or delivery."
+    },
+    "atmospheric-scene-scooped-frame-adaptive-r1": {
+      "status": "available",
+      "kinds": [
+        "thematic_carousel"
+      ],
+      "format": {
+        "profile": "carousel-4x5",
+        "size": [
+          1080,
+          1350
+        ]
+      },
+      "items": {
+        "min": 2,
+        "max": 10
+      },
+      "member_kinds": [
+        "cover",
+        "persona",
+        "section"
+      ],
+      "renderer": "scripts/source_carousel.py render(..., panel_theme=<pin>) -> scripts/carousel_panel_theme.py; current revision source-carousel-panel-theme-b-r2 (display source-carousel-display-r4-adaptive-b-fixed-mark); r1 (display source-carousel-display-r3-adaptive-b) kept for replay of earlier receipts",
+      "registered_from": [
+        "2026-10-26-morning scent-guided-eight-sections",
+        "2026-10-27-evening halloween-personality"
+      ],
+      "description": "Atmospheric scene with opaque scooped-frame (B) text cards in an adaptive palette (light cards on light scenes, deep cards on dark scenes, hues from the scene). The Belle House logo is unframed and fixed at bottom centre on every slide (173x79 visible, 26 px bottom inset), black or white for its slot; it never moves. Generic headings are Vietnamese; official brand and product names stay exact."
+    },
+    "atmospheric-scene-scooped-frame-adaptive-square-r1": {
+      "status": "available",
+      "kinds": [
+        "thematic_carousel"
+      ],
+      "format": {
+        "profile": "carousel-1x1",
+        "size": [
+          1080,
+          1080
+        ]
+      },
+      "items": {
+        "min": 2,
+        "max": 10
+      },
+      "member_kinds": [
+        "cover",
+        "persona",
+        "section"
+      ],
+      "renderer": "scripts/source_carousel.py render(..., panel_theme=<pin>) -> scripts/carousel_panel_theme.py; revision source-carousel-panel-theme-b-r3 (display source-carousel-display-r5-adaptive-b-square)",
+      "registered_from": [
+        "2026-10-26-morning scent-guided-eight-sections",
+        "2026-10-27-evening halloween-personality"
+      ],
+      "description": "Square (1080x1080) edition of the adaptive scooped-frame (B) layout: a genuine full-width square of the scene, the same opaque B cards in the adaptive palette, Vietnamese generic headings with exact brand and product names, and the unframed Belle House logo fixed at bottom centre (173x79 visible, 26 px bottom inset). Cards never cover a bottle; a scene that cannot be squared needs a square-composed source."
+    },
+    "atmospheric-scene-scooped-frame-adaptive-square-uniform-r1": {
+      "status": "available",
+      "kinds": [
+        "thematic_carousel"
+      ],
+      "format": {
+        "profile": "carousel-1x1",
+        "size": [
+          1080,
+          1080
+        ]
+      },
+      "items": {
+        "min": 2,
+        "max": 10
+      },
+      "member_kinds": [
+        "cover",
+        "persona",
+        "section"
+      ],
+      "renderer": "scripts/source_carousel.py render(..., panel_theme=<pin>) -> scripts/carousel_panel_theme.py; revision source-carousel-panel-theme-b-r4 (display source-carousel-display-r6-adaptive-b-square-uniform)",
+      "registered_from": [
+        "2026-10-26-morning scent-guided-eight-sections",
+        "2026-10-27-evening halloween-personality"
+      ],
+      "description": "Uniform square (1080x1080) edition of the adaptive scooped-frame (B) layout: every section slide has the same top-centred heading box (127 px) and three identical 334x158 product cards at fixed positions, names at 41.04 px in balanced two-line wraps; persona and cover slides keep their B card. The unframed Belle House logo is fixed at bottom centre on every slide, 152x68 visible with a 10 px bottom inset. Cards never cover a bottle."
+    },
+    "atmospheric-scene-single-item-product-label-square-r1": {
+      "status": "default",
+      "kinds": [
+        "single_item_carousel",
+        "thematic_carousel"
+      ],
+      "format": {
+        "profile": "carousel-1x1",
+        "size": [
+          1080,
+          1080
+        ]
+      },
+      "items": {
+        "min": 2,
+        "max": 10
+      },
+      "member_kinds": [
+        "cover",
+        "persona"
+      ],
+      "renderer": "scripts/source_carousel.py render(..., panel_theme=<pin>) -> scripts/carousel_panel_theme.py; revision source-carousel-panel-theme-b-r5 (display source-carousel-display-r7-shared-product-label); default resolved for new themes by carousel_panel_theme.default_single_item_theme",
+      "registered_from": [
+        "2026-10-27-evening halloween-personality"
+      ],
+      "description": "Default for single-item-per-page carousels (a cover with no item, then one product per slide): the atmospheric square scene with one wide B panel (640 px) per product slide carrying the shared product label: optional heading row, the authentic brand logo centred ABOVE the product name, the name centred below at 41.04 px, the same component and type contract as the three-item section cards. Every panel of a series has the same size. The unframed Belle House logo is fixed at bottom centre (152x68). Not for three-item section carousels, exact-view carousels or ordinary unlabelled photo families.",
+      "panel_theme_revision": "source-carousel-panel-theme-b-r5"
+    }
+  }
+}

@@ -1,10 +1,12 @@
+Current r145 (19 October 2026): the product's own label, brand mark, printed name and numbers are identity; reproduce them as on the authentic originals. "No text/logos" in a prompt means added text only. Report a blank or altered label in your self-check; never blank or simplify print to suit a layout.
+
 ## Current first-try default (r113)
 
 Generate each ordinary photograph once, then export/upload every renderable required member through the durable first-try adapters and root/desktop publisher. Further generation requires explicit user instruction. Visual findings improve the future prompt/workflow; they do not hold current exports/upload or require another QA session. Preserve existing failed/missing QA and known defects; new unreviewed output is advisory, never a pass. Authentic input provenance, effective assignment/exclusions, exact destination/naming/bytes, desktop lock and cloud readback remain mandatory. This supersedes conflicting visual-success/repair requirements below. See [the supported first-try route](../../docs/first-try-workflow.md).
 
 # Role: image creator
 
-Use explicit `model: "gpt-6.1-sol"`, `reasoning_effort: "medium"`, `fork_turns: "none"`. Read README rules/handoff, AGENTS r108 and the assigned current reference/framing/identity sections only. This worker executes one authorized immutable image request, including an edit or card scene when assigned; it is not the art director or independent QA reviewer.
+Follow the organization workflow for execution and delegation. Read README safeguards/handoff and the assigned current reference/framing/identity sections. This worker executes one authorized immutable image request, including an edit or card scene when assigned; it is not the art director or independent QA reviewer.
 
 Inputs: job/run/request IDs; exact request and prompt paths/hashes; ordered original image inputs and hashes; request type; assigned disjoint output path; authorized attempt number/limit; root-granted imagegen call slot. Preserve the active run ID.
 
@@ -13,4 +15,4 @@ Inputs: job/run/request IDs; exact request and prompt paths/hashes; ordered orig
 3. Save the actual original output in the assigned path. Return its hash/dimensions and the tool receipt, executed prompt hash, ordered input hashes and honest attestation of what was sent. Record any creator observation as a self-check, never independent QA. In that self-check, say whether the product's logo/text keeps its own axes when it leans or lies (r138), or was re-levelled for the viewer. For perfume stills, during that same source inspection, record an observed native-pixel bottle-only `primary_box` and necessary `primary_contact_box` with the source path/hash; leave an unobservable box missing (advisory, never a gate). For a request marked `boxed_group_centering_revision`, also record the observed bottle-plus-closed-box `complete_group_box` the same way. An uncertain/error result is reported for reconciliation, never automatically repeated.
 4. Return the standard handoff to root. Root binds the generation and applies shared state; compositor prepares required outputs; a fresh independent QA worker performs the single upfront session. Do not upload, edit shared state or manufacture a pass.
 
-Write only assigned outputs and your receipt/handoff files. Include creator agent identity, requested worker model/effort, task/request ID, call-slot ID and actual result in the receipt. Do not claim host settings were changed or model selection was verified from a requested argument alone.
+Write only assigned outputs and your receipt/handoff files. Include creator agent identity, actual model/effort when available, task/request ID, call-slot ID and actual result in the receipt. Do not claim host settings were changed or model selection was verified from a requested argument alone.

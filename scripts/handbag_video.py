@@ -47,8 +47,10 @@ def compile_contract(plan, config, root, framing_primary=False):
     if not isinstance(views, list) or not views or any(v not in allowed for v in views):
         raise ValueError('Handbag video requires explicit supported handbag_views')
     product = validate_handbag_identity(plan.get('handbag_identity') or {}, root, required_views=views)
+    import handbag_video_inputs as selected_inputs
+    selected = selected_inputs.KEY in plan  # opt-in: one or two selected canonical originals (validated below)
     references = {(str((Path(root)/r['path']).resolve()), r.get('sha256')) for r in plan.get('references', [])}
-    for ref in product['references']:
+    for ref in product['references'] if not selected else ():
         if (str((Path(root)/ref['path']).resolve()), ref['sha256']) not in references:
             raise ValueError('Every handbag identity reference must be an exact video model input')
     facts = product['identity']
@@ -97,10 +99,12 @@ def compile_contract(plan, config, root, framing_primary=False):
     final=shots[-1]
     if final.get('product_presence')!='visible' or final.get('branding_facing_camera') is not True or min(final['end'],cutoff)-final['start']<1:
         raise ValueError('Reserve at least 1s continuous readable authentic branding before the scripted ending begins')
+    if selected:selected_inputs.validate(plan,product,views,shots)
     identity='; '.join(f'{key}: {facts[key]["value"]}' for key in IDENTITY_FIELDS if facts[key].get('status')!='unknown')
     result = ('AUTHORITATIVE HANDBAG SHOT AND FRAMING CONTRACT.\nIDENTITY: '+identity+'.\n'
         'Preserve exact model proportions, material grain, seams, hardware finish, closures, handles, strap attachments and authentic branding. '
         'Use only authenticated views: '+', '.join(views)+'. Never expose undocumented surfaces or invent unknown construction details. '
+        +(selected_inputs.prompt(plan[selected_inputs.KEY],product) if selected else '')+
         'In every product-visible frame, keep the WHOLE handbag including handles and every visible strap inside x20–80%, y30–70%, with breathing room. '
         'Keep the body itself prominent independently of strap extent. Do not remove straps or shrink the body to satisfy framing. '
         'Maintain physical support, gravity, flexible-material motion and attached hardware without fused parts. '
@@ -149,6 +153,7 @@ def measured_framing_passes(observed, binding=None):
             if not isinstance(sample.get('product_views'),list) or not sample['product_views'] or not set(sample['product_views'])<=set(bound['handbag_views']):return False
             for name,part in sample['components'].items():
                 if not part.get('boxes') and not set(part['reference_ids'])<=set(bound['identity_reference_ids'][name]):return False
+                if not part.get('boxes') and 'selected_reference_ids' in bound and not set(part['reference_ids'])<=set(bound['selected_reference_ids']):return False
             if max(body[2]-body[0],body[3]-body[1])<.25:return False
             times.append(t)
         if times!=sorted(set(times)):return False
@@ -180,9 +185,15 @@ def gate(root,job,asset,context):
         if plan.get('assessment_revision')!=job.get('product_details_assessment',{}).get('revision'):
             raise ValueError('Current product assessment differs from the video plan')
         cfg=json.loads((root/'config/workflow.json').read_text());compile_contract(plan,cfg,root)
+        import handbag_video_inputs as selected_inputs
+        if selected_inputs.KEY in plan:  # opt-in: the submitted composition must replay the same selected originals
+            composition,composition_sha=selected_inputs.load_submitted((root/descriptor['path']).resolve())
+            selected_inputs.require_submitted(plan,composition)
         manifest_path=pin(asset['video_export_manifest']);manifest=json.loads(manifest_path.read_text())
         matches=[r for r in manifest['exports'] if r.get('profile')==asset.get('export_profile') and r.get('output_sha256')==result['sha256']]
         if len(matches)!=1:raise ValueError('Video export must match one exact manifest member')
+        if selected_inputs.KEY in plan and matches[0].get('submitted_composition_sha256')!=composition_sha:
+            raise ValueError('Video export was not rendered against this submitted composition')
         entry=matches[0];export=pin({'path':asset['path'],'sha256':result['sha256']})
         if export!=(manifest_path.parent/entry['filename']).resolve():raise ValueError('Video export path differs from manifest')
         if entry.get('source_sha256')!=asset.get('source_master_sha256'):raise ValueError('Video source master mismatch')
@@ -200,6 +211,7 @@ def gate(root,job,asset,context):
         if abs(duration-entry['output_info']['duration'])>.05:raise ValueError('Actual video duration differs from export evidence')
         fade=entry['ending']['fade_start_seconds']
         if not 0<fade<duration:raise ValueError('Invalid identity ending boundary')
-        result.update(ok=True,shot_contract_revision=plan['shot_contract']['revision'],binding={'plan_sha256':descriptor['sha256'],'source_master_sha256':entry['source_sha256'],'export_sha256':result['sha256'],'profile':entry['profile'],'actual_duration':duration,'crop_geometry_sha256':hashlib.sha256(json.dumps(entry['geometry'],sort_keys=True).encode()).hexdigest(),'frame_count':frames,'fps':fps,'outro_start':fade,'handbag_views':plan['handbag_views'],'identity_reference_ids':{name:plan['handbag_identity']['identity'][name]['reference_ids'] for name in ('body','handles','straps') if name!='body'}})
+        result.update(ok=True,shot_contract_revision=plan['shot_contract']['revision'],binding={'plan_sha256':descriptor['sha256'],'source_master_sha256':entry['source_sha256'],'export_sha256':result['sha256'],'profile':entry['profile'],'actual_duration':duration,'crop_geometry_sha256':hashlib.sha256(json.dumps(entry['geometry'],sort_keys=True).encode()).hexdigest(),'frame_count':frames,'fps':fps,'outro_start':fade,'handbag_views':plan['handbag_views'],'identity_reference_ids':{name:plan['handbag_identity']['identity'][name]['reference_ids'] for name in ('body','handles','straps') if name!='body'},
+            **({'selected_reference_ids':[item['id'] for item in plan[selected_inputs.KEY]['selected']]} if selected_inputs.KEY in plan else {})})
     except (ValueError,KeyError,TypeError,OSError,subprocess.CalledProcessError) as exc:result['issues']=[str(exc)]
     return result

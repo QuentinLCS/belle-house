@@ -2943,6 +2943,10 @@
         {
           "name": "01 - Monday 26-10-2026",
           "id": "1zHITRnEJbp-5F9n9WSr32RUhb3Wn1GJZ"
+        },
+        {
+          "name": "02 - Midday - Jacquemus Le Bisou Chaîne (Small) - 26-10-2026",
+          "id": "1nIvAq2MP0-kSy4-RSvIAtuED3z8PxQKw"
         }
       ],
       "2026-10-28-midday": [
@@ -12663,7 +12667,13 @@
         "artwork_corner_radius": 32
       }
     },
-    "default_layout": "split_list"
+    "default_layout": "split_list",
+    "theme_library": {
+      "enabled": true,
+      "revision": "theme-library-r1",
+      "manifest": "data/state/theme-library.json",
+      "authorization_basis": "Quentin, 19 October 2026: All the themes should also appear in the folder that is for the themes, the theme collections folder."
+    }
   },
   "image_set_direction_policy": {
     "revision": "2026-10-03-feedback-r69",

@@ -8,6 +8,11 @@ from PIL import Image, ImageDraw, ImageOps
 import numpy as np
 
 KIND = 'artwork-left-perfume-list-brand-first-r2'
+# Opt-in per plan. Unmarked plans render, bind and validate exactly as before.
+LOGO_SLOT_REVISION = 'split-list-stacked-lockup-r1'
+LOGO_REF = (290, 30)      # the common logo slot whose ink target every row shares
+WORDMARK_FLOOR = 12       # native px for a stacked lockup's widest ink band (3 px at 360)
+NAME_GAP = 11             # logo bottom to name top, as in the common slot
 
 
 def validate(export):
@@ -36,14 +41,61 @@ def validate(export):
             raise ValueError('List content overflows its row')
         if b['bottle'][2]+24>b['text_boxes'][0][0]:raise ValueError('Bottle and name collide')
         if b['cell'][1] <= export['headline']['bounds'][3]:raise ValueError('Question overlaps list')
+        slot=b.get('logo_slot')
+        if export.get('logo_slot_revision')==LOGO_SLOT_REVISION:
+            if not slot or slot.get('revision')!=LOGO_SLOT_REVISION:raise ValueError('Logo slot receipt required in every row')
+            logo=b['brand_logo']['bounds']
+            if slot['extended'] and (b['text_boxes'][0][1]<logo[3]+NAME_GAP-1 or logo[1]!=b['cell'][1]+12):
+                raise ValueError('Extended brand logo collides with the perfume name')
+        elif slot:raise ValueError('Unmarked split exports cannot carry logo slot receipts')
         prior=b
 
 
-def left_logo(canvas, brand, box, root):
+def wordmark_band(brand, root):
+    """Measure ink bands of the authentic mark; read-only, never alters artwork.
+
+    A stacked lockup has rows of transparent pixels (at least 3% of its height)
+    between emblem and wordmark. The widest band stands for the wordmark.
+    """
+    import brand_logos
+    b=brand_logos.resolve(brand,root)
+    with Image.open(Path(root)/b['variants']['black']['path']) as source:
+        alpha=source.convert('RGBA').getchannel('A')
+    alpha=alpha.crop(alpha.getbbox());ink=np.asarray(alpha)>=8;rows=ink.any(1)
+    bands=[];start=None
+    for i,v in enumerate([*rows,False]):
+        if v and start is None:start=i
+        elif not v and start is not None:
+            if bands and start-bands[-1][1]<.03*alpha.height:bands[-1]=(bands[-1][0],i)
+            else:bands.append((start,i))
+            start=None
+    widest=max(bands,key=lambda r:int(ink[r[0]:r[1]].any(0).sum()))
+    return {'bands':len(bands),'band_height':widest[1]-widest[0],'height':alpha.height}
+
+
+def logo_slot(draw, brand, root, lines, sub, sf):
+    """Stacked lockups whose wordmark falls under the floor in the common slot may use
+    the row's free height. The ink target stays the common slot's, so the mark only
+    reaches the optical weight of the other rows; it is never stretched or cropped."""
+    import brand_logos
+    band=wordmark_band(brand,root);layer=Image.new('RGBA',LOGO_REF)
+    common=brand_logos.paste(layer,brand,(0,0,*LOGO_REF),'black',root)
+    rendered=common['bounds'][3]-common['bounds'][1]
+    wordmark=band['band_height']*rendered/band['height']
+    text=len(lines)*44+6+draw.textbbox((0,0),sub,font=sf,anchor='lt')[3]
+    room=172-12-NAME_GAP-text-1
+    extended=(band['bands']>1 and wordmark<WORDMARK_FLOOR and common['sizing']['limited_by_bounds']
+              and room>LOGO_REF[1])
+    return {'revision':LOGO_SLOT_REVISION,'extended':extended,'reference_box':list(LOGO_REF),
+            'fit_height':room if extended else LOGO_REF[1],'wordmark_floor':WORDMARK_FLOOR,
+            'ink_bands':band['bands'],'common_wordmark_px':round(wordmark,1)}
+
+
+def left_logo(canvas, brand, box, root, target_box=None):
     import brand_logos
     x,y,w,h=map(round,box)
     layer=Image.new('RGBA',(w,h))
-    receipt=brand_logos.paste(layer,brand,(0,0,w,h),'black',root)
+    receipt=brand_logos.paste(layer,brand,(0,0,w,h),'black',root,target_box=target_box)
     bounds=receipt['bounds'];tile=layer.crop(bounds)
     canvas.alpha_composite(tile,(x,y))
     receipt['bounds']=[x,y,x+tile.width,y+tile.height]
@@ -58,6 +110,8 @@ def render(category_id, products, cfg, root, plan=None):
     if len(products)!=6 or len({p['id'] for p in products})!=6:
         raise ValueError('Exactly six different perfumes required')
     category=cfg['categories'][category_id]
+    revision=(plan or {}).get('logo_slot_revision')
+    if revision not in (None,LOGO_SLOT_REVISION):raise ValueError('Unknown split-list logo slot revision')
     plan=plan or {'id':category_id+'--split-list','demo_only':True,'category':category_id,
                   'center_mode':category.get('center_mode','collage'),'mood_images':category.get('mood_images',[])}
     demo=plan.get('demo_only') is True
@@ -109,26 +163,34 @@ def render(category_id, products, cfg, root, plan=None):
         image.alpha_composite(bottle,(bx,by));tx=883;nf=display_font(42,cfg,root,600)
         lines=wrap(draw,p['name'],nf,505)
         if len(lines)>2:raise ValueError('Perfume name exceeds two lines')
-        boxes=[]
-        for n,line in enumerate(lines):
-            pos=(tx,y+53+n*44);boxes.append(list(draw.textbbox(pos,line,font=nf,anchor='lt')))
-            draw.text(pos,line,font=nf,fill='#171717',anchor='lt')
-        logo_y=y+12
-        logo=left_logo(image,p['brand'],(tx,logo_y,290,30),root);boxes.append(logo['bounds'])
         sub=p.get('subtitle','');sf=font(25)
         if draw.textlength(sub,font=sf)>505:sub=sub.replace('Eau de Toilette','EDT').replace('Eau de Parfum','EDP')
-        pos=(tx,y+53+len(lines)*44+6);boxes.append(list(draw.textbbox(pos,sub,font=sf,anchor='lt')))
+        logo_y=y+12;name_y=y+53;slot=None;logo=None
+        if revision:
+            slot=logo_slot(draw,p['brand'],root,lines,sub,sf)
+            if slot['extended']:
+                logo=left_logo(image,p['brand'],(tx,logo_y,LOGO_REF[0],slot['fit_height']),root,target_box=LOGO_REF)
+                name_y=logo['bounds'][3]+NAME_GAP
+        boxes=[]
+        for n,line in enumerate(lines):
+            pos=(tx,name_y+n*44);boxes.append(list(draw.textbbox(pos,line,font=nf,anchor='lt')))
+            draw.text(pos,line,font=nf,fill='#171717',anchor='lt')
+        if logo is None:logo=left_logo(image,p['brand'],(tx,logo_y,290,30),root)
+        boxes.append(logo['bounds'])
+        pos=(tx,name_y+len(lines)*44+6);boxes.append(list(draw.textbbox(pos,sub,font=sf,anchor='lt')))
         draw.text(pos,sub,font=sf,fill='#4B403B',anchor='lt')
         bounds.append({'product_id':p['id'],'row':i,'column':1,'column_center':cx,
                        'bottle':[bx,by,bx+bottle.width,baseline],'bottle_baseline':baseline,
-                       'cell':cell,'text_boxes':boxes,'brand_logo':logo})
+                       'cell':cell,'text_boxes':boxes,'brand_logo':logo,**({'logo_slot':slot} if slot else {})})
         if i<5:draw.line((883,y+181,1395,y+181),fill=(70,60,50,35),width=1)
     logo=logo_image(root/'assets/brand/belle-house-logo-black-transparent.png','#000000')
     logo.thumbnail((155,68),Image.Resampling.LANCZOS);image.alpha_composite(logo,((w-logo.width)//2,1362))
     if demo:
         draw.rectangle((0,0,w,25),fill='#252421')
         draw.text((720,12),'LAYOUT EXAMPLE · SAMPLE PERFUMES',font=font(15),anchor='mm',fill='white')
-    binding=sc.digest({'products':products,'category':category,'layout':KIND,'artwork_corner_radius':radius,'moods':moods,'demo':demo,'design':sc.design_binding(cfg,category_id,'split_list')})
+    bound={'products':products,'category':category,'layout':KIND,'artwork_corner_radius':radius,'moods':moods,'demo':demo,'design':sc.design_binding(cfg,category_id,'split_list')}
+    if revision:bound['logo_slot']=revision  # new content-addressed folder; earlier renders stay
+    binding=sc.digest(bound)
     out=root/('outputs/category-tests' if demo else 'outputs/category-roundups')/plan['id']/binding[:12];out.mkdir(parents=True,exist_ok=True)
     path=out/f'selection-{category_id}-split-list-square.png';image.convert('RGB').save(path)
     export={'profile':'square','path':str(path.relative_to(root)),'sha256':sc.sha(path),'size':[w,h],
@@ -136,7 +198,7 @@ def render(category_id, products, cfg, root, plan=None):
             'artwork_panel':art,'artwork_corner_radius':radius,'center_mode':plan.get('center_mode','collage'),'headline':{'text':question,'bounds':qb,'font_size':62},
             'theme_title':{'text':title,'bounds':tb,'font_size':ts},
             'title_gradient':{'mode':'continuous_black_scrim','alpha_bottom':230,'minimum_text_contrast':round(ratio,2)},
-            'source_binding':binding,'mood_images':moods}
+            'source_binding':binding,'mood_images':moods,**({'logo_slot_revision':revision} if revision else {})}
     validate(export)
     sc.write_json(out/'receipt.json',export)
     return export

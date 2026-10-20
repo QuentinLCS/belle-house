@@ -8,6 +8,7 @@ read it before any mutation: planning.build_new_day_plan, image_request prepare
 and unbound preflight, and seedance.submit. Notices go to the root report only.
 """
 import copy
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -93,7 +94,35 @@ def _source_bound_editorial(job, editorials, source_holds, bindings, drafts, hol
                    'source_row': job.get('source_row'), 'brief_revision': job.get('brief_revision')})
 
 
-def _source_bound_carousel(job, carousels, editorials, source_holds, bindings, drafts, hold, notice):
+CAROUSEL_CONTINUITY = 'carousel-source-continuity-r1'
+
+
+def _carousel_binding_view(queue, job, binding):
+    """Queue-level view of a carousel job at its binding's pinned workbook (pure; no file read).
+
+    A carousel binding pins the row and workbook it was approved on, and every request body pins the same, so
+    bindings and bodies never change. When an enrolled source-row-movement-r1 hop later moved the job's queue row,
+    the adoption recorded the superseded queue job in `scoped_source_history`. This view is the current job with that
+    exact superseded row, workbook and assignment, only when its date, slot, product and brief are unchanged.
+    Otherwise it returns the job itself and validate_binding fails with its own message. require_carousel re-proves
+    every hop from the pinned workbooks (source_row_movement.project_job) before any gate passes.
+    """
+    if not isinstance(binding, dict) or all(binding.get(k) == job.get(k) for k in ('source_row', 'source_sha256')):
+        return job
+    hops = ((queue or {}).get('source_row_movements') or {}).get('hops') or []
+    hits = [old for h in (queue or {}).get('scoped_source_history') or []
+            if isinstance(h, dict) and h.get('source_row_movement') in hops
+            for old in h.get('superseded_queue_jobs') or []
+            if isinstance(old, dict) and old.get('id') == job.get('id')
+            and old.get('source_sha256') == binding.get('source_sha256')]
+    if len(hits) != 1 or any(hits[0].get(k) != job.get(k) for k in ('date', 'slot', 'product', 'brief_revision')):
+        return job
+    old = hits[0]
+    return {**job, 'source_row': old.get('source_row'), 'source_sha256': old.get('source_sha256'),
+            'source_assignment': old.get('source_assignment')}
+
+
+def _source_bound_carousel(job, carousels, editorials, source_holds, bindings, drafts, hold, notice, queue=None):
     """source-product-carousel-r1: an exact carousel binding; never ordinary, never beside another binding."""
     named = [n for n, scope in (('carousels', carousels), ('editorials', editorials), ('source_holds', source_holds),
                                 ('exceptions/primaries', bindings)) if job['id'] in scope]
@@ -104,7 +133,8 @@ def _source_bound_carousel(job, carousels, editorials, source_holds, bindings, d
         return
     import source_carousel
     try:
-        sha = source_carousel.validate_binding(job, carousels[job['id']])
+        sha = source_carousel.validate_binding(_carousel_binding_view(queue, job, carousels[job['id']]),
+                                               carousels[job['id']])
     except ValueError as error:
         hold(job, 'carousel_binding_mismatch')
         notice('hold', 'carousel_binding_mismatch', job.get('date'), [job['id']], f"{job['id']}: {error}")
@@ -113,6 +143,38 @@ def _source_bound_carousel(job, carousels, editorials, source_holds, bindings, d
                    'binding_sha256': sha, 'date': job.get('date'), 'slot': job.get('slot'),
                    'source_row': job.get('source_row'), 'brief_revision': job.get('brief_revision'),
                    'members': len(carousels[job['id']]['members'])})
+
+
+def _companion(binding, job_id=None):
+    """r144 proposal: a carousel binding that accompanies an ordinary job instead of replacing it."""
+    import source_carousel
+    return isinstance(binding, dict) and ('ordinary_companion' in binding
+                                         or source_carousel.companion_required(job_id, binding))
+
+
+def _companion_carousels(jobs, carousels, ordinary, carousel_drafts, notice, queue=None):
+    """Companion carousel drafts for jobs that are ordinary at this point. The job itself stays ordinary: its
+    delivered family, video, product route and receipts never move. A companion beside a job that is not ordinary,
+    or an invalid companion binding, adds a notice and no draft, never a hold on the ordinary job."""
+    import source_carousel
+    for job in jobs:
+        binding = carousels.get(job['id'])
+        if not _companion(binding, job['id']):
+            continue
+        if job['id'] not in ordinary:
+            notice('hold', 'carousel_companion_without_ordinary', job.get('date'), [job['id']],
+                   f"{job['id']}: companion carousel needs an ordinary job; no carousel draft")
+            continue
+        try:
+            sha = source_carousel.validate_binding(_carousel_binding_view(queue, job, binding), binding)
+        except ValueError as error:
+            notice('hold', 'carousel_binding_mismatch', job.get('date'), [job['id']], f"{job['id']}: {error}")
+            continue
+        carousel_drafts.append({'id': job['id'], 'kind': source_carousel.KIND, 'revision': source_carousel.REVISION,
+                                'binding_sha256': sha, 'date': job.get('date'), 'slot': job.get('slot'),
+                                'source_row': job.get('source_row'), 'brief_revision': job.get('brief_revision'),
+                                'members': len(binding['members']), 'companion': True,
+                                'route_key': source_carousel.route_key(job['id'], binding)})
 
 
 def effective_production(queue, config):
@@ -172,8 +234,9 @@ def effective_production(queue, config):
                                     if isinstance(job['source_assignment'], dict) else None})
         elif job.get('source_row') in skipped:
             out['excluded'].append({'job': job['id'], 'reason': skipped[job['source_row']]})
-        elif job['id'] in carousels:
-            _source_bound_carousel(job, carousels, editorials, source_holds, bindings, carousel_drafts, hold, notice)
+        elif job['id'] in carousels and not _companion(carousels[job['id']], job['id']):
+            _source_bound_carousel(job, carousels, editorials, source_holds, bindings, carousel_drafts, hold, notice,
+                                   queue)
         elif job['id'] in editorials or job['id'] in source_holds:
             _source_bound_editorial(job, editorials, source_holds, bindings, editorial_drafts, hold, notice)
         elif job.get('parent_job_id'):
@@ -292,6 +355,8 @@ def effective_production(queue, config):
             notice('hold', reason, date, excess, f'{gid}: one perfume per slot; ' + (
                 f'{primary} proceeds and {len(excess)} extra held' if primary else
                 f'{len(excess)} perfumes held until root binds one primary or an exception'), gid)
+    if carousel_scoped:  # r144 proposal: companions of jobs that are ordinary so far
+        _companion_carousels(jobs, carousels, ordinary, carousel_drafts, notice, queue)
     # One perfume per actual (date, slot) across every supplied record, not only inside a group:
     # direct duplicate records or different groups sharing a slot are all held; none is chosen.
     excluded_ids = {e['job'] for e in out['excluded']}
@@ -384,6 +449,11 @@ def effective_production(queue, config):
                f"{draft['parent_job_id']}: {len(draft['depicted_job_ids'])} perfumes depicted in one master "
                f"{draft['id']}; format exports only, no per-perfume photographs, scent cards, celebrity, "
                'video or story', draft['parent_job_id'])
+    if carousel_scoped:  # a companion never outlives its ordinary job (a later slot hold removed it)
+        for draft in [d for d in out['carousel_drafts'] if d.get('companion') and d['id'] not in ordinary]:
+            out['carousel_drafts'].remove(draft)
+            notice('hold', 'carousel_companion_without_ordinary', draft['date'], [draft['id']],
+                   f"{draft['id']}: companion carousel needs an ordinary job; no carousel draft")
     out['ordinary'] = [copy.deepcopy(j) for j in jobs if j['id'] in ordinary]
     return out
 
@@ -455,6 +525,11 @@ def require_new_production(root, job_id, *, purpose):
         raise ValueError(f'AGENTS r110: {job_id} has no current queue evidence (data/queue.json missing); '
                          f'held, no new {purpose}. History and bound requests stay unchanged; not a retry authorization.')
     bucket, entry = classify(scope, job_id)
+    if bucket == 'ordinary' and _companion(((cfg.get('production_scope') or {}).get('carousels') or {}).get(job_id), job_id):
+        # r144 proposal: the bound source carousel supersedes ordinary preparation only; history stays.
+        raise ValueError(f'AGENTS r110: {job_id} is not ordinary new production '
+                         f'(ordinary_preparation_superseded_by_source_carousel); no new {purpose}. '
+                         'Delivered history stays unchanged; not a retry authorization.')
     if bucket == 'ordinary':
         # AGENTS r128: the saved queue alone never proves assignment. The fresh live row must
         # exist under the exact-Quentin parser policy; a missing column, workbook or row holds.
@@ -493,12 +568,19 @@ def _queue_job(root, job_id):
     return hits[0]
 
 
-def _live_row(cfg, raw):
+def _live_row(cfg, raw, *, with_snapshot=False):
     """Fresh scoped live row through the same date-cohort snapshot first-try delivery uses."""
     import desktop_delivery as desktop
     from assignment_delivery_source import snapshot, owner_matches
     _, source = desktop.config_paths(cfg)
     live = snapshot(source, cfg, [raw])
+    if with_snapshot:
+        return _live_row_from(cfg, raw, live), live, source
+    return _live_row_from(cfg, raw, live)
+
+
+def _live_row_from(cfg, raw, live):
+    from assignment_delivery_source import owner_matches
     row = live['expected'].get(raw['id'])
     if live['held_dates'] or not owner_matches(raw, row) or row.get('brief_revision') != raw.get('brief_revision'):
         raise ValueError(f"AGENTS r126: {raw['id']} live row/assignment/brief differs; held")
@@ -539,28 +621,129 @@ def require_editorial(root, job_id, *, purpose):
     return {'binding': copy.deepcopy(binding), 'binding_sha256': sha, 'live_row': live_row, 'raw_job': copy.deepcopy(raw)}
 
 
-def require_carousel(root, job_id, *, purpose):
+def require_carousel(root, job_id, *, purpose, generation=False):
     """Twin of require_editorial for a root-bound source carousel (source-product-carousel-r1).
 
     Passes only for carousel_drafts, re-reading the live row and the pinned receipt every time.
     Never authorizes a retry, ordinary production or a write.
+
+    Row movement (AGENTS r147 proposal): when an enrolled source-row-movement-r1 hop moved the job's queue row since
+    the binding's pinned workbook, every call re-proves the hops from their pinned workbooks (project_job back to the
+    binding's workbook must land on the binding's row) and runs the hop's strict live_check: same row, byte-equal raw
+    cells and assignment, same header and date exclusions. `live_row` is then the job's live row viewed at the
+    binding's row and workbook, so bindings, request bodies and chains compare exactly as before; `raw_job` stays the
+    current queue job and `current_live_row` the live row as read. The hop proves provenance only. generation=True
+    (fresh preparation and dispatch) also requires the live workbook bytes to equal the last hop's pinned successor,
+    and returns `source_continuity`, which a request must carry and which only an explicit additional-generation
+    authority can admit (source_carousel).
     """
     if not isinstance(job_id, str) or not job_id:
         raise ValueError(f'source-product-carousel-r1: {purpose} requires an exact job id')
+    if not isinstance(generation, bool):
+        raise ValueError('source-product-carousel-r1: generation must be a boolean')
     if '##' in job_id:
         raise ValueError(f'source-product-carousel-r1: {job_id} is an exception draft, never a source carousel')
     scope, cfg = load_effective(root)
     if scope is None:
         raise ValueError(f'source-product-carousel-r1: {job_id} has no current queue evidence; held, no {purpose}')
     bucket, entry = classify(scope, job_id)
+    # A companion's job is ordinary first (classify); its carousel draft is looked up directly (r144 proposal).
+    draft = next((d for d in scope.get('carousel_drafts', []) if d['id'] == job_id), None)
+    if draft is not None:
+        bucket, entry = 'carousel_drafts', draft
     if bucket != 'carousel_drafts':
         reason = (entry or {}).get('reason') or bucket or 'not_in_effective_production_scope'
         raise ValueError(f'source-product-carousel-r1: {job_id} is not a bound source carousel ({reason}); no {purpose}')
     raw = _queue_job(root, job_id)
     binding = ((cfg.get('production_scope') or {}).get('carousels') or {}).get(job_id)
-    live_row = _live_row(cfg, raw)
+    queue = json.loads((Path(root) / 'data/queue.json').read_text())
+    view = _carousel_binding_view(queue, raw, binding)
+    current, live, source = _live_row(cfg, raw, with_snapshot=True)
+    live_row, movement = current, None
+    if view is not raw:
+        movement = _carousel_movement(root, queue, cfg, raw, binding, view, current, live, source, purpose)
+        live_row = {**current, 'source_row': view['source_row'], 'source_sha256': view['source_sha256']}
     import source_carousel
-    sha = source_carousel.validate_binding(raw, binding, live_row, Path(root))
+    sha = source_carousel.validate_binding(view, binding, live_row, Path(root))
     if sha != entry['binding_sha256']:
         raise ValueError(f'source-product-carousel-r1: {job_id} carousel binding changed during {purpose}')
-    return {'binding': copy.deepcopy(binding), 'binding_sha256': sha, 'live_row': live_row, 'raw_job': copy.deepcopy(raw)}
+    continuity = None
+    if movement is not None and generation:
+        if live['source_sha256'] != movement['successor_sha256']:
+            raise ValueError(f'source-product-carousel-r1: {job_id} live workbook differs from the adopted hop successor; '
+                             f'root must adopt a new verified hop before {purpose}')
+        continuity = {k: movement[k] for k in ('revision', 'hops', 'from_row', 'to_row', 'successor_sha256',
+                                              'raw_assignment', 'raw_cells_sha256')}
+    return {'binding': copy.deepcopy(binding), 'binding_sha256': sha, 'live_row': live_row, 'raw_job': copy.deepcopy(raw),
+            'route_key': source_carousel.route_key(job_id, binding),
+            **({'current_live_row': current, 'source_movement': movement} if movement is not None else {}),
+            **({'source_continuity': continuity} if generation else {})}
+
+
+def _hop_path(root, queue, cfg, job_id, from_sha, to_sha):
+    """The enrolled hops from workbook `from_sha` to `to_sha` (never past it: a later hop of other dates is not this
+    job's), each re-verified from its pinned workbooks. Matches project_job, which stops at the job's anchored node."""
+    import source_row_movement as srm
+    hops, nodes = srm.chain(Path(root).resolve(), queue)
+    if from_sha not in nodes or to_sha not in nodes or nodes.index(from_sha) >= nodes.index(to_sha):
+        raise ValueError(f'source-product-carousel-r1: {job_id} binding and anchored workbooks are not an enrolled '
+                         f'hop path')
+    out = []
+    for descriptor, _ in hops[nodes.index(from_sha):nodes.index(to_sha)]:
+        proof = srm.verify_hop(Path(root).resolve(), cfg, descriptor)
+        srm._same_source(cfg, proof)
+        out.append((descriptor, proof, srm._row(proof, job_id)))
+    if not out:
+        raise ValueError(f'source-product-carousel-r1: {job_id} has no enrolled hop after its binding workbook')
+    return out
+
+
+def _carousel_movement(root, queue, cfg, raw, binding, view, current, live, source, purpose):
+    """Re-prove a moved carousel row: verified projection back to the binding, then the strict live check."""
+    import source_row_movement as srm
+    job_id = raw['id']
+    projected = srm.project_job(Path(root).resolve(), queue, cfg, raw, binding['source_sha256'], allow_carousel=True)
+    if (projected is raw or projected.get('source_row') != view['source_row']
+            or projected.get('source_sha256') != view['source_sha256']
+            or projected.get('source_assignment') != view.get('source_assignment')):
+        raise ValueError(f'source-product-carousel-r1: {job_id} queue history differs from the verified hop chain; '
+                         f'no {purpose}')
+    if srm.live_check(Path(root).resolve(), queue, cfg, raw, source, live) is None:
+        raise ValueError(f'source-product-carousel-r1: {job_id} row moved without an adopting hop; no {purpose}')
+    path = _hop_path(root, queue, cfg, job_id, binding['source_sha256'], raw.get('source_sha256'))
+    rows = [r for _, _, r in path]
+    if (rows[0]['from_row'] != binding['source_row'] or rows[-1]['to_row'] != raw.get('source_row')
+            or any(a['to_row'] != b['from_row'] for a, b in zip(rows, rows[1:]))
+            or path[-1][1]['successor']['workbook']['sha256'] != raw.get('source_sha256')
+            or current.get('raw_assignment') != rows[-1]['raw_assignment']):
+        raise ValueError(f'source-product-carousel-r1: {job_id} hop rows do not join the binding to the live row; '
+                         f'no {purpose}')
+    cells = json.dumps(rows[-1]['raw_cells'], sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+    return {'revision': CAROUSEL_CONTINUITY, 'hops': [dict(d) for d, _, _ in path],
+            'from_row': binding['source_row'], 'to_row': raw['source_row'],
+            'successor_sha256': raw['source_sha256'], 'raw_assignment': rows[-1]['raw_assignment'],
+            'raw_cells_sha256': hashlib.sha256(cells.encode()).hexdigest(), 'live_source_sha256': live['source_sha256']}
+
+
+def validate_carousel_continuity(root, job_id, binding, record):
+    """Replay of an executed request carrying `source_continuity`: its hops are still enrolled and re-verify from
+    their pinned workbooks and join the binding's row to the recorded row. Live bytes are not compared, so a
+    chain replays after later moves; generation gates compare the record with require_carousel instead."""
+    keys = {'revision', 'hops', 'from_row', 'to_row', 'successor_sha256', 'raw_assignment', 'raw_cells_sha256'}
+    if not (isinstance(record, dict) and set(record) == keys and record['revision'] == CAROUSEL_CONTINUITY
+            and isinstance(record['hops'], list) and record['hops']):
+        raise ValueError(f'source-product-carousel-r1: {job_id} source continuity shape differs')
+    root = Path(root)
+    cfg = json.loads((root / 'config/workflow.json').read_text())
+    queue = json.loads((root / 'data/queue.json').read_text())
+    path = _hop_path(root, queue, cfg, job_id, binding['source_sha256'], record['successor_sha256'])
+    rows = [r for _, _, r in path]
+    cells = json.dumps(rows[-1]['raw_cells'], sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+    if ([dict(d) for d, _, _ in path] != record['hops'] or rows[0]['from_row'] != binding['source_row']
+            or record['from_row'] != binding['source_row'] or rows[-1]['to_row'] != record['to_row']
+            or any(a['to_row'] != b['from_row'] for a, b in zip(rows, rows[1:]))
+            or path[-1][1]['successor']['workbook']['sha256'] != record['successor_sha256']
+            or rows[-1]['raw_assignment'] != record['raw_assignment']
+            or hashlib.sha256(cells.encode()).hexdigest() != record['raw_cells_sha256']):
+        raise ValueError(f'source-product-carousel-r1: {job_id} source continuity differs from the verified hop chain')
+    return record

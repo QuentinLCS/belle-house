@@ -22,7 +22,10 @@ def authority(root,d):
     a=json.loads(pin(root,d).read_text());f=a['future_default']
     require(a['revision']=='first-try-delivery-authorization-r1' and f['generation_attempts_per_photograph']==1 and f['visual_quality_blocks_exports_or_uploads'] is False,'Invalid first-try authority')
 
-def current_job(store,job):
+def current_job(store,job,carousel_member=False):
+    """The live job a member delivers under. A companion carousel (r144 proposal) shares its ordinary job's id: its
+    carousel members (carousel_member=True) take the carousel route; every other member keeps the ordinary route,
+    signature and product leaf exactly as before. Standalone carousel and editorial jobs are unchanged."""
     from folder_names import resolve_route
     from assignment_delivery_source import snapshot,owner_matches
     queue,cfg=store.inputs();hits=[x for x in queue['jobs'] if x['id']==job];require(len(hits)==1,'Current job missing/ambiguous')
@@ -35,7 +38,7 @@ def current_job(store,job):
         from production_scope import require_editorial
         editorial=require_editorial(store.root,job,purpose='editorial delivery')
         require(editorial['raw_job']==raw,'Editorial queue job differs')
-    elif classify(effective,job)[0]=='carousel_drafts':
+    elif classify(effective,job)[0]=='carousel_drafts' or (carousel_member and companion_job(effective,job)):
         # source-product-carousel-r1: a root-bound source carousel; live binding, never ordinary production.
         from production_scope import require_carousel
         carousel=require_carousel(store.root,job,purpose='carousel delivery')
@@ -61,8 +64,10 @@ def current_job(store,job):
         hold=raw.get('production_hold')
         require(raw.get('deliverable') is not False and (not hold or hold.get('reason')==carousel['binding']['supersedes_hold_reason']),'Nonproduction source')
         routes=json.loads((store.root/'data/state/folder-routes.json').read_text())['routes'];ev=store.evidence(job)
-        route=resolve_route(routes,raw,cfg,carousel={'job':job,'binding_sha256':carousel['binding_sha256']})
-        j={**raw,'evidence':ev,'route':route,'review_signature':dd.digest({'raw':raw,'route':route}),'review_context':'first-try-technical-r1','carousel_binding_sha256':carousel['binding_sha256']}
+        key=carousel['route_key'];companion={'route_key':key} if key!=job else {}  # standalone carousels: unchanged
+        route=resolve_route(routes,raw,cfg,carousel={'job':job,'binding_sha256':carousel['binding_sha256'],**companion})
+        j={**raw,'evidence':ev,'route':route,'review_signature':dd.digest({'raw':raw,'route':route}),'review_context':'first-try-technical-r1','carousel_binding_sha256':carousel['binding_sha256'],
+           **({'carousel_route_key':key} if companion else {})}
         return j,cfg
     require(raw.get('deliverable') is not False and not raw.get('production_hold'),'Nonproduction source')
     routes=json.loads((store.root/'data/state/folder-routes.json').read_text())['routes'];ev=store.evidence(job)
@@ -83,7 +88,18 @@ def _moved(store,j,cfg,anchor):
     return source_row_movement.project_job(store.root,inputs()[0] if inputs else {},cfg,j,anchor)
 
 # The keys current_job adds on top of the queue row; review_signature is digest({'raw': row, 'route': route}).
-JOB_DERIVED_KEYS=('evidence','route','review_signature','review_context','editorial_binding_sha256','carousel_binding_sha256')
+JOB_DERIVED_KEYS=('evidence','route','review_signature','review_context','editorial_binding_sha256','carousel_binding_sha256','carousel_route_key')
+
+def companion_job(effective,job):
+    """r144 proposal: True when this ordinary job has a valid companion carousel draft."""
+    return any(d['id']==job and d.get('companion') for d in effective.get('carousel_drafts',[]))
+
+def delivery_key(store,job,carousel_member):
+    """Per-invocation cache key of current_job: a companion's carousel members are their own delivery context."""
+    if not carousel_member:return job
+    from production_scope import load_effective
+    effective,_=load_effective(store.root)
+    return job+'#source-carousel' if effective is not None and companion_job(effective,job) else job
 
 def moved_since(store,j,cfg,anchor,signature):
     """A delivery made before an adopted, verified row movement: projecting the current job back to the schedule
@@ -95,11 +111,14 @@ def moved_since_reason(store,j,cfg,anchor,signature):
     """None when moved_since holds, else why not (for the refusal message)."""
     if not anchor:return 'the delivery recorded no schedule version (source_sha256)'
     if anchor==j.get('source_sha256'):return 'the schedule version is unchanged, so the row itself changed'
-    if j.get('editorial_binding_sha256') or j.get('carousel_binding_sha256'):
-        return 'editorial and carousel members never use row movement'
+    if j.get('editorial_binding_sha256'):
+        return 'editorial members never use row movement'
     import source_row_movement
     raw={k:v for k,v in j.items() if k not in JOB_DERIVED_KEYS}
-    try:projected=source_row_movement.project_job(store.root,store.inputs()[0],cfg,raw,anchor)
+    # A carousel slide delivered before an adopted move (AGENTS r147 proposal) is recognised the same way: only the exact
+    # anchored signature through the verified hop chain, with the current route; its provenance is checked separately.
+    try:projected=source_row_movement.project_job(store.root,store.inputs()[0],cfg,raw,anchor,
+                                                  allow_carousel=bool(j.get('carousel_binding_sha256')))
     except (ValueError,OSError,KeyError,TypeError) as exc:return 'no verified row movement back to that version ('+str(exc)+')'
     if projected.get('source_sha256')!=anchor:return 'the projection does not reach the recorded schedule version'
     if dd.digest({'raw':projected,'route':j['route']})!=signature:
@@ -316,7 +335,7 @@ def asset(root,j,r,decode=True,source_cache=None,store=None,cfg=None):
         require(records['plan'].get('job_id')==j['id'] and records['submission'].get('task_id')==b['task_id'] and records['provider_receipt'].get('id')==b['task_id'],'Video plan/provider task differs')
         for reference in records['plan'].get('references',[]):
             if reference.get('path') and reference.get('sha256'):pin(root,reference)
-        _video_source_gate(root,r)
+        _video_source_gate(root,r,j,source_cache)
     else:
         import image_request
         binding=pin(root,r['generation_binding']);cache_key=(str(binding),r['source']['sha256'])
@@ -354,8 +373,9 @@ def validate_manifest(store,manifest_path,authorization_path=None):
     seen=set();names=set();out=[];jobs={};source_cache={}
     for r in m['exports']:
         require((r['job'],r['slot']) not in seen,'Duplicate current slot');seen.add((r['job'],r['slot']))
-        if r['job'] not in jobs:jobs[r['job']]=current_job(store,r['job'])
-        j,cfg=jobs[r['job']];require(desktop.uploads_enabled(cfg),'Uploads disabled')
+        key=(r['job'],_carousel(r))
+        if key not in jobs:jobs[key]=current_job(store,r['job'],**({'carousel_member':True} if key[1] else {}))
+        j,cfg=jobs[key];require(desktop.uploads_enabled(cfg),'Uploads disabled')
         a=asset(store.root,j,r,source_cache=source_cache,store=store,cfg=cfg);dest=desktop.destination(j,cfg)
         # Resolve the readable name before publishing; aliased roles must not share a destination file.
         name=desktop.readable_filename(a,Path(r['path']).suffix)
@@ -387,14 +407,83 @@ def authorize_plan(store,j,a,marker):
     if hits[0].get('cloud_derived_ordinary') is not None:require(ordinary_derived(store.root,j['id'],hits[0])==a.get('cloud_derived_ordinary'),'Cloud-derived ordinary source/target changed before plan')
     return hits[0]
 
-def _video_source_gate(root,r):
+def _video_source_gate(root,r,j=None,cache=None):
     """AGENTS r140: a video animated from a print-marked studio needs that studio's passing gate, read from the
-    video's pinned submitted composition; checked at manifest validation and again before every write."""
+    video's pinned submitted composition; checked at manifest validation and again before every write.
+    AGENTS r143: a handbag video also replays its source through handbag_video.gate (below)."""
     binding=r.get('source_binding') or r.get('binding')
     require(binding is not None,'Video source binding required')
     b=json.loads(pin(root,binding).read_text())
     import video_studio_selection
-    return video_studio_selection.require_delivered_gate(root,json.loads(pin(root,b['submitted_composition']).read_text()))
+    studio=video_studio_selection.require_delivered_gate(root,json.loads(pin(root,b['submitted_composition']).read_text()))
+    if j is not None:_handbag_video_source_gate(root,j,r,b,cache)
+    return studio
+
+HANDBAG_VIDEO_EVIDENCE=('handbag_identity','product_details_assessment','video_generation_plan','video_source_master')
+
+def _handbag_video_source_gate(root,j,r,b,cache=None):
+    """AGENTS r143, source only: a handbag video leaves only when handbag_video.gate replays its source, as on the
+    normal route: the adopted identity with every canonical original re-authenticated (sent or not), the current plan,
+    assessment and working master, the replayed submitted composition and its exact export entry. Required when the
+    video's own pinned plan, the current job or its review is a handbag, never from an optional record marker. Its .ok
+    is a source check, not a visual pass (r113): known defects and failed or missing QA still deliver."""
+    root=Path(root);evidence=j.get('evidence') or {}
+    plan_path=pin(root,b['plan']) if isinstance(b.get('plan'),dict) else None
+    plan=json.loads(plan_path.read_text()) if plan_path else {}
+    import handbag_video,handbag_video_inputs as selected_inputs
+    if not (selected_inputs.KEY in plan or plan.get('product_type')=='handbag' or 'handbag_identity' in plan
+            or j.get('product_type')=='handbag' or evidence.get('product_type')=='handbag'):
+        return None
+    require(plan_path is not None,'Handbag video binding must pin its source plan')
+    job={**j,**{k:evidence.get(k) for k in HANDBAG_VIDEO_EVIDENCE}}
+    pin(root,job.get('product_details_assessment') or {})  # the adopted assessment's exact bytes; the gate compares its revision
+    current=job.get('video_generation_plan') or {}
+    require(pin(root,current)==plan_path and current.get('sha256')==b['plan']['sha256'],'Handbag video binding plan differs from the current reviewed plan')
+    # The record's own export descriptors are combinable: the first-try record wins over its nested asset.
+    a={**(r.get('asset') or {}),**r,'file':{'path':r['path'],'sha256':r['sha256']}}
+    gate=handbag_video.gate(root,job,a,'first-try-technical-r1')
+    require(gate.get('ok') is True and gate.get('sha256')==r['sha256'],'Handbag video source gate refused: '+'; '.join(gate.get('issues') or ['unknown']))
+    # The composition the r140 studio gate read is the one seedance wrote beside this plan, replayed above.
+    composition=pin(root,b['submitted_composition'])
+    require(composition==(plan_path.parent/'submitted-composition.json').resolve(),'Handbag video binding names another submitted composition')
+    if selected_inputs.KEY in plan:
+        _,digest=selected_inputs.load_submitted(plan_path)
+        require(b['submitted_composition']['sha256']==digest,'Handbag video binding composition differs from the replayed composition')
+    # Provider task output -> rendered working master: identical, or a pinned normalization whose decoded frames match.
+    raw=b['master'];working=job['video_source_master'];render=b.get('render_source_master') or raw
+    # Both physical files must still match their pins, even when their recorded hashes are identical.
+    pin(root,raw);pin(root,render)
+    require(isinstance(r.get('source'),dict) and
+            (r['source'].get('path'),r['source'].get('sha256'))==(raw.get('path'),raw.get('sha256')),
+            'Handbag video record source differs from the provider task output binding')
+    require(working.get('sha256')==gate['binding']['source_master_sha256'] and (render.get('path'),render.get('sha256'))==(working.get('path'),working.get('sha256')),
+            'Handbag video rendered master differs from the provider task output binding')
+    if render.get('sha256')!=raw.get('sha256'):_normalized_from_provider(root,b,raw,render,cache)
+    return gate
+
+def _frames_sha256(path,frames=None):
+    """sha256 of the decoded first video stream (yuv420p), optionally its first frames only, with the frame count."""
+    from export_media import probe
+    w,h=probe(path)['size'];size=w*h*3//2
+    cmd=['ffmpeg','-v','error','-i',str(path),'-map','0:v:0',*(['-frames:v',str(frames)] if frames else []),'-f','rawvideo','-pix_fmt','yuv420p','-']
+    digest=hashlib.sha256();total=0
+    with subprocess.Popen(cmd,stdout=subprocess.PIPE) as proc:
+        for chunk in iter(lambda:proc.stdout.read(1<<20),b''):digest.update(chunk);total+=len(chunk)
+    require(proc.returncode==0 and size>0 and total%size==0,'Undecodable video frames: '+str(path))
+    return digest.hexdigest(),total//size
+
+def _normalized_from_provider(root,b,raw,render,cache=None):
+    """The working master's decoded frames are exactly the provider master's first frames (pinned normalization)."""
+    n=json.loads(pin(root,b['normalization']).read_text())
+    same=lambda x,y:isinstance(x,dict) and (x.get('path'),x.get('sha256'))==(y.get('path'),y.get('sha256'))
+    require(same(n.get('provider_master'),raw) and same(n.get('render_source_master'),render) and type(n.get('working_frames')) is int and n['working_frames']>0,
+            'Video normalization does not link the provider task output to the rendered master')
+    key=('normalized-frames',raw['sha256'],render['sha256'],n['working_frames'])
+    if cache is not None and cache.get(key):return
+    working_sha,count=_frames_sha256(pin(root,render))
+    provider_sha,provided=_frames_sha256(pin(root,raw),n['working_frames'])
+    require(count==provided==n['working_frames'] and working_sha==provider_sha,'Rendered master frames are not the provider task output frames')
+    if cache is not None:cache[key]=True
 
 def recheck_before_write(store,body,*,check_release=True):
     marker=body['first_try_delivery'];require(marker.get('revision')==REVISION,'Unsupported first-try transfer');authority(store.root,marker['authorization']);p=pin(store.root,marker['manifest']);m=json.loads(p.read_text());hits=[r for r in m['exports'] if r['job']==body['job'] and r['asset_id']==body['asset_id'] and r['slot']==body['slot']]
@@ -414,7 +503,7 @@ def recheck_before_write(store,body,*,check_release=True):
         if hits[0].get('cloud_derived_ordinary') is not None or body.get('cloud_derived_ordinary') is not None:
             import cloud_derived_ordinary as ordinary_source
             require(hits[0].get('cloud_derived_ordinary') is not None,'Cloud-derived ordinary provenance changed');derived=ordinary_derived(store.root,body['job'],hits[0]);require(body.get('cloud_derived_ordinary')==derived,'Cloud-derived ordinary provenance changed');ordinary_source.check_target_body(derived,body)
-    j,cfg=current_job(store,body['job'])
+    j,cfg=current_job(store,body['job'],**({'carousel_member':True} if carousel else {}))
     # A completed receipt delivered before an adopted row movement keeps its exact anchored signature; a new write
     # always binds the current one.
     if j['review_signature']!=body['signature']:
@@ -432,7 +521,7 @@ def recheck_before_write(store,body,*,check_release=True):
         advisory=_check_source_binding(store,j,chain,cfg)
         require(advisory is None or advisory in (r.get('known_defects') or []),'Retained-source advisory omitted from known defects')
     if r.get('role')=='video' and not r.get('cloud_derived_half_card') and not r.get('cloud_derived_ordinary') and not editorial and not carousel:
-        _video_source_gate(store.root,r)  # AGENTS r140: re-checked before every write
+        _video_source_gate(store.root,r,j)  # AGENTS r140/r143: re-checked before every write
     if check_release:
         _check_eligibility(store,j,cfg)
     return True
@@ -485,7 +574,7 @@ def publish(store,manifest_path,authorization_path=None,*,desktop_lock):
     if subprocess.run(['pgrep','-f','/Google Drive.app/Contents/MacOS/Google Drive'],capture_output=True).returncode:raise ValueError('Google Drive desktop is not running')
     result=[];already_delivered=[];deferred=[]
     for x in validated['members']:
-        require_lock(store,desktop_lock);j,cfg=current_job(store,x['job']['id'])
+        require_lock(store,desktop_lock);j,cfg=current_job(store,x['job']['id'],**({'carousel_member':True} if _carousel(x['record']) else {}))
         marker={'revision':REVISION,'manifest':validated['manifest'],'authorization':validated['authorization']}
         body=desktop.plan_file(store,j,x['asset'],desktop.destination(j,cfg),first_try_authority=marker)
         if body is None:

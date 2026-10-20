@@ -1,6 +1,6 @@
 # Smaller AI-input copies (`smaller-input-copies-r1`)
 
-Status: proposal authored by Claude Opus (r115). It needs GPT-6.1 Sol Medium review and root adoption.
+Status: proposal authored by Claude Opus (historical authorship). It needs review under the organization workflow and root adoption.
 It does not change r120 `authentic-input-sheets-r1` or `authentic-input-sheets-identity-r1`.
 
 ## Why

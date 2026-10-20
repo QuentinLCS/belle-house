@@ -256,7 +256,15 @@ class TestCompletedJobProofs(unittest.TestCase):
                                             'name': 'f.png', 'size': 100}}})
         self.conn.execute('INSERT INTO desktop_transfers VALUES (?,?,?,?,?,?,?,?)',
                           (tid, job, slot, 'abc', 'sig', 'cloud_verified', body, '2026-01-01'))
+        # A delivered transfer is its slot's current owner; proof replay requires it still to be.
+        self.conn.execute('INSERT OR REPLACE INTO desktop_slots VALUES (?,?,?)', (job, slot, tid))
         self.conn.commit()
+
+    def test_superseded_slot_owner_rejected(self):
+        self._insert_verified('t1', 'j1')
+        self._insert_verified('t2', 'j1')   # a later delivery now owns slot s0
+        with self.assertRaisesRegex(ValueError, 'no longer the pinned current owner'):
+            cleanup.completed_job_proofs(self.conn, self._data('j1', ['t1']))
 
     def test_unresolved_delivery_blocks(self):
         self.conn.execute('INSERT INTO desktop_transfers VALUES (?,?,?,?,?,?,?,?)',
@@ -298,6 +306,7 @@ class TestCompletedJobProofs(unittest.TestCase):
                                             'name': 'f.png', 'size': 100}}})
         self.conn.execute('INSERT INTO desktop_transfers VALUES (?,?,?,?,?,?,?,?)',
                           ('t1', 'j1', 's0', 'wrong', 'sig', 'cloud_verified', body, '2026-01-01'))
+        self.conn.execute('INSERT INTO desktop_slots VALUES (?,?,?)', ('j1', 's0', 't1'))   # current owner, wrong bytes
         self.conn.commit()
         with self.assertRaisesRegex(ValueError, 'Required slot bytes differ'):
             cleanup.completed_job_proofs(self.conn, self._data('j1', ['t1']))

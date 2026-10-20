@@ -1015,7 +1015,24 @@ def archived_view(store, raw):
     j = copy.deepcopy(r['snapshot']); unchanged = fingerprint(store, raw['id']) == r['fingerprint']
     for key in ('assets','delivery_assets','delivery_files'):
         j[key]=[receipt_asset_fields(a.get('asset_id',''))|a for a in j.get(key,[])]
-    if r.get('mode')=='final_outputs_only' and not unchanged and (any(reusable_inputs.has_disposable(store.root,rel,[x['path'] for x in r.get('retained_library_inputs',[])]) for rel in r['roots']) or live_replacement_outputs(store, raw)):return None
+    if r.get('mode')=='final_outputs_only' and not unchanged and (any(reusable_inputs.has_disposable(store.root,rel,[x['path'] for x in r.get('retained_library_inputs',[])]+r.get('kept_paths',[])) for rel in r['roots']) or live_replacement_outputs(store, raw)):return None
+    # The dashboard frontend reads evidence, decision and selection_progress on every job; archived snapshots never
+    # stored them. Fill them from the retained review and decision so a completed job renders as delivered.
+    if hasattr(store, 'evidence') and hasattr(store, 'decision'):
+        evidence = store.evidence(raw['id'])
+        with store.connect() as c:
+            decision = store.decision(c, raw['id'])
+        j.setdefault('evidence', evidence)
+        j.setdefault('decision', decision)
+        if hasattr(store, 'assessment'):
+            j.setdefault('assessment', store.assessment(evidence))
+        if hasattr(store, 'asset'):
+            j.setdefault('reference', store.asset(evidence.get('reference_path')))
+            j.setdefault('screenshot', store.asset(evidence.get('screenshot_path')))
+    j.setdefault('reference', None)
+    j.setdefault('screenshot', None)
+    roles = j.get('required_roles') or sorted({a.get('role') for a in j.get('delivery_assets', []) if a.get('role')})
+    j.setdefault('selection_progress', {'selected': len(roles), 'total': len(roles), 'percent': 100 if roles else 0})
     j.update(output_archive={'status': r['status'], 'remote_id': r['remote_id'],
              'name': r['destination_name'], 'restore_required': not unchanged},
              can_approve=False, delivery_ready=False, delivery_batch_ready=False)

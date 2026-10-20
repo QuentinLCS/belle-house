@@ -36,6 +36,10 @@ def sha(path):
     return h.hexdigest()
 
 
+def sha_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
 def pinned(pin):
     p = Path(pin['path'])
     require(p.is_absolute() and not p.is_symlink() and sha(p) == pin['sha256'],
@@ -109,6 +113,264 @@ def run_dirs(pin, roots, other_pins):
     return dirs
 
 
+def _add_paths(root, payload, out):
+    """Every path string in payload, as recorded and as resolved (a pre-move absolute path names its new place)."""
+    stack = [payload]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, dict):
+            stack.extend(value.values())
+        elif isinstance(value, list):
+            stack.extend(value)
+        elif isinstance(value, str) and value and '\n' not in value and len(value) <= 4096:
+            p = os.path.normpath(value if os.path.isabs(value) else os.path.join(str(root), value))
+            out.add(p)
+            out.add(os.path.normpath(os.path.realpath(p)))
+
+
+def _live_files(root):
+    root = Path(root)
+    return [root / 'data/state/first-try-delivery-pending.json', root / 'data/state/theme-library.json',
+            *sorted((root / 'data/state/delivery-events').glob('*.event.json')),
+            *sorted((root / 'data/state/weekly-delivery-events').glob('*.event.json'))]
+
+
+def live_state(root, extra_dirs=()):
+    """Stat signature of everything live_publish and theme_library_pins read: the enrollment, theme manifest, event
+    files, day-migration receipts and the launchd plists of armed day events. Any change re-reads them."""
+    import delivery_events
+    root = Path(root)
+    files = (list(_live_files(root)) + sorted((root / 'data/state/weekly-delivery-events/day-migrations').glob('*.json'))
+             + sorted((root / 'data/state/reviews').glob('*.json')) + [root / 'data/state/first-try-generation-attempts.json',
+                                                                         root / 'data/queue.json', root / 'config/workflow.json',
+                                                                         root / 'data/state/completion-cleanup.json']
+             + sorted(q for area in ('data/plans', 'assets') for q in (root / area).rglob('*.json'))
+             + sorted(q for d in extra_dirs for q in Path(d).rglob('*.json')))
+    for event in sorted((root / 'data/state/delivery-events').glob('*.event.json')):
+        try:
+            day = json.loads(event.read_text()).get('posting_date')
+        except (ValueError, OSError):
+            day = None
+        if isinstance(day, str):
+            files.append(delivery_events.plist_path(day))
+    out = []
+    for f in files:
+        try:
+            out.append((str(f), identity(f.lstat())))
+        except FileNotFoundError:
+            out.append((str(f), None))
+    return out
+
+
+def live_publish(root):
+    """Reasons a first-try publish can still replay local files (empty when none).
+
+    first_try_delivery.validate_manifest pins every member and walks its whole
+    generation chain (request, contract, inputs) before skipping delivered ones,
+    so no leaf may go while an enrollment or an active event exists. Root retires
+    a fully delivered enrollment first (first_try_enrollment_retirement.py).
+    Event activity uses the owners' semantics: a weekly event is active while
+    armed; an r125 day event stays 'armed' on disk forever and is inactive only
+    when weekly_delivery_events._day_migrated proves its exact migration.
+    """
+    import types
+    import weekly_delivery_events
+    root = Path(root).resolve()  # migration receipts record absolute event paths
+    reasons = []
+    enrollment = root / 'data/state/first-try-delivery-pending.json'
+    if os.path.lexists(enrollment):
+        reasons.append('first-try enrollment is live: ' + str(enrollment))
+    for event in sorted((root / 'data/state/weekly-delivery-events').glob('*.event.json')):
+        require(not event.is_symlink(), 'Symlinked delivery event')
+        if json.loads(event.read_text()).get('status') == 'armed':
+            reasons.append('weekly event armed: ' + event.name)
+    owner = types.SimpleNamespace(root=root)
+    for event in sorted((root / 'data/state/delivery-events').glob('*.event.json')):
+        require(not event.is_symlink(), 'Symlinked delivery event')
+        raw = event.read_bytes()
+        body = json.loads(raw)
+        if body.get('status') == 'armed' and not weekly_delivery_events._day_migrated(owner, event, raw, body.get('posting_date')):
+            reasons.append('day event armed and not migrated: ' + event.name)
+    return reasons
+
+
+def theme_library_pins(root, connection):
+    """Local files theme_library.pinned_provenance replays for each enrolled member's original receipt."""
+    root = Path(root)
+    path = root / 'data/state/theme-library.json'
+    out = set()
+    if not os.path.lexists(path):
+        return out
+    require(not path.is_symlink(), 'Symlinked theme-library manifest')
+    ids = set()
+    for series in json.loads(path.read_text()).get('series') or []:
+        for member in series.get('members') or []:
+            require(isinstance(member.get('transfer_id'), str), 'Theme-library member without transfer id')
+            ids.add(member['transfer_id'])
+    for tid in sorted(ids):
+        row = connection.execute('SELECT body FROM desktop_transfers WHERE id=?', (tid,)).fetchone()
+        require(row is not None, 'Theme-library original receipt missing: ' + tid)
+        body = json.loads(row['body'])
+        _add_paths(root, [body.get('first_try_delivery'), body.get('source_carousel')], out)
+    return out
+
+
+# Typed, like reusable_inputs: review sections that hold product identity evidence, and any review entry carrying
+# original-source markers (official/creator/Drive reference). Generated assets and history are never read here.
+IDENTITY_SECTIONS = ('bottle_references', 'handbag_identity', 'jewelry_identity', 'intake_evidence', 'intake_candidate',
+                     'variant_group', 'celebrity_assessment')
+ORIGINAL_MARKERS = ('permitted_use', 'creator', 'source_url', 'drive_file_id')
+
+
+def review_originals(root):
+    """Paths and file identities of authentic product and creative originals that retained reviews name."""
+    root = Path(root)
+    paths = set()
+    for review in sorted((root / 'data/state/reviews').glob('*.json')):
+        require(not review.is_symlink(), 'Symlinked review')
+        data = json.loads(review.read_text())
+        if not isinstance(data, dict):
+            continue
+        for section in IDENTITY_SECTIONS:
+            if section in data:
+                _add_paths(root, data[section], paths)
+        if isinstance(data.get('reference_path'), str):  # single-original perfume reviews: reference_path + official_url
+            _add_paths(root, [data['reference_path']], paths)
+        stack = [data]
+        while stack:
+            value = stack.pop()
+            if isinstance(value, dict):
+                if any(m in value for m in ORIGINAL_MARKERS):
+                    _add_paths(root, [v for v in value.values() if isinstance(v, str)], paths)
+                stack.extend(value.values())
+            elif isinstance(value, list):
+                stack.extend(value)
+    ids = set()
+    for p in paths:
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        ids.add((st.st_dev, st.st_ino))
+    return paths, ids
+
+
+def active_consumer_paths(root, cleaning=(), active_plans=()):
+    """Files still used by work that is not being cleaned: every path named by the review of any job outside this
+    cohort, by a data/plans or assets plan owned by any job outside it, or by a plan root lists in active_plans. Like output_archive.no_borrowed_sources, but it protects the files instead of
+    holding a whole job behind a historical proposal."""
+    root = Path(root)
+    consumers, paths = set(), set()
+    for review in sorted((root / 'data/state/reviews').glob('*.json')):
+        job = review.stem
+        if job in cleaning:  # an old removal record proves nothing about a reopened job: every other review counts
+            continue
+        consumers.add(job)
+        _add_paths(root, json.loads(review.read_text()), paths)
+    listed = {os.path.normpath(str(root / p)) for p in active_plans}
+    for area in ('data/plans', 'assets'):
+        for plan in (root / area).rglob('*.json'):
+            try:
+                value = json.loads(plan.read_text())
+            except (ValueError, UnicodeError, OSError):
+                continue
+            owner = value.get('job', value.get('job_id')) if isinstance(value, dict) else None
+            if (isinstance(owner, str) and owner not in cleaning) or os.path.normpath(str(plan)) in listed:
+                _add_paths(root, value, paths)
+    ids = set()
+    for p in paths:
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        ids.add((st.st_dev, st.st_ino))
+    return paths, ids
+
+
+def require_not_consumed(path, consumed):
+    paths, ids = consumed
+    p = os.path.normpath(str(path))
+    st = os.lstat(p)
+    require(p not in paths and os.path.realpath(p) not in paths and (st.st_dev, st.st_ino) not in ids,
+            'Artifact is still used by an active job or plan: ' + p)
+
+
+def require_config(data):
+    """A cohort staged under an adopted completion-cleanup config applies only while that exact config stands: a
+    protection added since (active job, directory or plan) stops the run."""
+    pin = data.get('completion_config')
+    if pin:
+        path = Path(pin['path'])
+        require(path.is_file() and not path.is_symlink() and sha(path) == pin['sha256'],
+                'Completion-cleanup config changed since this cohort was staged; rebuild it')
+
+
+def _union(a, b):
+    return a[0] | b[0], a[1] | b[1]
+
+
+def _excluded(data):
+    return [Path(d) for d in data.get('excluded_directories', [])]
+
+
+def active_refs(root, data):
+    """Paths named by JSON inside the cohort's excluded (active) directories, re-read at apply time; cohort manifests
+    themselves (staged deletion lists) are not uses."""
+    lists = COHORTS | OBSOLETE | {JOB_COHORT}
+    paths = set()
+    for d in _excluded(data):
+        for parent, dirs, files in os.walk(d, followlinks=False):
+            for name in files:
+                if not name.endswith('.json'):
+                    continue
+                try:
+                    value = json.loads((Path(parent) / name).read_text())
+                except (ValueError, UnicodeError, OSError):
+                    continue
+                if isinstance(value, dict) and value.get('revision') in lists:
+                    continue
+                _add_paths(root, value, paths)
+    ids = set()
+    for p in paths:
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        ids.add((st.st_dev, st.st_ino))
+    return paths, ids
+
+
+def require_not_original(path, originals):
+    paths, ids = originals
+    p = os.path.normpath(str(path))
+    st = os.lstat(p)
+    require(p not in paths and os.path.realpath(p) not in paths and (st.st_dev, st.st_ino) not in ids,
+            'Artifact is an input a retained review names (authentic original or reference): ' + p)
+
+
+def require_not_protected(path, protected):
+    p = os.path.normpath(str(path))
+    require(p not in protected and os.path.normpath(os.path.realpath(p)) not in protected,
+            'Artifact is pinned by a theme-library original receipt: ' + p)
+
+
+CODE_SUFFIXES = {'.py', '.js', '.ts', '.sh', '.xlsx', '.xlsm'}
+
+
+def git_blob(root, path):
+    import subprocess
+    r = subprocess.run(['git', '-C', str(root), 'hash-object', '--no-filters', str(path)], capture_output=True, text=True)
+    require(r.returncode == 0, 'git hash-object failed: ' + r.stderr.strip()[-200:])
+    return r.stdout.strip()
+
+
+def reachable_blobs(root):
+    import subprocess
+    r = subprocess.run(['git', '-C', str(root), 'rev-list', '--objects', '--all'], capture_output=True, text=True)
+    require(r.returncode == 0, 'git rev-list failed: ' + r.stderr.strip()[-200:])
+    return {line.split()[0] for line in r.stdout.splitlines() if line}
+
+
 def receipt(connection, member):
     proofs = []
     require(member.get('receipt_basis') and not member.get('active_input_reference_paths'),
@@ -147,7 +409,40 @@ def append(handle, body):
     os.fsync(handle.fileno())
 
 
-def completed_job_proofs(connection, data):
+def attempts_sha256(attempts, job):
+    """A job's whole generation-attempt ledger: any added or changed attempt, even a completed one, differs."""
+    mine = sorted((a for a in attempts if a.get('job') == job), key=lambda a: json.dumps(a, sort_keys=True))
+    return sha_bytes(json.dumps(mine, sort_keys=True, separators=(',', ':')).encode())
+
+
+def current_queue(store):
+    """The expanded current queue rows by job id (Store.inputs), or None when the store cannot provide it."""
+    return {j['id']: j for j in store.inputs()[0]['jobs']} if hasattr(store, 'inputs') else None
+
+
+def declaration_current(connection, root, job, proof, queue=None):
+    """completion-cleanup-r1 proofs: the source row and brief, review, attempt ledger and slot ownership they were
+    declared on still hold."""
+    root = Path(root)
+    require(queue is not None, job + ': declaration proof needs the current queue')
+    raw = queue.get(job)
+    snapshot = proof.get('snapshot') or {}
+    require(raw is not None and raw.get('source_row') == snapshot.get('source_row')
+            and raw.get('brief_revision') == snapshot.get('brief_revision'), job + ': source row or brief changed since the completeness proof')
+    review = root / 'data/state/reviews' / f'{job}.json'
+    require(review.is_file() and sha(review) == proof['review_sha256'], job + ': review changed since the completeness proof')
+    ledger = root / 'data/state/first-try-generation-attempts.json'
+    attempts = json.loads(ledger.read_text()).get('attempts', []) if ledger.is_file() else []
+    require(attempts_sha256(attempts, job) == proof['attempts_sha256'], job + ': generation-attempt ledger changed since the completeness proof')
+    pending = connection.execute("SELECT s.slot FROM desktop_slots s JOIN desktop_transfers t ON t.id=s.transfer_id "
+                                 "WHERE s.job=? AND t.status!='cloud_verified'", (job,)).fetchall()
+    require(not pending, job + ': current slot not cloud verified: ' + ', '.join(r[0] for r in pending))
+    for slot in proof.get('required_slots', []):
+        current = connection.execute('SELECT transfer_id FROM desktop_slots WHERE job=? AND slot=?', (job, slot['slot'])).fetchone()
+        require(current is not None and current[0] == slot['transfer_id'], job + ' ' + slot['slot'] + ': no longer the pinned current owner')
+
+
+def completed_job_proofs(connection, data, root=None, queue=None):
     result = {}
     for job, descriptor in data['completed_jobs'].items():
         require(not connection.execute("SELECT 1 FROM desktop_transfers WHERE job=? AND status IN ('reserved','needs_attention')", (job,)).fetchone(), 'Unresolved delivery')
@@ -157,6 +452,9 @@ def completed_job_proofs(connection, data):
                 ('running', 'generating', 'rendering', 'working', 'reserved'), 'Active production worker')
         proof = pinned(descriptor['proof'])
         require(proof.get('job') == job, 'Completion proof job differs')
+        if proof.get('review_sha256') or proof.get('attempts_sha256'):
+            require(root is not None, job + ': declaration proof needs the project root')
+            declaration_current(connection, root, job, proof, queue)
         identity_proof = proof.get('snapshot', proof)
         require(identity_proof.get('source_row') == descriptor.get('source_row') and
                 identity_proof.get('brief_revision') == descriptor.get('brief_revision'), 'Completion source binding differs')
@@ -174,6 +472,9 @@ def completed_job_proofs(connection, data):
             require(row is not None and row['job'] == job and row['status'] == 'cloud_verified', 'Job not cloud complete')
             body = json.loads(row['body'])
             require(body.get('cloud_readback') and body.get('remote_id') and body.get('parent_id') and body.get('destination_name'), 'Missing cloud receipt')
+            # Every proof, old or new: the pinned transfer must still be the current owner of its slot (same bytes).
+            current = connection.execute('SELECT transfer_id FROM desktop_slots WHERE job=? AND slot=?', (job, row['slot'])).fetchone()
+            require(current is not None and current[0] == tid, job + ' ' + row['slot'] + ': no longer the pinned current owner')
             receipts.append({'transfer_id': tid, 'slot': row['slot'], 'sha256': row['sha256'],
                              'remote_id': body['remote_id'], 'name': body['destination_name'],
                              'parent_id': body['parent_id'], 'bytes': body.get('bytes'), 'verified_at': row['updated']})
@@ -263,11 +564,24 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
     prior = {x['path']: x for x in history[1:] if x.get('phase') == 'unlink_intent'}
     deleted = {x['path'] for x in history[1:] if x.get('phase') == 'deleted'}
     opened = output_archive.active_files()
+    # Another connection's commit (dashboard event, transfer, slot change) bumps data_version on this open connection.
+    watch = store.connect()
+    watched = watch.execute('PRAGMA data_version').fetchone()[0]
+    live_sig = live_state(store.root, _excluded(data))   # signature first, then validate: no unobserved window
+    require_config(data)
+    live = live_publish(store.root)
+    require(not live, 'Cleanup holds while a first-try publish is live: ' + '; '.join(live))
     # Index declared library inputs once before hashing; one change-aware recheck before any journal write.
     declared = reusable_inputs.discover(store.root, extra_roots=roots, store=store)
+    library_base = declared   # the full Index (its snapshot covers registered external roots); refresh() returns a dict
     plans = []
+    preserved = None
     with closing(store.connect()) as connection:
-        completed = completed_job_proofs(connection, data) if data['revision'] == JOB_COHORT else {}
+        # Exact-copy cohorts may carry the completed-job descriptors their builder exempted; they are replayed as proofs.
+        completed = completed_job_proofs(connection, data, store.root, current_queue(store)) if data.get('completed_jobs') else {}
+        protected = theme_library_pins(store.root, connection)
+        originals = review_originals(store.root)
+        consumed = _union(active_consumer_paths(store.root, set(completed), data.get('active_plans', ())), active_refs(store.root, data))
         for m in members:
             p = checked_path(m['path'], roots, gen)
             entry = gen.get(p.parent)
@@ -280,12 +594,21 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                 require(any(p.is_relative_to(store.root / 'data/state' / area) for area in
                             ('backups', 'state-patch-backups', 'drive-staging', 'cleanup-retained-receipts')), 'Canonical state is protected')
             require(str(p) not in opened, 'Artifact is open: ' + str(p))
+            require(not any(p == d or p.is_relative_to(d) for d in _excluded(data)), 'Artifact is inside an active directory: ' + str(p))
+            if p.exists():
+                require_not_protected(p, protected)
             if data['revision'] in COHORTS:
                 proofs = receipt(connection, m)
                 basis_kind = 'cloud-verified-file'
             else:
                 require(m.get('artifact_basis') and not m.get('active_input_reference_paths'), 'Missing ownership or active input dependency')
-                require(p.suffix.lower() not in {'.py', '.js', '.ts', '.sh', '.xlsx', '.xlsm'}, 'Code/workbook is not disposable')
+                if p.suffix.lower() in CODE_SUFFIXES and p.exists():  # a journaled, already removed copy resumes below
+                    # A code copy goes only when its exact bytes are a git blob reachable from the repo's refs.
+                    require(isinstance((m.get('source_duplicate') or {}).get('git_blob'), str) and p.suffix.lower() not in {'.xlsx', '.xlsm'},
+                            'Code/workbook is not disposable')
+                    preserved = preserved if preserved is not None else reachable_blobs(store.root)
+                    require(git_blob(store.root, p) == m['source_duplicate']['git_blob'] in preserved,
+                            'Code copy is not preserved in reachable git history: ' + str(p))
                 if data['revision'] == JOB_COHORT:
                     require(m.get('reusable_original') is False and m.get('owner_jobs'), 'Original/unknown input retained')
                     require(all(job in completed for job in m['owner_jobs']), 'Unknown completed owner')
@@ -317,6 +640,11 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
         ids = reusable_inputs.identities(store.root, index)
         clash = sorted(str(p) for m, p, _, exists, *_ in plans if exists and (m['device'], m['inode']) in ids)
         require(not clash, 'Reusable library input is not disposable: ' + (clash[0] if clash else ''))
+    # Authentic originals a retained review names never leave, whatever the manifest claims (identity, not path).
+    for m, p, _, exists, *_ in plans:
+        if exists:
+            require_not_original(p, originals)
+            require_not_consumed(p, consumed)
     # Declarations held only by members become durable before their declarer is unlinked.
     def member(path):
         try:
@@ -353,6 +681,11 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
             if not any(x.get('phase') == 'bundle_dependencies_declared' and x.get('bundle') == b for x in history):
                 append(log, {'phase': 'bundle_dependencies_declared', 'revision': reusable_inputs.REVISION, 'bundle': b,
                              'inputs': retained[b]})
+        # Reusable-input declarations can live anywhere under the indexed domain (outputs/ included), so they are
+        # re-read (change-aware refresh) at each new directory and at least every 2 seconds; a member that became a
+        # declared input is refused. Within one directory the window is the few milliseconds its unlinks take.
+        import time
+        library_dir, library_at = None, time.monotonic()
         for m, p, proofs, exists, basis_kind, digest in plans:
             prepared.require_lock(store, desktop_lock)
             if exists:
@@ -361,6 +694,30 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
                     opened = output_archive.active_files()
                     generated_dir(p.parent, gen[p.parent], opened)
                 require(str(p) not in opened and identity(p.lstat()) == expected(m), 'Artifact changed or opened before unlink')
+                # An enrollment, event or theme manifest written after planning is re-read before this unlink.
+                version = watch.execute('PRAGMA data_version').fetchone()[0]
+                if live_state(store.root, _excluded(data)) != live_sig or version != watched:
+                    live_sig, watched = live_state(store.root, _excluded(data)), version
+                    live = live_publish(store.root)
+                    require(not live, 'Cleanup holds while a first-try publish is live: ' + '; '.join(live))
+                    with closing(store.connect()) as connection:
+                        protected = theme_library_pins(store.root, connection)
+                        if completed:  # reopened work since planning holds the rest (review, attempts, slots, events)
+                            completed_job_proofs(connection, data, store.root, current_queue(store))
+                    originals = review_originals(store.root)
+                    consumed = _union(active_consumer_paths(store.root, set(completed), data.get('active_plans', ())), active_refs(store.root, data))
+                if data['revision'] in COHORTS:  # every copy's own cloud receipt, re-read immediately before its unlink
+                    receipt(watch, m)
+                require_config(data)   # every unlink: the exact adopted config this cohort was staged under
+                if p.parent != library_dir or time.monotonic() - library_at > 2:
+                    # Always from the original Index: declarations only accrue, so this sees every change since
+                    # discovery across the whole domain, external roots included.
+                    library_ids = reusable_inputs.identities(store.root, reusable_inputs.refresh(store.root, library_base, store=store))
+                    library_dir, library_at = p.parent, time.monotonic()
+                require((m['device'], m['inode']) not in library_ids, 'Reusable library input is not disposable: ' + str(p))
+                require_not_protected(p, protected)
+                require_not_original(p, originals)
+                require_not_consumed(p, consumed)
                 append(log, {'phase': 'unlink_intent', 'path': str(p), 'sha256': digest,
                              'identity': list(expected(m)), 'allocated_bytes': m['allocated_bytes'],
                              'completion_basis': basis_kind, 'receipts': proofs})
@@ -373,6 +730,7 @@ def apply(store, *, manifest, authorization, registered_roots, journal, desktop_
             if str(p) not in deleted:
                 append(log, {'phase': 'deleted', 'path': str(p), 'at': datetime.now(timezone.utc).isoformat()})
         append(log, {'phase': 'cohort_completed', 'manifest': manifest, 'count': len(members)})
+    watch.close()
     return {'revision': REVISION, 'status': 'completed', 'manifest': manifest,
             'files_removed_this_call': sum(x[3] for x in plans),
             'allocated_bytes_removed_this_call': sum(x[0]['allocated_bytes'] for x in plans if x[3]),

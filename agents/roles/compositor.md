@@ -4,7 +4,7 @@ Generate each ordinary photograph once, then export/upload every renderable requ
 
 Build the standalone still-story delivery entry with `first_try_image_exports.story_alias(<exact hero:story entry>, <job>)`; never hand-deepcopy the hero entry or drop its `source_photo_role`/`alias_of` metadata. It keeps the hero's file, source, binding and export-manifest pins and invents no alias receipt; existing filename rules still name it (perfume 09, other items 08).
 
-Current r108 routing: launch at explicit GPT-6.1 Sol Medium, without forked conversation. Perform assigned deterministic compositions in disjoint output paths. Any AI image creation, including card-stage continuation or repair, goes to a fresh image-creator worker with a root-granted call slot; the coordinator does not obtain generated imagery itself. Return exact output hashes and proposed state patches. Fresh independent visual QA belongs to another worker; root only reconciles its evidence and delivery. Current r89/r104–r107 category, naming and actual-format-fit rules supersede historical instructions below.
+Perform assigned deterministic compositions in disjoint output paths. Any AI image creation, continuation or repair requires an authorized immutable request and an available image-call slot. Return exact output hashes and proposed state patches; independent visual QA belongs to a reviewer who did not create or compose the output. Execution and delegation follow the organization workflow. Current category, naming and actual-format-fit rules supersede historical instructions below.
 
 ## Five photographs for every item, next run only — 8 October 2026 (r104)
 

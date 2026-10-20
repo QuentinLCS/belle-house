@@ -235,4 +235,136 @@ class SessionRecoveryFlowTests(unittest.TestCase):
   self.assertEqual(out2[4]['status'],'completed')
   self.assertEqual(out2[4]['deleted_count'],1)
   self.assertEqual(w.pending_receipts(self.base),[])
+class ManualConfirmationTests(unittest.TestCase):
+ """AGENTS r141: one-off user attestation for the week of 19 October 2026; remote deletion stays unverified."""
+ NOW=datetime(2026,10,19,5,tzinfo=timezone.utc)
+ ATTEST=('done','2026-10-19T03:51:22.869Z','turn-item:message:e873b52d-8a7a-4730-b856-236374ba017b')
+ def setUp(self):
+  from datetime import date
+  self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+  self.base=Path(self.temp.name);self.account=self.base/'GoogleDrive-quentin.lechasles@gmail.com';self.root=self.account/'My Drive'/'Graphic Designs '
+  self.posts=self.root/'Facebook Posts';self.posts.mkdir(parents=True)
+  self.cfg={'desktop_delivery':{'account_root':str(self.account),'delivery_root':str(self.root),'weekly_retention':POLICY,'verified_chains':{}}}
+  (self.base/'config').mkdir();(self.base/'config/workflow.json').write_text(json.dumps(self.cfg))
+  (xid,xname),(rid,rname)=w.MANUAL['excluded'],w.MANUAL['removed']
+  sep=self.posts/w.folder_names(date(2026,9,21))[1];self.oct=self.posts/w.folder_names(date(2026,10,12))[1]
+  (sep/xname).mkdir(parents=True);self.oct.mkdir()
+  self.ids={self.root:w.ROOT_ID,self.posts:w.POSTS_ID,sep:'m-sep',sep/xname:xid,self.oct:'m-oct'}
+  self.excluded={'id':xid,'name':xname,'path':str(sep/xname),'month_id':'m-sep','month_name':sep.name,'week_start':'2026-09-21','registered':False}
+  self.removed={'id':rid,'name':rname,'path':str(self.oct/rname),'month_id':'m-oct','month_name':self.oct.name,'week_start':'2026-10-12','registered':True}
+  d=self.base/w.RECEIPTS
+  w.save(d/'exclusion.json',{'status':'completed','week_cutoff':'2026-10-12','candidates':[self.excluded],'completed_at':'2026-10-16T02:04:38+00:00',
+   'entries':{xid:{'status':'excluded_not_owned_or_inactive','entry':self.excluded,'eligibility':{'response':{'structuredContent':{'results':[]}}}}}})
+  w.save(d/'pre.json',{'status':'pending','week_cutoff':'2026-10-19','candidates':[self.excluded,self.removed],'started_at':'2026-10-19T03:43:34.197515+00:00','entries':{},'unresolved_previous':[]})
+  (self.base/w.STATE).write_bytes((d/'exclusion.json').read_bytes())
+  sha=lambda n:__import__('hashlib').sha256((d/n).read_bytes()).hexdigest()
+  pin=patch.dict(w.MANUAL,{'pre_scan':(w.RECEIPTS+'/pre.json',sha('pre.json')),'exclusion':(w.RECEIPTS+'/exclusion.json',sha('exclusion.json'))})
+  pin.start();self.addCleanup(pin.stop)
+ def reader(self,p):return self.ids[p]
+ def record(self,attest=None,at=None):
+  return w.record_manual(self.base,*(attest or self.ATTEST),at or self.NOW,self.reader)
+ def preflight(self,at=None):w.require_preflight(self.base,self.cfg,at or self.NOW,self.reader)
+ def snapshot(self):return {p:p.read_bytes() for p in (self.base/'data/state').rglob('*.json')}
+ def test_records_attestation_without_remote_claims_then_preflight_passes(self):
+  before=self.snapshot();out=self.record()
+  self.assertEqual(out['remote_verification'],w.UNVERIFIED_REMOTE)
+  self.assertTrue(all(v is False for k,v in w.UNVERIFIED_REMOTE.items() if k not in('trash_state','deleted_by')))
+  state=json.loads((self.base/w.STATE).read_text());m=state['manual_confirmation']
+  self.assertEqual(state['status'],w.MANUAL_STATUS);self.assertEqual(m['user_attestation']['quote'],'done')
+  self.assertEqual(m['user_attestation']['reported_at'],'2026-10-19T03:51:22.869000+00:00');self.assertIs(m['user_attestation']['cryptographic_proof'],False)
+  self.assertEqual(m['local_observation']['observed_at'],self.NOW.isoformat())
+  self.assertEqual(Path(out['receipt']),self.base/state['receipt']);self.assertEqual(Path(out['receipt']).read_bytes(),(self.base/w.STATE).read_bytes())
+  x=state['entries'][self.excluded['id']];self.assertIs(x['fresh_ownership_claim'],False);self.assertEqual(x['entry'],self.excluded)
+  self.assertEqual(state['entries'][self.removed['id']]['status'],'user_reported_deleted_absent_on_mount')
+  for p,b in before.items():
+   if p!=self.base/w.STATE:self.assertEqual(p.read_bytes(),b)  # pinned receipts and history untouched
+  self.preflight();self.preflight(datetime(2026,10,25,16,59,tzinfo=timezone.utc))  # same week
+  with self.assertRaisesRegex(ValueError,'not the pinned prior report'):self.record()  # one-off only
+ def test_preflight_holds_after_recording(self):
+  from datetime import date
+  self.record()
+  with self.assertRaisesRegex(ValueError,'only the week'):self.preflight(datetime(2026,10,25,17,tzinfo=timezone.utc))  # next Monday
+  (self.oct/self.removed['name']).mkdir();self.ids[self.oct/self.removed['name']]=self.removed['id']
+  with self.assertRaisesRegex(ValueError,'now due'):self.preflight()  # reappeared
+  (self.oct/self.removed['name']).rmdir()
+  new=self.oct/w.folder_names(date(2026,10,5))[2];new.mkdir();self.ids[new]='newly-due'
+  with self.assertRaisesRegex(ValueError,'now due'):self.preflight()
+  new.rmdir();self.preflight()
+  self.ids[Path(self.excluded['path']).parent]='m-changed'  # exclusion no longer matches the current candidate
+  with self.assertRaisesRegex(ValueError,'now due'):self.preflight()
+  self.ids[Path(self.excluded['path']).parent]='m-sep'
+  self.ids[self.oct]='m-other'
+  with self.assertRaisesRegex(ValueError,'unchanged month'):self.preflight()
+  self.ids[self.oct]='m-oct'
+  w.save(self.base/w.RECEIPTS/'zz.json',{'entries':{'x':{'status':'delete_planned','entry':self.excluded}}})
+  with self.assertRaisesRegex(ValueError,'interrupted'):self.preflight()
+  (self.base/w.RECEIPTS/'zz.json').unlink();self.preflight()
+  pre=self.base/w.MANUAL['pre_scan'][0];pre.write_bytes(pre.read_bytes()+b' ')
+  with self.assertRaisesRegex(ValueError,'Pinned'):self.preflight()
+ def test_preflight_rejects_tampered_record(self):
+  out=self.record();state_path,receipt=self.base/w.STATE,Path(out['receipt'])
+  good=json.loads(state_path.read_text());raw=state_path.read_bytes()
+  def held(msg,body,both=True):
+   w.save(state_path,body)
+   if both:w.save(receipt,body)
+   with self.assertRaisesRegex(ValueError,msg):self.preflight()
+   state_path.write_bytes(raw);receipt.write_bytes(raw);self.preflight()
+  def change(path,value):
+   body=json.loads(raw);node=body
+   for k in path[:-1]:node=node[k]
+   if value is KeyError:del node[path[-1]]
+   else:node[path[-1]]=value
+   return body
+  for path,value in [(('manual_confirmation',),KeyError),(('entries',),{}),(('entries',self.removed['id']),KeyError),
+    (('entries',self.excluded['id'],'fresh_ownership_claim'),True),(('entries',self.excluded['id'],'status'),'delete_acknowledged_and_absent'),
+    (('manual_confirmation','remote_verification','permanent_deletion_verified'),True),(('manual_confirmation','remote_verification','ownership_verified'),True),
+    (('manual_confirmation','remote_verification','trash_state'),'empty'),(('manual_confirmation','remote_verification'),KeyError),
+    (('manual_confirmation','user_attestation','quote'),'Done'),(('manual_confirmation','user_attestation','reported_at'),'2026-10-19T03:44:00+00:00'),
+    (('manual_confirmation','user_attestation','message_item_id'),'other'),(('manual_confirmation','user_attestation','cryptographic_proof'),True),
+    (('manual_confirmation','user_attestation'),KeyError),(('manual_confirmation','local_observation','removed_path_absent_on_mount'),False),
+    (('manual_confirmation','pre_cleanup_scan','sha256'),'0'*64),(('revision',),'manual-user-attestation-20261019-r1'),
+    (('basis',),'other'),(('candidates',),[]),(('unresolved_previous',),KeyError),(('ignored',),'none'),(('receipt',),w.RECEIPTS+'/exclusion.json'),
+    (('extra',),True)]:
+   with self.subTest(path=path,value=value):held('differs from its pinned r141 scope',change(path,value))
+  for when in ('2000-01-01T00:00:00+00:00','2026-10-19T03:50:00+00:00','2026-10-19T06:00:00+00:00','2026-10-19T05:00:00',None):  # before attestation, future, naive, missing
+   body=change(('completed_at',),KeyError if when is None else when)
+   with self.subTest(completed_at=when):held('no valid completion time',body)
+  held('differs from its pinned r141 scope',{**good,'status':'completed'})  # no relabelling as a connector session
+  state_path.write_bytes(raw);receipt.write_bytes(raw+b' ')
+  with self.assertRaisesRegex(ValueError,'immutable receipt'):self.preflight()
+  receipt.unlink()
+  with self.assertRaisesRegex(ValueError,'immutable receipt'):self.preflight()
+  outside=self.base/'copy.json';outside.write_bytes(raw);receipt.symlink_to(outside)
+  with self.assertRaisesRegex(ValueError,'immutable receipt'):self.preflight()
+  receipt.unlink();receipt.write_bytes(raw);self.preflight()
+ def test_refusals_write_nothing(self):
+  from datetime import date
+  def refused(msg,**kw):
+   before=self.snapshot()
+   with self.assertRaisesRegex(ValueError,msg):self.record(**kw)
+   self.assertEqual(self.snapshot(),before)
+  q,t,i=self.ATTEST
+  refused('Exact pinned user attestation',attest=('Done',t,i))
+  refused('Exact pinned user attestation',attest=(q,'2026-10-19T04:30:00+00:00',i))
+  refused('Exact pinned user attestation',attest=(q,'2026-10-19T03:51:22.869',i))  # naive time
+  refused('Exact pinned user attestation',attest=(q,t,'turn-item:message:other'))
+  refused('Exact pinned user attestation',attest=(q,None,i))
+  refused('precede the observation',at=datetime(2026,10,19,3,50,tzinfo=timezone.utc))
+  refused('only the week',at=datetime(2026,10,26,5,tzinfo=timezone.utc))
+  pre=self.base/w.MANUAL['pre_scan'][0];raw=pre.read_bytes();body=json.loads(raw);body['started_at']='2026-10-19T03:52:00+00:00';w.save(pre,body)
+  with patch.dict(w.MANUAL,{'pre_scan':(w.MANUAL['pre_scan'][0],__import__('hashlib').sha256(pre.read_bytes()).hexdigest())}):
+   refused('follow the pre-cleanup scan')
+  pre.write_bytes(raw)
+  (self.oct/self.removed['name']).mkdir();self.ids[self.oct/self.removed['name']]=self.removed['id']
+  refused('now due');(self.oct/self.removed['name']).rmdir()
+  self.oct.rename(self.base/'moved')
+  refused('unchanged month');(self.base/'moved').rename(self.oct)
+  new=self.oct/w.folder_names(date(2026,10,5))[2];new.mkdir();self.ids[new]='newly-due'
+  refused('now due');new.rmdir()
+  w.save(self.base/w.RECEIPTS/'zz.json',{'entries':{'x':{'status':'delete_planned','entry':self.excluded}}})
+  refused('interrupted');(self.base/w.RECEIPTS/'zz.json').unlink()
+  exc=self.base/w.MANUAL['exclusion'][0];body=json.loads(exc.read_text());body['entries'][self.excluded['id']]['entry']['month_id']='x'
+  raw=exc.read_bytes();w.save(exc,body);refused('Pinned');exc.write_bytes(raw)
+  (self.base/w.STATE).write_text('{}');refused('not the pinned prior report')
+  self.ids[self.root]='wrong';(self.base/w.STATE).write_bytes(exc.read_bytes());refused('Wrong delivery root')
 if __name__=='__main__':unittest.main()

@@ -1,3 +1,5 @@
+> Historical record only. For current execution, model and delegation policy, follow [AGENTS.md](../../AGENTS.md#organization-workflow) and the organization workflow.
+
 # AGENTS.md change log — photo provenance/QA fix, 1 October 2026
 
 Previous file kept byte-for-byte: `docs/history/AGENTS-2026-10-01-pre-quality-fix.md`. A sentence-level check of all 1,138 previous sentences found every one still present except the three changed in place below.
