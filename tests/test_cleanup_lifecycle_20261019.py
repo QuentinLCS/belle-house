@@ -678,6 +678,14 @@ class Builders(Base):
                 {'job': '2026-11-03-morning', 'input': nxt}).encode()))
         self.assertTrue(Path(nxt).exists())
 
+    def test_declaration_adopted_mid_run_stops_before_that_manifest(self):
+        job, export, master, pin = self.staged('adopt')
+        nxt = Path(json.loads(Path(pin['path']).read_text())['members'][1]['path'])
+        with self.assertRaisesRegex(ValueError, 'declaration manifest is not disposable'):
+            self.apply_with_hook(pin, 'adopt', lambda: (self.root / 'data/state/completion-cleanup.json').write_text(json.dumps(
+                {'complete_manifests': [{'manifest': {'path': str(nxt.relative_to(self.root)), 'sha256': file_sha256(nxt)}}]})))
+        self.assertTrue(nxt.exists())
+
     def test_dashboard_event_mid_run_stops_further_unlinks(self):
         job, export, master, pin = self.staged('event')
 
