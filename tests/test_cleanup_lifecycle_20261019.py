@@ -646,6 +646,13 @@ class Builders(Base):
                                             queue={job: {'source_row': 7, 'brief_revision': 'b1'}})
         self.assertNotIn(str(master), [m['path'] for m in result['members']])
 
+    def test_plan_relative_source_is_kept(self):
+        job, export, master, code, other, decl = self.job_setup()
+        self.file('data/plans/export.json', json.dumps({'source': f'../../outputs/run/{job}/masters/hero.png'}).encode())
+        result = completed_job_cohort.build(self.root, decl, [], self.root / 'data/state/x',
+                                            queue={job: {'source_row': 7, 'brief_revision': 'b1'}})
+        self.assertNotIn(str(master), [m['path'] for m in result['members']])
+
     def test_reopened_job_with_an_old_removal_record_still_protects_what_it_borrows(self):
         job, export, master, code, other, decl = self.job_setup()
         reopened = '2026-11-02-morning'

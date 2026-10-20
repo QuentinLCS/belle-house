@@ -317,6 +317,7 @@ def active_consumer_paths(root, cleaning=(), active_plans=()):
             # A plan without a job owner (e.g. a generic export spec) is unknown ownership: it keeps what it names.
             if not isinstance(owner, str) or owner not in cleaning or os.path.normpath(str(plan)) in listed:
                 _add_paths(root, value, paths)
+                _add_paths(plan.parent, value, paths)   # renderers such as export_media resolve spec-relative paths
     for rel in sorted(active_plans):  # root-listed active plans, wherever they live: the plan and all it names stay
         plan = listed_plan_path(root, rel)
         try:
@@ -324,6 +325,7 @@ def active_consumer_paths(root, cleaning=(), active_plans=()):
         except (ValueError, UnicodeError, OSError) as exc:
             raise ValueError('Listed active plan is unreadable: ' + str(rel)) from exc
         _add_paths(root, [plan, value], paths)
+        _add_paths(Path(plan).parent, value, paths)
     ids = set()
     for p in paths:
         try:
