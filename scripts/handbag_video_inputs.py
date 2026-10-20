@@ -164,6 +164,9 @@ def require_submitted(plan, composition_record):
     selected_studio = (plan.get('studio_selection') or {}).get('selected_sha256')
     if not isinstance(studio, dict) or studio.get('sha256') != selected_studio:
         raise ValueError('Submitted composition studio differs from the pinned plan studio selection')
+    # The plan, not the composition, says whether a direct creative original was sent (seedance DIRECT_CREATIVE_REVISION).
+    if bool(plan.get('inspiration_input_revision')) != isinstance(creative, dict):
+        raise ValueError('Submitted composition creative input differs from the pinned plan')
     expected = expected_images(plan, studio.get('sha256') if isinstance(studio, dict) else None,
                                creative.get('sha256') if isinstance(creative, dict) else None,
                                composition_record.get('guide_sha256'))

@@ -111,6 +111,14 @@ class SelectedHandbagInputs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'studio differs from the pinned plan'):
             selected_inputs.require_submitted(p, composition)
 
+    def test_replay_requires_exactly_the_plans_declared_creative_input(self):
+        p = self.bag_plan()
+        composition = self.composition(p)
+        selected_inputs.require_submitted(p, composition)   # no creative declared, none sent
+        declared = {**p, 'inspiration_input_revision': 'direct-drive-original-r1'}
+        with self.assertRaisesRegex(ValueError, 'creative input differs from the pinned plan'):
+            selected_inputs.require_submitted(declared, composition)   # declared, but dropped from the composition
+
     def test_open_interior_needs_an_interior_original(self):
         p = self.bag_plan(chosen=('front', 'inside'), views=('front', 'interior'), state='open')
         p['handbag_identity']['identity']['straps']['reference_ids'] = ['front', 'side']
